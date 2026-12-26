@@ -236,6 +236,7 @@ export function sellItem(
   itemId: string,
   refundCredits: number,
 ): Profile {
+  if (itemId.startsWith("key_") || itemId.startsWith("quest_")) return p;
   const current = p.inventory[itemId] || 0;
   if (current <= 0 || refundCredits < 0) return p;
   const inventory = { ...p.inventory, [itemId]: current - 1 };

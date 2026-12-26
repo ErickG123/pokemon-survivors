@@ -1,9 +1,10 @@
-# Continuidade — Field Atlas / Expeditions (V6 · P90–P115)
+# Continuidade — Field Atlas / Expeditions (V6.1 · P116–P127)
 
-- **Estado atual:** `PLAYABLE_WITH_LIMITATIONS` (P90–P115 executados; hotfixes P90A/P90B/P90C validados em navegador real).
+- **Estado atual:** `PLAYABLE_WITH_LIMITATIONS` (P116–P123 e P127 aprovados; P124–P126 com gates externos documentados e prontos para execução local).
 - **Relatórios principais:**
-  - [docs/qa/v6/README.md](../qa/v6/README.md)
-  - [docs/qa/v6/world-audit.md](../qa/v6/world-audit.md)
-  - [docs/qa/full-game-qa/README.md](../qa/full-game-qa/README.md)
-- **Validação centralizada:** `pnpm qa:all` (boundaries, typecheck, lint, 39 unitários, 2 integração PostgreSQL, 7 mundos GLB, 36 sprites, 217+ docs, build web, 12 testes Playwright E2E).
-- **Pendências externas/abertas:** GPU física, soak de 90 minutos com 4 jogadores, playtest humano e playthrough E2E contínuo Cap. 2–5.
+  - [docs/qa/v6.1/summary.md](../qa/v6.1/summary.md)
+  - [docs/qa/v6.1/p116-audit.md](../qa/v6.1/p116-audit.md)
+  - [docs/qa/v6.1/gpu-runbook.md](../qa/v6.1/gpu-runbook.md)
+  - [docs/qa/v6.1/playtest-script.md](../qa/v6.1/playtest-script.md)
+- **Validação centralizada:** `pnpm qa:all` (boundaries, typecheck, lint, 51 unitários em 9 arquivos, 2 integração PostgreSQL, 7 mundos GLB, 36 sprites, 278+ docs, build web, 15 specs Playwright E2E).
+- **Pendências externas/abertas:** GPU física (`docs/qa/v6.1/gpu-runbook.md`), soak de 90 min com 4 jogadores (`SOAK_MINUTES=90 node tools/qa-coop4-soak.mjs`) e playtest humano (`docs/qa/v6.1/playtest-script.md`).

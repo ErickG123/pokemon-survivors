@@ -314,12 +314,18 @@ export class WorldRenderer {
       ].includes(e.kind)
     )
       return;
+    if (this.effects.length >= 48) {
+      const oldest = this.effects.shift();
+      oldest?.mesh.dispose();
+    }
     const color =
       e.kind === "capture" || e.kind === "pickup"
         ? "#73d486"
-        : e.kind === "dodge"
-          ? "#a8e0ff"
-          : elements[e.type || ""] || "#ffce73";
+        : e.kind === "escape" || e.kind === "capture_reject"
+          ? "#ff7b6b"
+          : e.kind === "dodge"
+            ? "#a8e0ff"
+            : elements[e.type || ""] || "#ffce73";
     const ring = MeshBuilder.CreateTorus(
       "effect",
       {

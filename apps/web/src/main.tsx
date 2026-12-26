@@ -479,7 +479,9 @@ function App() {
             " meshes",
         );
       if (now - ui > 100) {
-        setFrame((f) => f + 1);
+        if (screenRef.current === "game" && !pausedRef.current) {
+          setFrame((f) => f + 1);
+        }
         if (screenRef.current === "lab") {
           const g = view.grounding();
           setMetrics(

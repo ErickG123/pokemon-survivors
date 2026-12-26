@@ -70,6 +70,12 @@ export async function projectPoint(
   );
 }
 
+export async function openPreparation(page: Page) {
+  await page.goto("/");
+  await page.locator('canvas[data-world-ready="forest"]').waitFor();
+  await page.getByRole("button", { name: "Iniciar expedição" }).click();
+}
+
 export async function startExpedition(
   page: Page,
   options?: { region?: string; mode?: string; contract?: string; addMember?: string },

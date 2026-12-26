@@ -112,9 +112,43 @@ export const achievementsCatalog: AchievementDefinition[] = [
   },
 ];
 
+export const dodgeProfile = {
+  durationTicks: 12,
+  durationSeconds: 0.2,
+  speed: 16,
+  invulnerableSeconds: 0.35,
+  cooldownSeconds: 2,
+} as const;
+
+export type AttackProfile = {
+  archetype: CombatArchetype;
+  basicRange: number;
+  autoRange: number;
+  basicCooldown: number;
+  basicPower: number;
+};
+
+const archetypeProfiles: Record<CombatArchetype, Omit<AttackProfile, "archetype">> = {
+  ranged: { basicRange: 5.2, autoRange: 6.4, basicCooldown: 0.48, basicPower: 12 },
+  support: { basicRange: 4.6, autoRange: 5.8, basicCooldown: 0.46, basicPower: 11 },
+  striker: { basicRange: 4.2, autoRange: 5.4, basicCooldown: 0.42, basicPower: 12 },
+  mobility: { basicRange: 3.8, autoRange: 5.0, basicCooldown: 0.38, basicPower: 11 },
+  tank: { basicRange: 3.2, autoRange: 3.8, basicCooldown: 0.52, basicPower: 15 },
+};
+
+const evoBaseMap: Record<number, number> = {
+  907: 906,
+  908: 906,
+  910: 909,
+  911: 909,
+  913: 912,
+  914: 912,
+};
+
 export function getCombatProfile(id: number): CombatProfile {
+  const resolvedId = combatProfiles[id] ? id : evoBaseMap[id] ?? id;
   return (
-    combatProfiles[id] || {
+    combatProfiles[resolvedId] || {
       speciesId: id,
       archetype: "striker",
       passiveTitle: "Adaptação de Campo",
@@ -122,6 +156,14 @@ export function getCombatProfile(id: number): CombatProfile {
       learnset: combatProfiles[930].learnset,
     }
   );
+}
+
+export function getAttackProfile(id: number): AttackProfile {
+  const prof = getCombatProfile(id);
+  return {
+    archetype: prof.archetype,
+    ...archetypeProfiles[prof.archetype],
+  };
 }
 
 export function estimateSpeciesBalance(attackerId: number, defenderId: number) {

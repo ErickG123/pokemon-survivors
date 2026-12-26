@@ -12,8 +12,11 @@ import a from "../apps/web/src/world.json";
 import b from "../apps/web/src/forest-12346.json";
 import c from "../apps/web/src/forest-12347.json";
 import d from "../apps/web/src/coast.json";
+import e from "../apps/web/src/base-ambar.json";
+import f from "../apps/web/src/caldera.json";
+import g from "../apps/web/src/observatory.json";
 import type { World } from "../packages/game-core/src/index";
-const worlds = [a, b, c, d] as unknown as World[];
+const worlds = [a, b, c, d, e, f, g] as unknown as World[];
 describe("mundo e sessões", () => {
   for (const w of worlds)
     it("conecta os pontos da seed " + w.seed, () => {

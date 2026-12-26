@@ -111,5 +111,17 @@ Os estados avaliam o gate completo. Dependências parciais continuam abertas. O 
 | P112–P113 · Coop, autoridade e arquitetura DDD/API | PASS | API Fastify modular (`apps/api/src/modules/`), `ADR 003`, `qa:boundaries`, `tests/api.test.ts`, `tests/api.integration.ts` | Soak 90 min pendente |
 | P114 · Full Game QA e Playwright integral V6 | PASS | `pnpm qa:all` aprovado (39 unitários, 2 integração DB, 12 Playwright E2E) | GPU física e playtest humano pendentes |
 | P115 · Consolidação V6 e release técnico | PARCIAL | Classificado `PLAYABLE_WITH_LIMITATIONS` com evidências em [docs/qa/v6/README.md](../qa/v6/README.md) | GPU física, soak 90 min e playtest humano |
+| P116 · Auditoria completa V6.1 e mapa de lacunas | PASS | Relatório de baseline, complexidade e prioridades em [p116-audit.md](../qa/v6.1/p116-audit.md) | — |
+| P117 · Modularização `game-core` + `ADR 004` | PASS | `packages/game-core/src/{types,movement,encounters,combat,index}.ts` com paridade 100% e `0` violações de fronteira | — |
+| P118 · Calibração de alcance, esquiva e captura | PASS | `getAttackProfile` por arquétipo, `dodgeProfile` alinhado (12 ticks exatos) e `tests/balance-v61.test.ts` | — |
+| P119 · Game feel, VFX e redução de churn no HUD | PASS | `main.tsx` atualiza `frame` apenas em gameplay ativo; cap de 48 efeitos em `renderer` | — |
+| P120 · Economia, bolsa, drops, loja e conquistas | PASS | Proteção de itens `key_`/`quest_`, `tests/economy-v61.test.ts` e `economy-shop-bag.spec.ts` | — |
+| P121 · Playthrough da campanha e caminhos negativos | PASS | `full-campaign-playthrough.spec.ts` + `campaign-negative-paths.spec.ts` | — |
+| P122 · Auditoria dos 7 mundos 3D e walkthrough | PASS | `tests/world.test.ts` (7 mundos) + `all-worlds-walkthrough.spec.ts` com screenshots revisados | — |
+| P123 · Ampliação de cobertura unitária, DB e E2E | PASS | `pnpm qa:all` aprovado após as edições finais V6.1 | — |
+| P124 · Desempenho em GPU física | PARCIAL | Benchmark SwiftShader em `docs/qa/benchmark.json` + roteiro Windows em [gpu-runbook.md](../qa/v6.1/gpu-runbook.md) | Medição física pendente |
+| P125 · Soak 90 min com 4 jogadores | PARCIAL | Runner `tools/qa-coop4-soak.mjs` pronto + `qa:coop4` | Execução contínua de 90 min pendente |
+| P126 · Playtest humano e regressões | PARCIAL | Roteiro em [playtest-script.md](../qa/v6.1/playtest-script.md) | Sessão humana pendente |
+| P127 · Consolidação técnica V6.1 | PASS | Relatório final em [summary.md](../qa/v6.1/summary.md); classificação `PLAYABLE_WITH_LIMITATIONS` | Gates externos pendentes |
 
 As expansões E01–E05 são opcionais e permanecem fora do escopo executado.
