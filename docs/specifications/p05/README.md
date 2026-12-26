@@ -1,6 +1,6 @@
 # P05 — Motor de simulação, entidades e comandos
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P05-MOTOR-SIMULACAO-ENTIDADES-INPUT.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P05-MOTOR-SIMULACAO-ENTIDADES-INPUT.md)
 
 ## Objetivo
 

@@ -6,6 +6,9 @@ for (const name of [
   "forest-12346",
   "forest-12347",
   "coast-23456",
+  "base-10001",
+  "caldera-34567",
+  "observatory-45678",
 ]) {
   const dir = "assets/generated/" + name;
   const manifest = JSON.parse(await readFile(dir + "/manifest.json", "utf8"));
@@ -15,7 +18,13 @@ for (const name of [
       ? "forest"
       : name === "coast-23456"
         ? "coast"
-        : name;
+        : name === "base-10001"
+          ? "base-ambar"
+          : name === "caldera-34567"
+            ? "caldera"
+            : name === "observatory-45678"
+              ? "observatory"
+              : name;
   if (
     hash(await readFile("apps/web/public/world/" + publicName + ".glb")) !==
     hash(glb)

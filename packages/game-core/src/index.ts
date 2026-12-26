@@ -6,10 +6,20 @@ import {
   playable,
 } from "../../game-content/src/index";
 import type { SupportSurface } from "./grounding";
+import type { RunResult } from "../../contracts/src/index";
+export type { RunResult };
+import {
+  authorizeExclusive,
+  normalEncounters,
+  selectNormal,
+  type EncounterContext,
+  type Rarity,
+} from "../../game-content/src/encounters";
 export type Point = { x: number; z: number };
 export type Collider = Point & { r: number; kind: string };
 export type World = {
   seed: number;
+  biome?: string;
   colliders: Collider[];
   bounds: number[];
   spawn: Point;
@@ -21,6 +31,7 @@ export type Command = {
   move: Point;
   aim: Point;
   attack?: boolean;
+  autoAttack?: boolean;
   skill?: boolean;
   dodge?: boolean;
   interact?: boolean;
@@ -37,10 +48,16 @@ export type Actor = Point & {
   cooldown: number;
   skillCd: number;
   dodgeCd: number;
+  dodgeTime?: number;
+  dodgeDir?: Point;
   invulnerable: number;
   attackCd: number;
   facing: Point;
   boss?: boolean;
+  encounterId?: string;
+  spawnReason?: string;
+  rarity?: Rarity;
+  capturable?: boolean;
   windup: number;
   state: "idle" | "move" | "cast" | "hurt" | "down";
   status: number;
@@ -57,18 +74,6 @@ export type Event = {
   type?: string;
   toAt?: Point;
 };
-export type RunResult = {
-  id: string;
-  outcome: "success" | "defeat" | "abandon";
-  ticks: number;
-  captured: number[];
-  credits: number;
-  research: number;
-  damage: number;
-  defeated: number;
-  seed: number;
-  contract: string;
-};
 export type Upgrade = "power" | "heal" | "range" | "speed";
 export const upgradeLabels: Record<Upgrade, string> = {
   power: "Potência +3",
@@ -78,6 +83,8 @@ export const upgradeLabels: Record<Upgrade, string> = {
 };
 export type Run = {
   mode?: Mode;
+  contentVersion?: number;
+  missionId?: string;
   offers?: Upgrade[];
   upgrades?: Partial<Record<Upgrade, number>>;
   rerolls?: number;
@@ -105,6 +112,10 @@ export type Run = {
   damage: number;
   defeated: number;
   spawnCd: number;
+  encounterHistory?: Record<string, { count: number; tick: number }>;
+  captureSuspend?: { targetId: number; untilTick: number };
+  drops?: { id: number; itemId: string; x: number; z: number }[];
+  lootSatchel?: Record<string, number>;
   result?: RunResult;
 };
 export const DT = 1 / 60;
@@ -209,21 +220,23 @@ export function createRun(
   world: World,
   team: number[],
   contract: Run["contract"] = "research",
+  mode?: Mode,
+  cooperative = false,
 ): Run {
   if (
-    !team.length ||
-    team.length > 3 ||
-    new Set(team).size !== team.length ||
-    team.some(
+    (cooperative ? team.length < 2 || team.length > 4 || team.some(id => !starters.includes(id)) :
+    !team.length || team.length > 3 || new Set(team).size !== team.length || team.some(
       (i) =>
         !playable.includes(i) &&
         !starters.some(
           (s) => evolution[s] === i || evolution[evolution[s]] === i,
         ),
-    )
+    ))
   )
     throw new Error("Equipe inválida");
   const r: Run = {
+    ...(mode ? { mode } : {}),
+    contentVersion: 1,
     id: "run-" + world.seed + "-" + Date.now(),
     tick: 0,
     rng: world.seed >>> 0,
@@ -251,13 +264,58 @@ export function createRun(
     defeated: 0,
     spawnCd: 2,
   };
-  for (let i = 0; i < 5; i++) {
-    const p = { x: world.objective.x + (i - 2) * 2, z: world.objective.z + 3 };
-    if (walkable(world, p))
-      r.actors.push(actor(10 + i, [900, 930, 900, 930, 900][i], "wild", p));
+  if (!mode || mode === "expedition") {
+    spawnExclusive(r, "ruin-guardian", world.objective, "objective", "objective", true);
+    for (let i = 0; i < 5; i++)
+      spawnNormal(r, { x: world.objective.x + (i - 2) * 3, z: world.objective.z + 6 });
   }
-  r.actors.push(actor(20, 900, "wild", world.objective, true));
   return r;
+}
+function encounterContext(r: Run, p: Point): EncounterContext {
+  const env = environment(r);
+  const biome = r.world.biome || "unknown";
+  return {
+    biome, zone: biome === "coast" && p.x >= 8 ? "shore" : p.z < 0 && biome === "forest" ? "grove" : "trail",
+    weather: env.rain ? "rain" : "clear", time: env.night > .5 ? "night" : "day",
+    mode: r.mode || "expedition", level: r.level,
+  };
+}
+function spawnSpace(r: Run, p: Point) {
+  return walkable(r.world, p) && !r.actors.some(a => a.hp > 0 && distance(a, p) < 2.4);
+}
+function addEncounter(r: Run, species: number, p: Point, id: string, rarity: Rarity, capturable: boolean, boss = false) {
+  const next = Math.max(...r.actors.map(a => a.id)) + 1;
+  const a = actor(next, species, "wild", p, boss);
+  Object.assign(a, { encounterId: id, spawnReason: id, rarity, capturable });
+  r.actors.push(a);
+  r.encounterHistory ??= {};
+  r.encounterHistory[id] = { count: (r.encounterHistory[id]?.count || 0) + 1, tick: r.tick };
+  emit(r, { kind: "spawn", from: next, at: { ...p }, type: id });
+  return true;
+}
+export function spawnNormal(r: Run, p: Point) {
+  if (!spawnSpace(r, p)) return false;
+  const ctx = encounterContext(r, p);
+  const eligible = normalEncounters.filter(e => {
+    const history = r.encounterHistory?.["fauna-" + e.species];
+    return r.actors.filter(a => a.hp > 0 && a.encounterId === "fauna-" + e.species).length < e.limit &&
+      (!history || r.tick - history.tick >= e.cooldown * 60);
+  });
+  const entry = selectNormal(ctx, random(r), eligible);
+  return entry ? addEncounter(r, entry.species, p, "fauna-" + entry.species, entry.rarity, entry.capturable) : false;
+}
+function spawnExclusive(r: Run, id: string, p: Point, location: string, gate: string, gateSatisfied: boolean) {
+  const species = id === "training-target" ? 930 : 900;
+  const history = r.encounterHistory?.[id];
+  const validLocation = location === "objective" ? distance(p, r.world.objective) < 3
+    : location === "arena" ? distance(p, {x:r.world.spawn.x, z:r.world.spawn.z-8}) < 6
+    : location === "training" && distance(p, r.actors.find(a=>a.team==="party") || r.world.spawn) < 12;
+  const definition = authorizeExclusive({id, species, biome:r.world.biome || "unknown",
+    mode:r.mode || "expedition", location, gate, gateSatisfied:gateSatisfied && validLocation,
+    appearances:history?.count || 0, elapsed:history ? (r.tick-history.tick)/60 : 0});
+  if (!definition || !spawnSpace(r,p)) return false;
+  return addEncounter(r, species, p, id, id === "training-target" ? "exclusive" : "elite",
+    definition.capturable, id !== "training-target");
 }
 function emit(r: Run, e: Omit<Event, "tick">) {
   r.events.push({ ...e, tick: r.tick });
@@ -281,9 +339,18 @@ export function finish(r: Run, outcome: RunResult["outcome"]) {
   };
   return r.result;
 }
-function hit(r: Run, a: Actor, b: Actor, power: number, type: string) {
+function hit(
+  r: Run,
+  a: Actor,
+  b: Actor,
+  power: number,
+  type: string,
+  category: "physical" | "special" = "physical",
+) {
   if (b.hp <= 0 || b.invulnerable > 0) return;
-  const t = catalog.species.find((s) => s.id === b.species)?.types || [];
+  const attacker = catalog.species.find((s) => s.id === a.species);
+  const defender = catalog.species.find((s) => s.id === b.species);
+  const t = defender?.types || [];
   let mult = 1;
   const rel = catalog.types[type as keyof typeof catalog.types] as
     Record<string, string[]> | undefined;
@@ -293,7 +360,16 @@ function hit(r: Run, a: Actor, b: Actor, power: number, type: string) {
       else if (rel.double_damage_to?.includes(v)) mult *= 2;
       else if (rel.half_damage_to?.includes(v)) mult *= 0.5;
     }
-  const damage = Math.round(power * mult);
+  const atk =
+    category === "special"
+      ? attacker?.stats["special-attack"] || 55
+      : attacker?.stats.attack || 55;
+  const def =
+    category === "special"
+      ? defender?.stats["special-defense"] || 50
+      : defender?.stats.defense || 50;
+  const scaled = power * (0.55 + atk / (atk + def + 25));
+  const damage = mult === 0 ? 0 : Math.max(1, Math.round(scaled * mult));
   b.hp = Math.max(0, b.hp - damage);
   b.state = b.hp ? "hurt" : "down";
   if (a.team === "party") r.damage += damage;
@@ -309,6 +385,15 @@ function hit(r: Run, a: Actor, b: Actor, power: number, type: string) {
     r.defeated++;
     r.xp += 12;
     emit(r, { kind: "defeat", to: b.id });
+    if (r.mode !== "training" && random(r) < 0.35) {
+      r.drops ??= [];
+      if (r.drops.length < 24) {
+        const itemId = random(r) < 0.65 ? "capture_orb_plus" : "field_kit";
+        const dropId = r.tick * 100 + b.id;
+        r.drops.push({ id: dropId, itemId, x: b.x, z: b.z });
+        emit(r, { kind: "drop", to: dropId, type: itemId, at: { x: b.x, z: b.z } });
+      }
+    }
   }
 }
 function strike(r: Run, a: Actor, aim: Point, skill: boolean) {
@@ -352,6 +437,7 @@ function strike(r: Run, a: Actor, aim: Point, skill: boolean) {
       b,
       (skill ? tech.power : 12) + r.power,
       skill ? tech.type : "normal",
+      skill ? "special" : "physical",
     );
     if (skill && b.hp > 0 && random(r) < 0.35) {
       b.status = 2;
@@ -445,7 +531,19 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
     const { player, c } = control;
     if (player.hp > 0) {
       const dir = unit(c.move);
-      if (dir.x || dir.z) {
+      if ((player.dodgeTime || 0) > 0 && player.dodgeDir) {
+        player.dodgeTime = Math.max(0, (player.dodgeTime || 0) - dt);
+        player.state = "move";
+        moveActor(
+          r.world,
+          player,
+          { x: player.dodgeDir.x * 16, z: player.dodgeDir.z * 16 },
+          dt,
+        );
+        if (r.tick % 3 === 0) {
+          emit(r, { kind: "dodge", from: player.id, at: { x: player.x, z: player.z }, type: "dodge" });
+        }
+      } else if (dir.x || dir.z) {
         player.facing = dir;
         player.state = "move";
         moveActor(
@@ -460,33 +558,76 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
       }
       if (c.dodge && player.dodgeCd === 0) {
         const d = dir.x || dir.z ? dir : player.facing;
-        moveActor(r.world, player, { x: d.x * 18, z: d.z * 18 }, 0.18);
+        player.dodgeDir = d;
+        player.dodgeTime = 0.2;
         player.dodgeCd = 2;
         player.invulnerable = 0.35;
-        emit(r, { kind: "dodge", from: player.id });
+        moveActor(r.world, player, { x: d.x * 16, z: d.z * 16 }, dt);
+        emit(r, { kind: "dodge", from: player.id, at: { x: player.x, z: player.z }, type: "dodge" });
       }
-      if (c.attack && player.cooldown === 0) strike(r, player, c.aim, false);
-      if (c.skill && player.skillCd === 0) strike(r, player, c.aim, true);
-      if (c.capture && r.balls > 0) {
-        const target = r.actors
+      if (c.attack && player.cooldown === 0) {
+        strike(r, player, c.aim, false);
+      } else if (c.autoAttack && player.cooldown === 0) {
+        const autoRange = 6.0 + (r.rangeBonus || 0);
+        const suspendedId =
+          r.captureSuspend && r.tick < r.captureSuspend.untilTick
+            ? r.captureSuspend.targetId
+            : undefined;
+        const autoTarget = r.actors
           .filter(
             (a) =>
               a.team === "wild" &&
               a.hp > 0 &&
-              a.hp < a.maxHp * 0.6 &&
-              distance(a, player) < 4,
+              a.id !== suspendedId &&
+              distance(a, player) <= autoRange,
           )
           .sort((a, b) => distance(a, player) - distance(b, player))[0];
-        if (target) {
-          r.balls--;
-          if (random(r) < 0.85 && !target.boss) {
-            r.pending.push(target.species);
-            target.hp = 0;
-            target.state = "down";
-            r.xp += 8;
-            emit(r, { kind: "capture", to: target.id });
-          } else emit(r, { kind: "escape", to: target.id });
+        if (autoTarget) {
+          strike(r, player, autoTarget, false);
         }
+      }
+      if (c.skill && player.skillCd === 0) strike(r, player, c.aim, true);
+      if (c.capture) {
+        if (r.balls <= 0) {
+          emit(r, { kind: "capture_reject", type: "sem_esferas", at: { x: player.x, z: player.z } });
+        } else {
+          const nearby = r.actors
+            .filter((a) => a.team === "wild" && a.hp > 0 && distance(a, player) <= 5.5)
+            .sort((a, b) => distance(a, player) - distance(b, player))[0];
+          if (!nearby) {
+            emit(r, { kind: "capture_reject", type: "sem_alvo", at: { x: player.x, z: player.z } });
+          } else if (nearby.boss || nearby.capturable === false) {
+            emit(r, { kind: "capture_reject", type: "especie_exclusiva", at: { x: nearby.x, z: nearby.z } });
+          } else if (nearby.hp > nearby.maxHp * 0.7) {
+            emit(r, { kind: "capture_reject", type: "hp_alto", at: { x: nearby.x, z: nearby.z } });
+          } else {
+            r.balls--;
+            r.captureSuspend = { targetId: nearby.id, untilTick: r.tick + 90 };
+            const chance = nearby.hp <= nearby.maxHp * 0.35 ? 1 : 0.9;
+            if (random(r) < chance) {
+              r.pending.push(nearby.species);
+              nearby.hp = 0;
+              nearby.state = "down";
+              r.xp += 8;
+              emit(r, { kind: "capture", to: nearby.id, at: { x: nearby.x, z: nearby.z }, type: "capture" });
+            } else {
+              emit(r, { kind: "escape", to: nearby.id, at: { x: nearby.x, z: nearby.z }, type: "escape" });
+            }
+          }
+        }
+      }
+      if (r.drops?.length) {
+        const remaining: NonNullable<Run["drops"]> = [];
+        for (const d of r.drops) {
+          if (distance(d, player) <= 1.8) {
+            r.lootSatchel ??= {};
+            r.lootSatchel[d.itemId] = (r.lootSatchel[d.itemId] || 0) + 1;
+            emit(r, { kind: "pickup", to: d.id, type: d.itemId, at: { x: d.x, z: d.z } });
+          } else {
+            remaining.push(d);
+          }
+        }
+        r.drops = remaining;
       }
       if (
         c.interact &&
@@ -574,7 +715,17 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
         });
       }
     } else if (d < 15) {
-      const v = unit({ x: target.x - a.x, z: target.z - a.z });
+      let sx = 0, sz = 0;
+      for (const other of r.actors) {
+        if (other.id === a.id || other.hp <= 0 || other.team !== "wild") continue;
+        const dx = a.x - other.x, dz = a.z - other.z;
+        const dd = Math.hypot(dx, dz);
+        if (dd > 0.01 && dd < 1.35) {
+          sx += (dx / dd) * (1.35 - dd);
+          sz += (dz / dd) * (1.35 - dd);
+        }
+      }
+      const v = unit({ x: target.x - a.x + sx * 1.4, z: target.z - a.z + sz * 1.4 });
       a.facing = v;
       moveActor(
         r.world,
@@ -614,26 +765,13 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
       x: player.x + Math.cos(a) * 13,
       z: player.z + Math.sin(a) * 13,
     };
-    if (walkable(r.world, p)) {
-      r.actors.push(
-        actor(
-          Math.max(...r.actors.map((a) => a.id)) + 1,
-          encounter(r),
-          "wild",
-          p,
-        ),
-      );
+    if (spawnNormal(r, p)) {
       r.spawnCd = Math.max(2, 8 - r.tick / 1800);
     } else r.spawnCd = 1;
   }
   if (r.mode === "training") {
     if (!r.actors.some((a) => a.team === "wild" && a.hp > 0))
-      r.actors.push(
-        actor(Math.max(...r.actors.map((a) => a.id)) + 1, 930, "wild", {
-          x: player.x,
-          z: player.z - 6,
-        }),
-      );
+      spawnExclusive(r, "training-target", { x:player.x, z:player.z-6 }, "training", "practice", true);
     r.xp = 0;
     r.choices = false;
   } else if (r.mode === "bossrush") {
@@ -641,15 +779,8 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
       if ((r.wave || 1) >= 3) finish(r, "success");
       else {
         r.wave = (r.wave || 1) + 1;
-        r.actors.push(
-          actor(
-            Math.max(...r.actors.map((a) => a.id)) + 1,
-            900,
-            "wild",
-            { x: player.x, z: player.z - 8 },
-            true,
-          ),
-        );
+        spawnExclusive(r, "guardian-trial", { x:r.world.spawn.x, z:r.world.spawn.z-8 },
+          "arena", "wave", r.wave <= 3);
       }
     }
   } else if (r.mode === "survivors" && r.tick >= 180 * 60) {
@@ -698,17 +829,7 @@ export function createCoopRun(
     species.some((id) => !starters.includes(id))
   )
     throw new Error("Equipe cooperativa inválida");
-  const r = createRun(world, [species[0]], contract);
-  species.slice(1).forEach((id, i) =>
-    r.actors.unshift(
-      actor(i + 2, id, "party", {
-        x: world.spawn.x + (i + 1) * 1.3,
-        z: world.spawn.z,
-      }),
-    ),
-  );
-  r.actors.sort((a, b) => a.id - b.id);
-  return r;
+  return createRun(world, species, contract, undefined, true);
 }
 
 export function environment(r: Run) {
@@ -718,32 +839,15 @@ export function environment(r: Run) {
     rain: Math.floor((r.tick + r.world.seed * 7) / 3600) % 3 === 1,
   };
 }
-function encounter(r: Run) {
-  const env = environment(r);
-  const pool = env.rain
-    ? [930, 930, 900]
-    : env.night > 0.5
-      ? [900, 930, 930, 900]
-      : [900, 930];
-  return pool[Math.floor(random(r) * pool.length)];
-}
-
 export type Mode =
   "expedition" | "training" | "survivors" | "endless" | "bossrush";
 export function createMode(world: World, team: number[], mode: Mode): Run {
-  const r = createRun(world, team, "defense");
   if (mode === "expedition") return createRun(world, team, "research");
-  r.mode = mode;
-  r.actors = r.actors.filter((a) => a.team === "party");
-  r.actors.push(
-    actor(
-      20,
-      mode === "bossrush" ? 900 : 930,
-      "wild",
-      { x: world.spawn.x, z: world.spawn.z - 8 },
-      mode === "bossrush",
-    ),
-  );
+  const r = createRun(world, team, "defense", mode);
+  const point = { x:world.spawn.x, z:world.spawn.z-8 };
+  if (mode === "bossrush") spawnExclusive(r, "guardian-trial", point, "arena", "wave", true);
+  else if (mode === "training") spawnExclusive(r, "training-target", point, "training", "practice", true);
+  else spawnNormal(r, point);
   r.spawnCd = 1;
   r.wave = 1;
   return r;

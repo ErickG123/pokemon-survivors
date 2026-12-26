@@ -1,6 +1,6 @@
 # P41 — Servidor autoritativo e protocolo realtime
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P41-SERVIDOR-AUTORITATIVO-REALTIME.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P41-SERVIDOR-AUTORITATIVO-REALTIME.md)
 
 ## Objetivo
 

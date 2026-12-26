@@ -1,6 +1,6 @@
 # P01 — Arquitetura, bootstrap e ferramentas de desenvolvimento
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P01-ARQUITETURA-SETUP-MONOREPO.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P01-ARQUITETURA-SETUP-MONOREPO.md)
 
 ## Objetivo
 

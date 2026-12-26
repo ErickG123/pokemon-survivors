@@ -1,6 +1,6 @@
 # P32 — Persistência local, saves e migrações
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P32-PERSISTENCIA-LOCAL-SAVES-MIGRACOES.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P32-PERSISTENCIA-LOCAL-SAVES-MIGRACOES.md)
 
 ## Objetivo
 

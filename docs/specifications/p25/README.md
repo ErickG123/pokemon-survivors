@@ -1,6 +1,6 @@
 # P25 — Seleção de Pokémon e equipes
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P25-SELECAO-POKEMON-EQUIPES.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P25-SELECAO-POKEMON-EQUIPES.md)
 
 ## Objetivo
 

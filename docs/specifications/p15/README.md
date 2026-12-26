@@ -1,6 +1,6 @@
 # P15 — Sistema de mapas e geração procedural
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P15-MUNDO-GERACAO-PROCEDURAL-MAPAS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P15-MUNDO-GERACAO-PROCEDURAL-MAPAS.md)
 
 ## Objetivo
 

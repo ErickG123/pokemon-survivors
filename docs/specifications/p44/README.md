@@ -1,6 +1,6 @@
 # P44 — Reconexão, sincronização e robustez de rede
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P44-RECONEXAO-SINCRONIZACAO-LATENCIA.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P44-RECONEXAO-SINCRONIZACAO-LATENCIA.md)
 
 ## Objetivo
 

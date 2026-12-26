@@ -1,6 +1,6 @@
 # P23 — Identidade visual e design system de jogo
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P23-DIRECAO-ARTISTICA-DESIGN-SYSTEM-UX.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P23-DIRECAO-ARTISTICA-DESIGN-SYSTEM-UX.md)
 
 ## Objetivo
 

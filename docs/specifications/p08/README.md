@@ -1,6 +1,6 @@
 # P08 — VFX, partículas, animações e feedback de combate
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P08-COMBAT-VFX-PARTICULAS-ANIMACOES.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P08-COMBAT-VFX-PARTICULAS-ANIMACOES.md)
 
 ## Objetivo
 

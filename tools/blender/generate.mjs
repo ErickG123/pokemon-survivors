@@ -7,7 +7,8 @@ const seed = Number(opt("--seed", "12345"));
 if (!Number.isSafeInteger(seed) || seed < 0) throw new Error("Seed inválida");
 const category = opt("--category", "scene");
 const biome = opt("--biome", "forest");
-if (!["forest", "coast"].includes(biome)) throw new Error("Bioma inválido");
+if (!["forest", "coast", "base", "caldera", "observatory"].includes(biome))
+  throw new Error("Bioma inválido");
 await run(await executable(), [
   "--background",
   "--factory-startup",

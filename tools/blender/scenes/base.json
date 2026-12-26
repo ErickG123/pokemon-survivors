@@ -1,0 +1,10 @@
+{
+  "id": "base-ambar",
+  "biome": "base",
+  "seed": 10001,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "flat-plaza"
+}

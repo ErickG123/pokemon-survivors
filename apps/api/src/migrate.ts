@@ -1,4 +1,6 @@
-import { migrate, pool } from "./db";
+import { migrate } from "./infrastructure/database/migrate";
+import { pool } from "./infrastructure/database/pool";
+
 try {
   await migrate();
   console.log("Migração aplicada");

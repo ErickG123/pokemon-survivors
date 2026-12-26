@@ -1,6 +1,6 @@
 # P38 — API Node.js TypeScript com Fastify
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P38-API-NODE-FASTIFY-CONTRATOS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P38-API-NODE-FASTIFY-CONTRATOS.md)
 
 ## Objetivo
 

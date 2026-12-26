@@ -1,6 +1,6 @@
 # P36 — Otimização, stress e estabilidade web
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P36-PERFORMANCE-OTIMIZACAO-STRESS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P36-PERFORMANCE-OTIMIZACAO-STRESS.md)
 
 ## Objetivo
 

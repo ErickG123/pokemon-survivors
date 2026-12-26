@@ -1,6 +1,6 @@
 # P24 — Menus, navegação e fluxo de cenas
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P24-MENU-PRINCIPAL-NAVEGACAO-LOADING.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P24-MENU-PRINCIPAL-NAVEGACAO-LOADING.md)
 
 ## Objetivo
 

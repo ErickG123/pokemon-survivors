@@ -1,6 +1,6 @@
 # P35 — Auditoria de usabilidade e revisão visual
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P35-USABILIDADE-UX-REVISAO-VISUAL.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P35-USABILIDADE-UX-REVISAO-VISUAL.md)
 
 ## Objetivo
 

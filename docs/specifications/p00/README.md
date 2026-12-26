@@ -1,6 +1,6 @@
 # P00 — Consolidação do GDD, SDD e escopo
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P00-CONSOLIDACAO-GDD-SDD.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P00-CONSOLIDACAO-GDD-SDD.md)
 
 ## Objetivo
 

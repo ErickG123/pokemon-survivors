@@ -1,6 +1,6 @@
 # P12 — Captura, coleção e base da Pokédex
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P12-CAPTURA-COLECAO-POKEDEX.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P12-CAPTURA-COLECAO-POKEDEX.md)
 
 ## Objetivo
 

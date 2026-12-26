@@ -1,6 +1,6 @@
 # P30 — Configurações, controles e acessibilidade
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P30-CONFIGURACOES-CONTROLES-ACESSIBILIDADE.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P30-CONFIGURACOES-CONTROLES-ACESSIBILIDADE.md)
 
 ## Objetivo
 

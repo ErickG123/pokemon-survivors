@@ -1,6 +1,6 @@
 # P09 — IA de selvagens, hordas e primeiro combate completo
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P09-IA-SELVAGENS-HORDAS-DIRETOR.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P09-IA-SELVAGENS-HORDAS-DIRETOR.md)
 
 ## Objetivo
 

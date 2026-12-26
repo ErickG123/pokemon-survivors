@@ -1,6 +1,6 @@
 # P40 — Autenticação, perfis e progresso online
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P40-AUTENTICACAO-PERFIS-CLOUD.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P40-AUTENTICACAO-PERFIS-CLOUD.md)
 
 ## Objetivo
 

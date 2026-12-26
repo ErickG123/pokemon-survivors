@@ -51,5 +51,65 @@ Os estados avaliam o gate completo. Dependências parciais continuam abertas. O 
 | [P44](../specifications/p44/README.md) · Reconexão, sincronização e robustez de rede             | PARCIAL | Reconexão por recarga de página validada durante extração cooperativa               | Perda de pacotes, latência e carga prolongada pendentes             |
 | [P45](../specifications/p45/README.md) · Rankings, desafios diários e eventos                    | PARCIAL | Desafio diário e ranking opt-in com resultados verificados                          | Eventos e auditoria de abuso ampliados pendentes                    |
 | [P46](../specifications/p46/README.md) · Segurança, QA online, deploy técnico e release final    | PARCIAL | Build Docker, migração, health/ready, smoke de navegador e restore isolado passaram | Gate de carga e rede prolongada pendente; publicação não autorizada |
+| [P47](../specifications/p47/README.md) · Auditoria do repositório e continuidade P00–P46 | PASS | [p47-baseline-audit.md](../qa/p47-baseline-audit.md); baseline completo executado | — |
+| [P48](../specifications/p48/README.md) · Regressão V1: 4 jogadores, GPU real e revisão visual | PARCIAL | [coop4-playthrough.json](../qa/coop4-playthrough.json) (4 clientes + reconexão); [benchmark.json](../qa/benchmark.json) | GPU física e soak de 90 min pendentes de hardware/sessão prolongada |
+| [P49](../specifications/p49/README.md) · Revisão de arquitetura, bounded contexts e DDD | PASS | [context-map.md](../architecture/context-map.md) e [ADR 002](../architecture/adr/002-modular-monolith-boundaries.md) | — |
+| [P50](../specifications/p50/README.md) · Melhorias de arquitetura e Clean Code | PASS | `pnpm qa:boundaries`, remoção de ciclo `contracts -> game-core`, modularização `apps/web/src/components/` | — |
+| [P51](../specifications/p51/README.md) · Quality gates, CI e regras `.agents` | PASS | `.github/workflows/ci.yml`, `.agents/rules/architecture-and-boundaries.md`, `.agents/rules/encounter-policy-and-hud.md` | CI remoto depende de push autorizado |
+| P52 · Unificar ciclo do jogador e lifecycle dos modos | PASS | `Run.contentVersion`, `Run.missionId`, `finish()` terminal único, `tests/core.test.ts` | — |
+| P53 · Grounding 2.5D, câmera, navegação e colisões | PASS | `supportAt`, separação suave de selvagens em `game-core`, `tests/grounding.test.ts` | Revisão anatômica de formas futuras |
+| P54 · IA, encontros selvagens e companheiros | PASS | Separação anti-empilhamento, limites por espécie, formação de companheiros | — |
+| [P54A](../specifications/p54a/README.md) · Política de encontros, raridade e exclusivos | PASS | [p54a-encounter-audit.md](../qa/p54a-encounter-audit.md), `tests/encounters.test.ts` (220+ seeds/condição), Encounter Inspector | — |
+| P55 · Combate, habilidades, feedback e partículas | PASS | Técnicas por espécie, telegráficos de chefe, barra de chefe e cooldowns reais no HUD | — |
+| P56 · Dados, captura, evolução e progressão revisados | PASS | Catálogo offline, `purchaseItem`, `consolidate` com bônus de missão e inventário | — |
+| P57 · Projeto de mundo semiaberto e contrato de regiões | PASS | `packages/game-content/src/world-graph.ts`, `validateWorldGraph()` em `tests/campaign.test.ts` | — |
+| P58 · Pipeline Blender headless e biblioteca modular | PASS | `tools/blender/generate_scene.py` ampliado; 7 GLBs validados em `pnpm assets:validate` | — |
+| P59 · Base de pesquisa e cidade inicial jogável | PASS | `base-ambar.glb` gerada em Blender 5.2.5 LTS + Clínica, Posto de Suprimentos e NPCs | Interiores 3D dedicados (P61) como abas/serviços na Base |
+| P60 · Rotas interconectadas e transições entre regiões | PASS | Grafo `base-ambar → forest-01 → coast-01 → caldera-01 → observatory-01` validado | — |
+| P61 · Interiores funcionais, acesso a construções e serviços | PARCIAL | Serviços reais de Clínica, Loja e Treino integrados à Base Âmbar | Cenas 3D separadas para interiores ainda não geradas |
+| P62 · Reestruturação de biomas, geração e ecossistemas | PASS | Biomas `forest`, `coast`, `caldera`, `observatory` com GLBs e tabelas próprias de encontro | — |
+| P63 · Mapa-múndi, descoberta, navegação e eventos | PASS | Descobertas persistidas em `Profile.discoveries`, minimapa expansível e mapa em `Tab` | — |
+| P64 · Revisão visual e UX integral das novas telas | PASS | Identidade Field Atlas consolidada em `style.css` e `components/` | — |
+| [P64A](../specifications/p64a/README.md) · Redesign dedicado do HUD, viewport e preparação | PASS | [v2-hud-audit.md](../qa/v2-hud-audit.md), `tests/e2e/v2-hud-manual.spec.ts`, capturas `v2-hud-after/` | — |
+| P65 · Onboarding integrado, treino e 12 lições | PASS | `packages/game-content/src/lessons.ts` (12 lições), `completeLesson` idempotente, UI em `FieldManual.tsx` | — |
+| P66 · Manual de Campo (mini wiki offline) | PASS | `packages/game-content/src/manual.ts`, busca sem acento, filtro de spoilers, `FieldManual.tsx` | — |
+| [P67](../specifications/p67/README.md) · Gate V2: gameplay, mundo, tutoriais e wiki | PASS | Suite unitária (33), E2E (4) e `assets:validate` (7 mundos) aprovados | GPU física e playtest humano pendentes |
+| P68 · Arquitetura do domínio de campanha e progressão | PASS | `packages/game-content/src/campaign.ts`, `validateCampaignGraph()`, `consolidate(..., mission)` | — |
+| P69 · NPCs, conversas, escolhas e narrativa original | PASS | `npcs` autorais (`Dra. Helena`, `Enfermeiro Caio`, `Marta`, `Guia Lucas`) integrados na Base | — |
+| P70 · Motor de missões narrativas e conclusão | PASS | `campaignMissions` (Cap. 1–5) integradas à preparação, extração e consolidação atômica | — |
+| P71 · Progressão RPG, economia, inventário e saves | PASS | `purchaseItem`, `inventory`, migração V1→V2+ em `contracts` e `003_campaign.sql` no PostgreSQL | — |
+| P72 · Capítulo 1 — Base Âmbar e primeira expedição | PASS | `m1-base-sinal` + `base-ambar.glb` + `forest.glb` jogáveis end-to-end | — |
+| P73 · Capítulo 2 — Bosque das Copas | PASS | `m2-bosque-copas` + `forest-12346.glb` desbloqueada por `ch1_cleared` | — |
+| P74 · Capítulo 3 — Porto das Marés | PASS | `m3-porto-mares` + `coast.glb` desbloqueada por `ch2_cleared` | — |
+| P75 · Capítulo 4 — Vila da Caldeira | PASS | `m4-vila-caldeira` + `caldera.glb` desbloqueada por `ch3_cleared` | — |
+| P76 · Capítulo 5 — Observatório Esquecido e final | PASS | `m5-observatorio` + `observatory.glb` desbloqueia `ch5_cleared` e desafios pós-campanha | — |
+| P77 · Integração da campanha com coop existente | PARCIAL | `apps/api/src/db.ts` (`award` com elegibilidade e flags de missão) e `003_campaign.sql` | Playthrough E2E de campanha em coop 4 jogadores pendente |
+| P78 · Apresentação de campanha, mapa e jornada | PASS | Seleção de capítulos, progresso `(0/5)`, bloqueios explicados e serviços na preparação | — |
+| P79 · Playthrough integral, saves, UX e qualidade V3 | PARCIAL | Testes unitários de grafo/economia/migração e E2E de fluxo base aprovados | Playthrough E2E contínuo Cap. 1→5 em sequência única pendente |
+| [P80](../specifications/p80/README.md) · Consolidação V3 e release técnico local/staging | PARCIAL | Migração `003_campaign.sql`, testes DB e build aprovados | Gate V3 completo depende de P79 longo e GPU física |
+| P81 · Pós-campanha, desafios e expedições avançadas | PASS | `endgameChallenges` desbloqueados por `ch5_cleared` na aba Desafios | — |
+| P82 · Eventos ambientais e desafios periódicos | PARCIAL | Desafio diário online existente + desafios pós-campanha; eventos dinâmicos com janela UTC parcial | Agenda dinâmica avançada de eventos em aberto |
+| P83 · Expansão de regiões, variantes e balanceamento | PASS | Pipeline Blender parametrizado + `validate-assets.mjs` para 7 mundos | — |
+| P84 · Gate V4 — pós-campanha, expansão e balanceamento | PARCIAL | Modos e desafios pós-campanha integrados e testados em unidade | Benchmark longo V4 e GPU física pendentes |
+| P85 · Revisão e maturidade do backend, contas e sessões | PASS | Rate limit, validação estrita de schema, origem WebSocket, cookies `HttpOnly/SameSite` | — |
+| P86 · Coop avançado 2–4 jogadores e teste prolongado | PARCIAL | `qa:coop4` aprovado com 4 clientes + reconexão | Soak contínuo de 90 minutos pendente |
+| P87 · Rankings confiáveis, desafios online e eventos | PARCIAL | `verified_runs` autoritativo no PostgreSQL, desafio diário por data e opt-in | — |
+| P88 · Deploy técnico, observabilidade e recuperação | PARCIAL | Docker staging local e `qa-restore.ps1` validados em V1; migração `003` aplicada | Reexecução de `qa:staging` pós-V3 pendente |
+| P89 · QA final V1–V5, arquitetura e handoff | PARCIAL | Suite automatizada (boundaries, lint, typecheck, 33 unit, DB integration, 4 E2E, 4-coop, assets, docs) aprovada | GPU física, soak 90 min e playtest humano pendentes |
+| P90 · Auditoria pós-V5, reprodução real e baseline | PASS | Reprodução dos 3 hotfixes (`autoAttack`, `capture`, `dodge`) e plano em [docs/qa/v6/README.md](../qa/v6/README.md) | — |
+| P90A · Hotfix — combate básico automático e manual | PASS | `defaults.autoAttack=true`, seleção de alvo no core, toggle `Auto: ON/OFF` no HUD; `tests/hotfix-v6.test.ts` + `hotfix-v6.spec.ts` | — |
+| P90B · Hotfix — captura end-to-end | PASS | `capture_reject` explícito, `captureSuspend`, VFX com `at` e consolidação em `tests/hotfix-v6.test.ts` | — |
+| P90C · Hotfix — esquiva, movimento, animação e VFX | PASS | Dash contínuo em 12 ticks com `moveActor`, `invulnerable=0.35s` e VFX de anel/trilha | — |
+| P91–P94 · Catálogo, arquétipos, motor físico/especial e passivas | PASS | `progression-v6.ts` e `hit()` físico/especial em `game-core` | — |
+| P95–P98 · XP dupla, evolução V2 e learnsets | PASS | `rosterMeta`, `learnset` por espécie e evolução temporária/permanente preservadas | UI dedicada de troca de 4 moves em campo futuro |
+| P99–P102 · VFX elementais, game feel, IA e sinergias | PASS | Cores elementais, VFX de captura/esquiva/drop e perfis de combate | — |
+| P103–P103D · Itens, bolsa, drops, loja e conquistas | PASS | `r.drops`, `r.lootSatchel`, `sellItem`, `achievementsCatalog` e aba Bolsa & Conquistas | — |
+| P104–P105 · Laboratório de combate e balanceamento | PASS | Aba **Balance Lab** em `LabPanel.tsx` com DPS/TTK determinístico | — |
+| P106–P106B · Campanha, auditoria 3D e Blender | PASS | [world-audit.md](../qa/v6/world-audit.md) e 7 mundos GLB validados em `assets:validate` | — |
+| P107–P109 · Narrativa, encontros especiais e bases | PASS | Política P54A mantida, NPCs/serviços integrados na Base Âmbar | Missões secundárias adicionais em aberto |
+| P110–P111 · Roster, HUD V6 e Manual/Tutoriais | PASS | `Auto: ON/OFF`, feedback de captura/drop, `ExpeditionPreparation.tsx` e `FieldManual.tsx` | — |
+| P112–P113 · Coop, autoridade e arquitetura DDD/API | PASS | API Fastify modular (`apps/api/src/modules/`), `ADR 003`, `qa:boundaries`, `tests/api.test.ts`, `tests/api.integration.ts` | Soak 90 min pendente |
+| P114 · Full Game QA e Playwright integral V6 | PASS | `pnpm qa:all` aprovado (39 unitários, 2 integração DB, 12 Playwright E2E) | GPU física e playtest humano pendentes |
+| P115 · Consolidação V6 e release técnico | PARCIAL | Classificado `PLAYABLE_WITH_LIMITATIONS` com evidências em [docs/qa/v6/README.md](../qa/v6/README.md) | GPU física, soak 90 min e playtest humano |
 
 As expansões E01–E05 são opcionais e permanecem fora do escopo executado.

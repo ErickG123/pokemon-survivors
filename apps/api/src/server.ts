@@ -1,15 +1,21 @@
 import { buildApp } from "./app";
+import { loadConfig } from "./config/env";
+
+const config = loadConfig();
 const app = await buildApp();
+
 try {
   await app.listen({
-    host: process.env.HOST || "127.0.0.1",
-    port: Number(process.env.PORT || 3174),
+    host: config.host,
+    port: config.port,
   });
-} catch (e) {
-  app.log.error(e);
+} catch (err) {
+  app.log.error(err);
   process.exit(1);
 }
-for (const signal of ["SIGINT", "SIGTERM"] as const)
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     void app.close();
   });
+}

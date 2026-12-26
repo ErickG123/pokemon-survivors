@@ -1,6 +1,6 @@
 # P07 — Combate, habilidades e resolução de dano
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P07-COMBATE-HABILIDADES-ARQUETIPOS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P07-COMBATE-HABILIDADES-ARQUETIPOS.md)
 
 ## Objetivo
 

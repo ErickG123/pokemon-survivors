@@ -1,6 +1,6 @@
 # P31 — Resultados, histórico e análise de partidas
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P31-RESULTADOS-HISTORICO-ESTATISTICAS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P31-RESULTADOS-HISTORICO-ESTATISTICAS.md)
 
 ## Objetivo
 

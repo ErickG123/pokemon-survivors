@@ -1,6 +1,6 @@
 # P10 — Equipe e companheiros com troca de controle
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P10-EQUIPE-COMPANHEIROS-TROCA.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P10-EQUIPE-COMPANHEIROS-TROCA.md)
 
 ## Objetivo
 

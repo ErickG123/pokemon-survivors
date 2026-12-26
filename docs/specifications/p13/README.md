@@ -1,6 +1,6 @@
 # P13 — Evolução e progressão de espécies
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P13-EVOLUCOES-PROGRESSAO-PERMANENTE.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P13-EVOLUCOES-PROGRESSAO-PERMANENTE.md)
 
 ## Objetivo
 

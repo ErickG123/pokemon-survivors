@@ -61,6 +61,8 @@ O bootstrap portátil é para Windows x64. Em outras plataformas configure BLEND
 
 ## Documentação
 
+Comece pelo [índice de documentação](docs/README.md) ou pelo [índice de prompts](docs/prompts/README.md).
+
 - [Estado P00–P46](docs/production/phase-status.md)
 - [Continuidade](docs/production/handoff.md)
 - [Arquitetura](docs/architecture/overview.md)

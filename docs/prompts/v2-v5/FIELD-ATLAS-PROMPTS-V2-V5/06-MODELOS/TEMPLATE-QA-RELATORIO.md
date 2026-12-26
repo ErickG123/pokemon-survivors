@@ -1,0 +1,14 @@
+# QA Pxx / marco
+- Ambiente, commit/diff, data e contentVersion/seed:
+- Plataforma/CPU/RAM/GPU/driver/browser/API real ou software:
+- Configuração/test profiles/DB isolado, sem segredos:
+- Scripts/comandos executados, duração, PASS/FAIL/SKIP com motivo:
+- Matriz: requisito | gate | tipo de teste | evidência path | status | limitação:
+- Jornada reproduzida e resultados observáveis no jogo:
+- Screenshots/traces/vídeos inspecionados, defeitos e correções:
+- Benchmark comparável antes/depois, métricas p50/p95, atores/drawcalls:
+- Online: clientes, duração, rede aplicada, reconexão, autoridade e ledger:
+- Playtest humano real (se houver) vs automação:
+- Regressões, bugs corrigidos, severidades e pendências:
+- Risco e gates externos ainda não certificados:
+- Classificação técnica e motivo, próxima fase/ação:

@@ -1,6 +1,6 @@
 # P45 — Rankings, desafios diários e eventos
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P45-RANKINGS-DESAFIOS-DIARIOS-EVENTOS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P45-RANKINGS-DESAFIOS-DIARIOS-EVENTOS.md)
 
 ## Objetivo
 

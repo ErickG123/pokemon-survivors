@@ -1,6 +1,6 @@
 # P02 — Importação PokéAPI e pipeline de sprites permitidos
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P02-POKEAPI-SPRITES-CATALOGO.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P02-POKEAPI-SPRITES-CATALOGO.md)
 
 ## Objetivo
 

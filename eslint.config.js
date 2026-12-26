@@ -12,6 +12,7 @@ export default [
       "EXPEDITIONS-PROMPTS-SDD/**",
       "**/playwright-report/**",
       "**/test-results/**",
+      "tests/reports/**",
     ],
   },
   js.configs.recommended,

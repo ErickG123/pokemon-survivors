@@ -8,8 +8,11 @@ p.add_argument('--seed',type=int,required=True)
 p.add_argument('--category',default='scene')
 args=p.parse_args(sys.argv[sys.argv.index('--')+1:])
 cfg=json.loads(Path(args.config).read_text(encoding='utf8'))
-assert cfg['biome'] in ('forest','coast') and cfg['dimensions']=={'width':80,'depth':80}
+assert cfg['biome'] in ('forest','coast','base','caldera','observatory') and cfg['dimensions']=={'width':80,'depth':80}
 coast=cfg['biome']=='coast'
+caldera=cfg['biome']=='caldera'
+observatory=cfg['biome']=='observatory'
+base_hub=cfg['biome']=='base'
 rng=random.Random(args.seed)
 out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
@@ -17,10 +20,10 @@ def mat(n,c):
  m=bpy.data.materials.new(n);m.diffuse_color=(*c,1);m.use_nodes=True
  b=m.node_tree.nodes.get('Principled BSDF');b.inputs['Base Color'].default_value=(*c,1);b.inputs['Roughness'].default_value=.85
  return m
-soil=mat('Meadow',(.56,.44,.24) if coast else (.19,.32,.13));pathmat=mat('Ochre trail',(.69,.55,.33) if coast else (.47,.35,.19))
+soil=mat('Meadow',(.56,.44,.24) if coast else (.17,.14,.14) if caldera else (.22,.24,.29) if observatory else (.19,.32,.13));pathmat=mat('Ochre trail',(.69,.55,.33) if coast else (.32,.25,.22) if caldera else (.48,.46,.42) if observatory else (.47,.35,.19))
 bark=mat('Cedar bark',(.21,.105,.055));leaf=[mat('Canopy '+str(i),c) for i,c in enumerate([(.055,.22,.12),(.10,.32,.16),(.20,.39,.13)])]
 mat_shadow=mat('Contact shade',(.095,.17,.075))
-stone=mat('Slate',(.24,.29,.28));moss=mat('Moss',(.25,.39,.17));water=mat('Lagoon',(.025,.39,.51) if coast else (.045,.32,.34));gold=mat('Amber signal',(.9,.52,.12))
+stone=mat('Slate',(.18,.16,.17) if caldera else (.34,.36,.40) if observatory else (.24,.29,.28));moss=mat('Moss',(.45,.20,.08) if caldera else (.26,.34,.38) if observatory else (.25,.39,.17));water=mat('Lagoon',(.86,.28,.06) if caldera else (.025,.39,.51) if coast else (.045,.32,.34));gold=mat('Amber signal',(.9,.52,.12))
 def finish(o,n,m):
  o.name=n;o.data.materials.append(m);return o
 def ico(n,loc,scale,m):
@@ -135,6 +138,14 @@ for x in [-.3,4.3]:
  for j in range(3):
   box('Ruin masonry',(x,17,j*.85+.4),(1.15,1.25,.8),stone)
 box('Ruin lintel',(2,17,2.8),(6,1.4,.75),stone)
+if base_hub:
+ for bx,by,w,d,h in [(-14,-4,5,4,3),(12,-4,5,4,3),(-14,12,4,4,2.6)]:
+  box('Hub wall',(bx,by,h/2),(w,d,h),stone)
+  box('Hub roof',(bx,by,h+.35),(w+.6,d+.6,.7),gold)
+  colliders.append({'x':bx,'z':-by,'r':max(w,d)*.55,'kind':'building'})
+elif observatory:
+ for ox,oy in [(-2,20),(6,20),(-2,12),(6,12)]:
+  cone('Obs pillar',(ox,oy,2.2),.55,.42,4.4,stone,8)
 ico('Relic',(2,16,.7),(.45,.45,.7),gold)
 cone('Extraction ring',(-3,-30,.01),2,2,.04,gold,32)
 for x in [-6,0]: cone('Beacon',(x,-30,.65),.22,.08,1.3,gold)
@@ -157,7 +168,7 @@ for material in list(bpy.data.materials):
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'forest.blend').resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/'forest.glb').resolve()),export_format='GLB',export_yup=True)
-manifest={'schemaVersion':1,'id':cfg['id'],'seed':args.seed,'generator':'world-v2','biome':cfg['biome'],'category':args.category,'blender':bpy.app.version_string,'units':'meters','axes':'glTF Y-up; world x=Blender x, world z=-Blender y','license':'Original procedural geometry','visualStatus':'review-pending','colliders':colliders,'bounds':[-39,21,-39,39],'spawn':{'x':-3,'z':26},'objective':{'x':2,'z':-15},'exit':{'x':-3,'z':30},'water':{'minX':22,'maxX':40}}
+manifest={'schemaVersion':1,'id':cfg['id'],'seed':args.seed,'generator':'world-v2','biome':'forest' if base_hub else cfg['biome'],'category':args.category,'blender':bpy.app.version_string,'units':'meters','axes':'glTF Y-up; world x=Blender x, world z=-Blender y','license':'Original procedural geometry','visualStatus':'review-pending','colliders':colliders,'bounds':[-39,21,-39,39],'spawn':{'x':-3,'z':26},'objective':{'x':2,'z':-15},'exit':{'x':-3,'z':30},'water':{'minX':22,'maxX':40}}
 manifest['sha256']=hashlib.sha256((out/'forest.glb').read_bytes()).hexdigest()
 (out/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf8')
 print('GENERATED',out,len(colliders))

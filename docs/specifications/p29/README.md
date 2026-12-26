@@ -1,6 +1,6 @@
 # P29 — Tutorial, onboarding e aprendizado
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P29-TUTORIAL-ONBOARDING-AJUDA.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P29-TUTORIAL-ONBOARDING-AJUDA.md)
 
 ## Objetivo
 

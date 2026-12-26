@@ -1,0 +1,15 @@
+# SPEC — Pxx / título
+- Status e dependências:
+- Contexto e evidência do comportamento atual:
+- Resultado jogável e cenários de uso:
+- Objetivos / não objetivos:
+- Linguagem ubíqua, contexto proprietário e invariantes:
+- Fluxos, estados, edge cases e autorização:
+- Regras de conteúdo/dados, contratos, compatibilidade e migrações:
+- Render, controles, UX, acessibilidade e orçamento de performance:
+- Arquivos reais/módulos envolvidos:
+- Alternativas/ADR quando necessário:
+- Passos incrementais: caracterização → mudança → testes → correções → documentação:
+- Dados de teste/seed e critérios mensuráveis:
+- Riscos, bloqueios e política de rollback:
+- Gate e relatório de evidências (links):

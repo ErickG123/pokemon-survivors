@@ -1,6 +1,6 @@
 # P16 — Biomas, habitats e expansão de assets
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P16-BIOMAS-ECOSSISTEMAS-E-ASSETS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P16-BIOMAS-ECOSSISTEMAS-E-ASSETS.md)
 
 ## Objetivo
 

@@ -1,6 +1,6 @@
 # P03 — Pipeline Blender headless e cenários procedurais
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P03-BLENDER-HEADLESS-ASSETS-3D.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P03-BLENDER-HEADLESS-ASSETS-3D.md)
 
 ## Objetivo
 

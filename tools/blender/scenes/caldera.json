@@ -1,0 +1,10 @@
+{
+  "id": "caldera-01",
+  "biome": "caldera",
+  "seed": 34567,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "volcanic-ridge"
+}

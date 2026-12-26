@@ -1,6 +1,6 @@
 # P33 — Modo Expedição completo e conteúdo da V1
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P33-MODO-EXPEDICAO-CONTEUDO-BALANCEAMENTO.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P33-MODO-EXPEDICAO-CONTEUDO-BALANCEAMENTO.md)
 
 ## Objetivo
 

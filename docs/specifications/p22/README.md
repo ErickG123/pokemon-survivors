@@ -1,6 +1,6 @@
 # P22 — Ciclo completo da expedição e extração
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P22-EXPEDICOES-EXTRACAO-RESULTADO.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P22-EXPEDICOES-EXTRACAO-RESULTADO.md)
 
 ## Objetivo
 

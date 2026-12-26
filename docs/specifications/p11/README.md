@@ -1,6 +1,6 @@
 # P11 — Atributos, tipos, status e sinergias elementais
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P11-ATRIBUTOS-TIPOS-STATUS-SINERGIAS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P11-ATRIBUTOS-TIPOS-STATUS-SINERGIAS.md)
 
 ## Objetivo
 

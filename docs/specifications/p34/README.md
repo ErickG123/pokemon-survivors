@@ -1,6 +1,6 @@
 # P34 — Modos Survivors, Treino, Endless e Boss Rush
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P34-MODOS-SURVIVORS-TREINO-ENDLESS-BOSSRUSH.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P34-MODOS-SURVIVORS-TREINO-ENDLESS-BOSSRUSH.md)
 
 ## Objetivo
 

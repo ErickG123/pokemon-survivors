@@ -1,6 +1,6 @@
 # P17 — Clima, iluminação e ciclo de dia/noite
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P17-CLIMA-CICLO-DIA-NOITE.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P17-CLIMA-CICLO-DIA-NOITE.md)
 
 ## Objetivo
 

@@ -673,3 +673,277 @@ button:disabled {
 [data-screen="lab"][data-lab-overlay="false"] .shade {
   background: none;
 }
+
+/* P64A — Viewport-first HUD & Preparation Redesign */
+.prepShell {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  top: 4%;
+  bottom: 4%;
+  left: 4%;
+  width: min(760px, 92%);
+}
+.prepBody {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: clamp(16px, 2.4vw, 28px);
+}
+.prepHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.prepHeader h2 {
+  font-size: 1.9em;
+  margin: 4px 0 0;
+}
+.prepTabs,
+.pillRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.prepTabs button,
+.pillRow button {
+  padding: 6px 11px;
+  font-size: 0.78em;
+}
+.prepTabs button.selected,
+.pillRow button.selected,
+.choiceCard.selected {
+  border-color: #e4c17a;
+  background: #354b35;
+}
+.prepGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 7px;
+}
+.choiceCard {
+  text-align: left;
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+}
+.choiceCard strong {
+  font-size: 0.84em;
+}
+.choiceCard small {
+  font-size: 0.7em;
+  color: #c5cfb1;
+}
+.compactInfo {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+}
+.prepFooter {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(16px, 2.4vw, 28px);
+  border-top: 1px solid #b7a77355;
+  background: #14241cf5;
+}
+.prepNav {
+  margin-top: 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.teamhud {
+  left: 1.5%;
+  top: 2%;
+  padding: 8px 12px;
+  min-width: 195px;
+}
+.memberMeta {
+  flex: 1;
+}
+.memberTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.xpRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #e6c37a;
+}
+.xpBar {
+  flex: 1;
+  height: 4px;
+  background: #3d4838;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.xpBar i {
+  display: block;
+  height: 100%;
+  background: #e6c37a;
+}
+.topCenterStack {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(440px, 50vw);
+  pointer-events: none;
+  z-index: 2;
+}
+.topCenterStack .tutorialHint,
+.topCenterStack .bossbar {
+  position: static;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  pointer-events: auto;
+}
+.topCenterStack .eventfeed {
+  position: static;
+  transform: none;
+}
+.bossbar {
+  padding: 8px 12px;
+  border-color: #e5a95c;
+}
+.bossHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78em;
+  color: #f6d594;
+  margin-bottom: 5px;
+}
+.bossHpTrack {
+  width: 100%;
+  height: 7px;
+  margin: 0;
+}
+.bossHpTrack i {
+  background: #e67855;
+}
+.objective {
+  right: 1.5%;
+  top: 2%;
+  width: 215px;
+  padding: 10px 12px;
+}
+.objective.collapsed {
+  width: 195px;
+}
+.objHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.miniToggle {
+  padding: 2px 7px;
+  font-size: 0.75em;
+  line-height: 1;
+}
+.actionbar {
+  left: 50%;
+  bottom: 2.2%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 7px 10px;
+  max-width: 96vw;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.actionSlot {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 72px;
+  padding: 6px 8px;
+  font-size: 0.74em;
+  background: #1b2f25;
+  border: 1px solid #8f9a765c;
+}
+.actionSlot kbd {
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 700;
+  color: #f3d18b;
+  background: #13221a;
+  border: 1px solid #a8915c77;
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+.actionSlot strong {
+  font-size: 0.92em;
+}
+.actionSlot small {
+  font-size: 0.78em;
+  color: #9bd49a;
+}
+.actionSlot.cooling small {
+  color: #e6b87a;
+}
+.actionSlot.muted {
+  opacity: 0.72;
+}
+.actionSlot.highlight {
+  border-color: #f3d18b;
+  background: #2b4534;
+}
+.actionUtils {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+}
+.utilBtn {
+  padding: 4px 8px;
+  font-size: 0.7em;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.utilBtn kbd {
+  font: inherit;
+  color: #f3d18b;
+}
+.manualCard {
+  padding: 10px 12px;
+  border-left: 2px solid #c6a566;
+  background: #1f3428;
+}
+.serviceNotice {
+  padding: 8px 10px;
+  background: #294433;
+  border-left: 3px solid #e5c17b;
+}
+@media (max-width: 1040px) {
+  .prepShell {
+    left: 2%;
+    width: 96%;
+  }
+  .actionSlot {
+    min-width: 62px;
+    padding: 5px 6px;
+  }
+}

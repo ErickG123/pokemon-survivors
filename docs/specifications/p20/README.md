@@ -1,6 +1,6 @@
 # P20 — Missões, contratos e sistema de objetivos
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P20-MISSOES-CONTRATOS-OBJETIVOS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P20-MISSOES-CONTRATOS-OBJETIVOS.md)
 
 ## Objetivo
 

@@ -1,6 +1,6 @@
 # P43 — Cooperativo de expedições para 2–4 jogadores
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P43-COOP-ONLINE-2-4-JOGADORES.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P43-COOP-ONLINE-2-4-JOGADORES.md)
 
 ## Objetivo
 

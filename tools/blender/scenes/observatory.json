@@ -1,0 +1,10 @@
+{
+  "id": "observatory-01",
+  "biome": "observatory",
+  "seed": 45678,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "highland-ruin"
+}

@@ -1,6 +1,6 @@
 # P04 — Laboratório visual e spike de engine
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P04-LABORATORIO-VISUAL-ENGINE-SPIKE.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/01-FUNDACAO/PROMPT-P04-LABORATORIO-VISUAL-ENGINE-SPIKE.md)
 
 ## Objetivo
 

@@ -1,6 +1,6 @@
 # P46 — Segurança, QA online, deploy técnico e release final
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P46-SEGURANCA-QA-ONLINE-DEPLOY-RELEASE.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P46-SEGURANCA-QA-ONLINE-DEPLOY-RELEASE.md)
 
 ## Objetivo
 

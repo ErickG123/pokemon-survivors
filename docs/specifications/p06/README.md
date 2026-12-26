@@ -1,6 +1,6 @@
 # P06 — Câmera, movimento, colisões e navegação
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P06-CAMERA-COLISOES-NAVEGACAO.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P06-CAMERA-COLISOES-NAVEGACAO.md)
 
 ## Objetivo
 

@@ -1,6 +1,6 @@
 # P26 — HUD, interação, level-up e pausa
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P26-HUD-GAMEPLAY-INTERACOES-PAUSA.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P26-HUD-GAMEPLAY-INTERACOES-PAUSA.md)
 
 ## Objetivo
 

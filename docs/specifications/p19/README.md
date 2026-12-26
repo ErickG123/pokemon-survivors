@@ -1,6 +1,6 @@
 # P19 — Exploração e pontos de interesse
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P19-EXPLORACAO-POIS-MINIMAPA-RECURSOS.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P19-EXPLORACAO-POIS-MINIMAPA-RECURSOS.md)
 
 ## Objetivo
 

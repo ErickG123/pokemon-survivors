@@ -2,6 +2,8 @@
 
 O AGENTS.md da raiz aponta para estas regras. Leia as que correspondem à alteração.
 
+Os prompts principais, auxiliares e contratos estão no [índice de prompts](../docs/prompts/README.md). Consulte também o [índice de documentação](../docs/README.md). Após reorganizar documentos, execute `node tools/qa-doc-links.mjs`.
+
 - [Apoio e movimento](rules/world-grounding-and-movement.md)
 - [Sprites e animação](rules/sprite-anchors-and-animation.md)
 - [Mundo e colisões](rules/world-assets-and-collisions.md)

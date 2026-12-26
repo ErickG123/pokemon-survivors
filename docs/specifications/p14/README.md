@@ -1,6 +1,6 @@
 # P14 — Builds temporárias, level-up e melhorias
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P14-BUILDS-UPGRADES-LEVELUP.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/02-GAMEPLAY/PROMPT-P14-BUILDS-UPGRADES-LEVELUP.md)
 
 ## Objetivo
 

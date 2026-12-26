@@ -1,6 +1,6 @@
 # P18 — Spawn orientado por habitats e raridade
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P18-SPAWN-HABITATS-RARIDADE.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P18-SPAWN-HABITATS-RARIDADE.md)
 
 ## Objetivo
 

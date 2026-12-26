@@ -1,6 +1,6 @@
 # P27 — Inventário, Pokédex e gerenciamento de coleção
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P27-INVENTARIO-POKEDEX-COLECAO.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P27-INVENTARIO-POKEDEX-COLECAO.md)
 
 ## Objetivo
 

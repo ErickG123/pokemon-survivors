@@ -1,6 +1,6 @@
 # P37 — QA consolidado e release V1 local
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P37-QA-RELEASE-V1-LOCAL.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/05-V1-LOCAL/PROMPT-P37-QA-RELEASE-V1-LOCAL.md)
 
 ## Objetivo
 

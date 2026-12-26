@@ -1,0 +1,25 @@
+export const jsonObject = (
+  properties: Record<string, unknown>,
+  required = Object.keys(properties),
+) => ({
+  type: "object",
+  properties,
+  required,
+  additionalProperties: false,
+});
+
+export const credentialsSchema = jsonObject({
+  name: {
+    type: "string",
+    minLength: 3,
+    maxLength: 24,
+    pattern: "^[a-zA-Z0-9_-]+$",
+  },
+  password: { type: "string", minLength: 10, maxLength: 128 },
+});
+
+export const roomCodeSchema = { type: "string", pattern: "^[A-F0-9]{10}$" };
+export const speciesSchema = { type: "integer", enum: [906, 909, 912] };
+export const errorResponseSchema = jsonObject({
+  error: { type: "string" },
+});

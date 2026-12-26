@@ -1,6 +1,6 @@
 # P28 — Centro de pesquisa, treinamento e preparação
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P28-HUB-BASE-CENTRO-DE-PESQUISA.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/04-INTERFACE/PROMPT-P28-HUB-BASE-CENTRO-DE-PESQUISA.md)
 
 ## Objetivo
 

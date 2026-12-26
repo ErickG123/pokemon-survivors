@@ -62,6 +62,8 @@ export class WorldRenderer {
   private water?: ShaderMaterial;
   private waterTime = 0;
   private worldContainer?: AssetContainer;
+  private backdrop?: Mesh;
+  private backdropMaterial?: StandardMaterial;
   private lastEvent = -1;
   private focus = new Vector3(-3, 0, 26);
   private materials = new Map<string, StandardMaterial>();
@@ -113,11 +115,21 @@ export class WorldRenderer {
       container.dispose();
       return;
     }
+    this.backdrop?.dispose();
+    this.backdropMaterial?.dispose();
     this.water?.dispose();
     this.water = undefined;
     this.worldContainer?.dispose();
     this.worldContainer = container;
     container.addAllToScene();
+    const ground = this.scene.getMeshByName("Environment_Meadow");
+    if (ground?.material) {
+      this.backdrop = MeshBuilder.CreateGround("distant-terrain", { width: 300, height: 300 }, this.scene);
+      this.backdrop.position.y = -.12;
+      this.backdrop.isPickable = false;
+      this.backdropMaterial = ground.material.clone("distant-terrain-material") as StandardMaterial;
+      this.backdrop.material = this.backdropMaterial;
+    }
     this.canvas.dataset.worldReady = region;
     const surface = this.scene.getMeshByName("Environment_Lagoon");
     if (surface) {
@@ -293,17 +305,25 @@ export class WorldRenderer {
         "cast",
         "warning",
         "capture",
+        "escape",
         "dodge",
         "objective",
         "extract",
+        "drop",
+        "pickup",
       ].includes(e.kind)
     )
       return;
-    const color = elements[e.type || ""] || "#ffce73";
+    const color =
+      e.kind === "capture" || e.kind === "pickup"
+        ? "#73d486"
+        : e.kind === "dodge"
+          ? "#a8e0ff"
+          : elements[e.type || ""] || "#ffce73";
     const ring = MeshBuilder.CreateTorus(
       "effect",
       {
-        diameter: e.kind === "warning" ? 4 : 1.5,
+        diameter: e.kind === "warning" ? 4 : e.kind === "dodge" ? 1.1 : 1.5,
         thickness: e.kind === "warning" ? 0.09 : 0.14,
         tessellation: 24,
       },
@@ -311,7 +331,11 @@ export class WorldRenderer {
     );
     ring.position.set(e.at.x, 0.12, e.at.z);
     ring.material = this.material("fx-" + color, color, 0.8);
-    this.effects.push({ mesh: ring, life: 0.5, max: 0.5 });
+    this.effects.push({
+      mesh: ring,
+      life: e.kind === "dodge" ? 0.28 : 0.5,
+      max: e.kind === "dodge" ? 0.28 : 0.5,
+    });
   }
   update(r: Run | null, dt: number, reduced = false, title = false) {
     if (title !== this.titleMode) {

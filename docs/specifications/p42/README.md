@@ -1,6 +1,6 @@
 # P42 — Salas públicas, privadas e lobby online
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P42-SALAS-LOBBY-CONVITES-MATCHMAKING.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/06-ONLINE-RELEASE/PROMPT-P42-SALAS-LOBBY-CONVITES-MATCHMAKING.md)
 
 ## Objetivo
 

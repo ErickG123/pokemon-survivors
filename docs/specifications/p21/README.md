@@ -1,6 +1,6 @@
 # P21 — Elites, chefes e guardiões
 
-Fonte [prompt de fase](../../../EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P21-CHEFES-ELITES-GUARDIOES.md)
+Fonte [prompt de fase](../../prompts/v1/EXPEDITIONS-PROMPTS-SDD/03-MUNDO/PROMPT-P21-CHEFES-ELITES-GUARDIOES.md)
 
 ## Objetivo
 
