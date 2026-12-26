@@ -1,0 +1,531 @@
+{
+  "label": "current",
+  "browser": "161.0.8219.4",
+  "viewport": "1280x720",
+  "renderer": "SwiftShader",
+  "errors": [],
+  "observations": [
+    {
+      "name": "title",
+      "dpr": 1,
+      "contacts": [
+        {
+          "id": 1,
+          "dir": 2,
+          "frame": 3,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 2,
+          "dir": 3,
+          "frame": 2,
+          "supportY": -0.025,
+          "worldError": 2.0816681711721685e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 3,
+          "dir": 5,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 2.0816681711721685e-17,
+          "pixelError": 0
+        }
+      ]
+    },
+    {
+      "name": "idle",
+      "dpr": 1,
+      "tick": 46,
+      "seed": 12345,
+      "contacts": [
+        {
+          "id": 1,
+          "dir": 4,
+          "frame": 3,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 2,
+          "dir": 0,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 2.0816681711721685e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 3,
+          "dir": 6,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 2.0816681711721685e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 10,
+          "dir": 4,
+          "frame": 1,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 11,
+          "dir": 4,
+          "frame": 1,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 12,
+          "dir": 4,
+          "frame": 1,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 13,
+          "dir": 4,
+          "frame": 1,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 14,
+          "dir": 4,
+          "frame": 1,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 20,
+          "dir": 4,
+          "frame": 1,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        }
+      ],
+      "party": [
+        {
+          "id": 1,
+          "species": 906,
+          "x": -3,
+          "z": 26,
+          "state": "idle",
+          "facing": {
+            "x": 0,
+            "z": -1
+          }
+        },
+        {
+          "id": 2,
+          "species": 909,
+          "x": -1.726867241751773,
+          "z": 27.268672417517728,
+          "state": "idle",
+          "facing": {
+            "x": -0.09950371902099749,
+            "z": 0.9950371902099893
+          }
+        },
+        {
+          "id": 3,
+          "species": 912,
+          "x": -3.4352332244967703,
+          "z": 27.19823452759138,
+          "state": "move",
+          "facing": {
+            "x": -0.9377487607236986,
+            "z": 0.34731435582360726
+          }
+        }
+      ],
+      "events": []
+    },
+    {
+      "name": "diagonal",
+      "dpr": 1,
+      "tick": 147,
+      "seed": 12345,
+      "contacts": [
+        {
+          "id": 1,
+          "dir": 3,
+          "frame": 5,
+          "supportY": -0.05,
+          "worldError": 0,
+          "pixelError": 0
+        },
+        {
+          "id": 2,
+          "dir": 3,
+          "frame": 1,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 3,
+          "dir": 3,
+          "frame": 2,
+          "supportY": -0.025,
+          "worldError": 2.0816681711721685e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 10,
+          "dir": 4,
+          "frame": 3,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 11,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 12,
+          "dir": 4,
+          "frame": 3,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 13,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 14,
+          "dir": 4,
+          "frame": 3,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 20,
+          "dir": 4,
+          "frame": 3,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        }
+      ],
+      "party": [
+        {
+          "id": 1,
+          "species": 906,
+          "x": 1.0069384267237709,
+          "z": 21.99306157327628,
+          "state": "move",
+          "facing": {
+            "x": 0.7071067811865475,
+            "z": -0.7071067811865475
+          }
+        },
+        {
+          "id": 2,
+          "species": 909,
+          "x": 0.3613631468934996,
+          "z": 24.40642597552834,
+          "state": "move",
+          "facing": {
+            "x": 0.7070900618667326,
+            "z": -0.7071235001110487
+          }
+        },
+        {
+          "id": 3,
+          "species": 912,
+          "x": -1.922213459261458,
+          "z": 23.189576718124307,
+          "state": "move",
+          "facing": {
+            "x": 0.694606628882669,
+            "z": -0.7193897630021253
+          }
+        }
+      ],
+      "events": []
+    },
+    {
+      "name": "swap-attack",
+      "dpr": 1,
+      "tick": 217,
+      "seed": 12345,
+      "contacts": [
+        {
+          "id": 1,
+          "dir": 7,
+          "frame": 1,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 2,
+          "dir": 3,
+          "frame": 1,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 3,
+          "dir": 0,
+          "frame": 0,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 10,
+          "dir": 4,
+          "frame": 3,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 11,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 12,
+          "dir": 4,
+          "frame": 3,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 13,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 14,
+          "dir": 4,
+          "frame": 3,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 20,
+          "dir": 4,
+          "frame": 3,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 21,
+          "dir": 6,
+          "frame": 3,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        }
+      ],
+      "party": [
+        {
+          "id": 1,
+          "species": 906,
+          "x": -0.13032178109364462,
+          "z": 23.130328178271526,
+          "state": "move",
+          "facing": {
+            "x": -0.7071058737848668,
+            "z": 0.7071076885870639
+          }
+        },
+        {
+          "id": 2,
+          "species": 909,
+          "x": 1.5811125292118002,
+          "z": 23.18665696286864,
+          "state": "idle",
+          "facing": {
+            "x": 0.7071052957386516,
+            "z": -0.707108266631323
+          }
+        },
+        {
+          "id": 3,
+          "species": 912,
+          "x": -0.4236201846360969,
+          "z": 23.122360996187737,
+          "state": "idle",
+          "facing": {
+            "x": 0.2422335384139638,
+            "z": 0.9702179718328509
+          }
+        }
+      ],
+      "events": [
+        {
+          "kind": "swap",
+          "to": 2,
+          "tick": 171
+        }
+      ]
+    },
+    {
+      "name": "pause",
+      "dpr": 1,
+      "tick": 247,
+      "seed": 12345,
+      "contacts": [
+        {
+          "id": 1,
+          "dir": 7,
+          "frame": 0,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 2,
+          "dir": 3,
+          "frame": 0,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 3,
+          "dir": 0,
+          "frame": 1,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 10,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 11,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 12,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 13,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 14,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.025,
+          "worldError": 6.938893903907228e-18,
+          "pixelError": 0
+        },
+        {
+          "id": 20,
+          "dir": 4,
+          "frame": 0,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        },
+        {
+          "id": 21,
+          "dir": 6,
+          "frame": 3,
+          "supportY": -0.05,
+          "worldError": 1.3877787807814457e-17,
+          "pixelError": 0
+        }
+      ],
+      "party": [
+        {
+          "id": 1,
+          "species": 906,
+          "x": -0.23638766216137502,
+          "z": 23.236394331559588,
+          "state": "idle",
+          "facing": {
+            "x": -0.7071058737848706,
+            "z": 0.7071076885870603
+          }
+        },
+        {
+          "id": 2,
+          "species": 909,
+          "x": 1.5811125292118002,
+          "z": 23.18665696286864,
+          "state": "idle",
+          "facing": {
+            "x": 0.7071052957386516,
+            "z": -0.707108266631323
+          }
+        },
+        {
+          "id": 3,
+          "species": 912,
+          "x": -0.4236201846360969,
+          "z": 23.122360996187737,
+          "state": "idle",
+          "facing": {
+            "x": 0.2422335384139638,
+            "z": 0.9702179718328509
+          }
+        }
+      ],
+      "events": [
+        {
+          "kind": "swap",
+          "to": 2,
+          "tick": 171
+        }
+      ]
+    }
+  ]
+}

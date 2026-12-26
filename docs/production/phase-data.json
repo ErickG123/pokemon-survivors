@@ -1,0 +1,237 @@
+[
+  [
+    "PARCIAL",
+    "GDD e escopo consolidados em docs/specifications/p00",
+    "Revisão humana de escopo e critérios pendente"
+  ],
+  [
+    "PASS",
+    "Monorepo pnpm, TypeScript, Vite e CI; typecheck, lint e build locais",
+    "CI remoto ainda não executado"
+  ],
+  [
+    "PARCIAL",
+    "Catálogo local e 36 animações verificadas por hash em qa:sprites",
+    "Cobertura limitada ao elenco autorizado"
+  ],
+  [
+    "PARCIAL",
+    "Blender 5.2.5, cenas e assets GLB, pista de apoio; assets:validate",
+    "Revisão de todos os assets do prompt pendente"
+  ],
+  [
+    "PARCIAL",
+    "Laboratório com poses, direções, congelamento e stress",
+    "Matriz visual completa e meta de desempenho pendentes"
+  ],
+  [
+    "PASS",
+    "Core puro, comandos e passo fixo; tests/core.test.ts",
+    "Reavaliar após alterações de simulação"
+  ],
+  [
+    "PARCIAL",
+    "Colisores, navegação e supportAt; testes de conectividade e pista",
+    "Superfícies sobrepostas e navegação multinível pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Ataques e técnicas por dados; testes de core",
+    "Arquétipos e balanceamento ampliado pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Projéteis, avisos, efeitos e feedback visual",
+    "Animações específicas de dano e esquiva pendentes"
+  ],
+  [
+    "PARCIAL",
+    "IA, ondas e pressão por tempo; playthrough local",
+    "Variedade de hordas e navegação avançada limitadas"
+  ],
+  [
+    "PARCIAL",
+    "Equipe até três, troca e formação; teste de movimento",
+    "Revisão longa de seguidores em obstáculos pendente"
+  ],
+  [
+    "PARCIAL",
+    "Tipos, multiplicadores e status no core",
+    "Sinergias específicas e balanceamento amplo pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Captura contextual e consolidação na extração",
+    "Elenco disponível limitado por assets"
+  ],
+  [
+    "PARCIAL",
+    "Cadeias iniciais, evolução em nível e treinamento local",
+    "Formas adicionais e revisão de progressão pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Escolhas de melhoria e reroll reproduzível",
+    "Variedade de builds limitada"
+  ],
+  [
+    "PARCIAL",
+    "Três seeds de floresta com geração Blender e testes de rota",
+    "Mapas são cenas pré-geradas; montagem dinâmica pendente"
+  ],
+  [
+    "PARCIAL",
+    "Floresta e costa em GLB",
+    "Biomas adicionais e revisão ampla pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Ambiente e ciclo influenciam encontros e iluminação",
+    "Clima visual completo e transições pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Seleção por ambiente em encounter",
+    "Tabelas de raridade e habitats limitados"
+  ],
+  [
+    "PARCIAL",
+    "Ruína, trilha, mapa e extração",
+    "Recursos e pontos de interesse adicionais pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Contratos de pesquisa e combate",
+    "Variedade e condições adicionais pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Guardião com alcance e fase de fúria",
+    "Mecânicas e recompensas específicas limitadas"
+  ],
+  [
+    "PARCIAL",
+    "Playthrough local concluído com captura, objetivo e extração",
+    "Balanceamento e testes humanos pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Field Atlas, tokens visuais e componentes CSS",
+    "Revisão completa de acessibilidade pendente"
+  ],
+  [
+    "PARCIAL",
+    "Título animado, navegação e loading legível",
+    "Fluxos de foco e retorno em todas as telas pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Equipe, retratos animados, tipos e técnica",
+    "Busca e comparação avançada pendentes"
+  ],
+  [
+    "PARCIAL",
+    "HUD compacto, mapa, escolhas e pausa",
+    "Feedback de todos os estados ainda requer revisão"
+  ],
+  [
+    "PARCIAL",
+    "Coleção, treinamento e histórico local",
+    "Pokédex e inventário completos pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Base de preparação com região, equipe e contrato",
+    "Operações de pesquisa adicionais pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Manual, treino e dicas contextuais com opção de dispensar",
+    "Tutorial guiado completo para todas as ações ainda requer revisão"
+  ],
+  [
+    "PARCIAL",
+    "Bindings, volume, escala e movimento reduzido persistidos",
+    "Auditoria de teclado e leitores de tela pendente"
+  ],
+  [
+    "PARCIAL",
+    "Resultados e histórico persistido",
+    "Análise detalhada de partidas pendente"
+  ],
+  [
+    "PARCIAL",
+    "IndexedDB, validação, importação e exportação",
+    "Migrações históricas e restauração ampliada pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Expedição com contratos e regiões jogáveis",
+    "Variedade e balanceamento da V1 pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Treino, defesa, endless e boss rush no core",
+    "Testes longos e balanceamento por modo pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Capturas antes/depois e Playwright em três resoluções",
+    "Teste com usuários e matriz ampliada pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Benchmark Chromium SwiftShader e otimização de imports",
+    "Meta 60 FPS no ambiente alvo não comprovada"
+  ],
+  [
+    "PARCIAL",
+    "Build e playthrough locais executados",
+    "Sessões longas e gate visual completo pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Fastify, contratos e endpoints reais; integração PostgreSQL",
+    "Revisão externa de API pendente"
+  ],
+  [
+    "PARCIAL",
+    "Migrações, transações e restauração isolada verificadas",
+    "Recuperação de conta e auditoria ampliada pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Conta, sessão por cookie e perfis separados",
+    "Recuperação de conta e auditoria ampliada pendentes"
+  ],
+  [
+    "PARCIAL",
+    "WebSocket autoritativo com core compartilhado",
+    "Carga e latência em rede real pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Salas públicas e privadas, prontidão e entrada por código",
+    "Matchmaking ampliado pendente"
+  ],
+  [
+    "PARCIAL",
+    "Extração cooperativa com dois clientes e reconexão concluída em qa:coop",
+    "Quatro clientes e sessões prolongadas ainda não testados"
+  ],
+  [
+    "PARCIAL",
+    "Reconexão por recarga de página validada durante extração cooperativa",
+    "Perda de pacotes, latência e carga prolongada pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Desafio diário e ranking opt-in com resultados verificados",
+    "Eventos e auditoria de abuso ampliados pendentes"
+  ],
+  [
+    "PARCIAL",
+    "Build Docker, migração, health/ready, smoke de navegador e restore isolado passaram",
+    "Gate de carga e rede prolongada pendente; publicação não autorizada"
+  ]
+]

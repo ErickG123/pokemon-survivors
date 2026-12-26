@@ -1,0 +1,10 @@
+{
+  "id": "forest-01",
+  "biome": "forest",
+  "seed": 12345,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "rolling-hills"
+}

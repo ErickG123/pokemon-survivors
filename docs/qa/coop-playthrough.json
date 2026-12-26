@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-26T16:06:35.256Z",
+  "clients": 2,
+  "reconnected": true,
+  "result": {
+    "id": "run-12345-1798301150900",
+    "outcome": "success",
+    "ticks": 1571,
+    "captured": [],
+    "credits": 20,
+    "research": 15,
+    "damage": 96,
+    "defeated": 0,
+    "seed": 12345,
+    "contract": "research"
+  },
+  "errors": []
+}

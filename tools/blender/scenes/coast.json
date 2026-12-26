@@ -1,0 +1,10 @@
+{
+  "id": "coast-01",
+  "biome": "coast",
+  "seed": 23456,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "shore"
+}

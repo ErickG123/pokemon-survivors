@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: expeditions
+      POSTGRES_USER: expeditions
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?Defina STAGING_DB_PASSWORD}
+    volumes:
+      - staging_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expeditions -d expeditions"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build:
+      context: .
+      target: api
+    command: ["pnpm", "--filter", "@expeditions/api", "migrate"]
+    environment:
+      DATABASE_URL: postgres://expeditions:${STAGING_DB_PASSWORD:?Defina STAGING_DB_PASSWORD}@postgres:5432/expeditions
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: postgres://expeditions:${STAGING_DB_PASSWORD:?Defina STAGING_DB_PASSWORD}@postgres:5432/expeditions
+      ALLOWED_ORIGINS: ${STAGING_ORIGIN:-http://localhost:8080}
+      NODE_ENV: ${STAGING_NODE_ENV:-development}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+volumes:
+  staging_pg:

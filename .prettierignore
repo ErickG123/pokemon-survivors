@@ -1,0 +1,14 @@
+node_modules
+.tools
+.cache
+dist
+assets
+EXPEDITIONS-PROMPTS-SDD
+docs/design/GDD-v0.1.txt
+docs/legal/sprite-credit-names.txt
+packages/game-content/data
+apps/web/src/*.json
+pnpm-lock.yaml
+docs/qa/*.png
+docs/qa/**/*.json
+*.log

@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-26T16:15:43.955Z",
+  "base": "http://localhost:8080",
+  "health": "PASS",
+  "ready": "PASS",
+  "productionBrowser": "PASS",
+  "errors": []
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@expeditions/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@babylonjs/core": "latest",
+    "@babylonjs/loaders": "^9.40.0",
+    "react": "latest",
+    "react-dom": "latest"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-26T16:08:36.612Z",
+  "result": {
+    "id": "run-12345-1798301287085",
+    "outcome": "success",
+    "ticks": 1304,
+    "captured": [
+      900,
+      930
+    ],
+    "credits": 28,
+    "research": 79,
+    "damage": 334,
+    "defeated": 4,
+    "seed": 12345,
+    "contract": "research"
+  },
+  "errors": []
+}

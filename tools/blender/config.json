@@ -1,0 +1,6 @@
+{
+  "version": "5.2.5",
+  "baseUrl": "https://download.blender.org/release/Blender5.2",
+  "platform": "windows-x64",
+  "sha256": "1fad54a676c3bb08fdcb5a2ae1eaf02f8c492af02bd5ca292bcdbb28b6bb29a"
+}
