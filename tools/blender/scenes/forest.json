@@ -6,5 +6,10 @@
     "width": 80,
     "depth": 80
   },
-  "heightProfile": "rolling-hills"
+  "heightProfile": "rolling-hills",
+  "variants": {
+    "12345": "forest",
+    "12346": "canopy",
+    "12347": "autumn"
+  }
 }

@@ -188,7 +188,8 @@ export class RoomService {
           type: "snapshot",
           version: 1,
           ack: r.members.map((m) => m.seq),
-          run,
+          // O mundo não muda durante a sessão e já foi enviado em start/lobby.
+          run: { ...run, world: undefined },
         });
       }
       if (run.result && !r.ending) {
@@ -259,6 +260,7 @@ export class RoomService {
           move?: { x?: unknown; z?: unknown };
           aim?: { x?: unknown; z?: unknown };
           attack?: unknown;
+          autoAttack?: unknown;
           skill?: unknown;
           dodge?: unknown;
           interact?: unknown;
@@ -292,6 +294,7 @@ export class RoomService {
           },
           aim: { x: v.aim.x as number, z: v.aim.z as number },
           attack: v.attack === true,
+          autoAttack: v.autoAttack === true,
           skill: v.skill === true,
           dodge: v.dodge === true,
           interact: v.interact === true,

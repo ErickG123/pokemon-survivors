@@ -1,4 +1,4 @@
-import type { SupportSurface } from "./grounding";
+import type { Deck, SupportSurface, TerrainField } from "./grounding";
 import type { RunResult } from "../../contracts/src/index";
 import type { Rarity } from "../../game-content/src/encounters";
 
@@ -8,13 +8,22 @@ export type Point = { x: number; z: number };
 export type Collider = Point & { r: number; kind: string };
 export type World = {
   seed: number;
+  worldVersion?: number;
   biome?: string;
+  /** Composição do cenário (vários layouts podem dividir o mesmo bioma de fauna). */
+  layout?: string;
   colliders: Collider[];
   bounds: number[];
   spawn: Point;
   objective: Point;
   exit: Point;
   surfaces?: SupportSurface[];
+  paths?: { points: Point[]; width: number }[];
+  waterRegions?: { x: number; z: number; w: number; d: number; kind?: "water" | "lava" }[];
+  landmarks?: { x: number; z: number; kind: string }[];
+  terrain?: TerrainField;
+  decks?: Deck[];
+  liquid?: "water" | "lava";
 };
 export type Command = {
   move: Point;
@@ -52,6 +61,8 @@ export type Actor = Point & {
   status: number;
   statusKind?: "burn" | "slow" | "poison";
   statusSource?: number;
+  /** Tick até o qual a criatura está contida na esfera: não age e não sofre dano. */
+  containedUntil?: number;
 };
 export type Event = {
   tick: number;
@@ -62,6 +73,8 @@ export type Event = {
   at?: Point;
   type?: string;
   toAt?: Point;
+  /** Eficácia de tipo aplicada pelo núcleo ao dano deste golpe. */
+  mult?: number;
 };
 export type Upgrade = "power" | "heal" | "range" | "speed";
 export const upgradeLabels: Record<Upgrade, string> = {
@@ -107,6 +120,8 @@ export type Run = {
   damage: number;
   defeated: number;
   spawnCd: number;
+  /** Rastro recente do líder: companheiros sem linha direta voltam por ele. */
+  trail?: Point[];
   encounterHistory?: Record<string, { count: number; tick: number }>;
   captureSuspend?: { targetId: number; untilTick: number };
   drops?: { id: number; itemId: string; x: number; z: number }[];

@@ -18,17 +18,17 @@ test("Menu e navegação — título, configurações, remapeamento, manual e cr
   await page.getByLabel("Volume").fill("0.8");
 
   // Remap dodge to KeyB and test duplicate key rejection
-  const dodgeBtn = page.locator("button", { hasText: /^Space$/ });
+  const dodgeBtn = page.locator("button", { hasText: /^Espaço$/ });
   await dodgeBtn.focus();
   await page.keyboard.press("KeyB");
-  await expect(page.locator("button", { hasText: /^KeyB$/ })).toBeVisible();
+  await expect(page.locator("button", { hasText: /^B$/ })).toBeVisible();
 
-  await page.locator("button", { hasText: /^KeyB$/ }).focus();
+  await page.locator("button", { hasText: /^B$/ }).focus();
   await page.keyboard.press("KeyW");
   await expect(page.getByText("Tecla já utilizada")).toBeVisible();
 
   await page.getByRole("button", { name: "Restaurar opções" }).click();
-  await expect(page.locator("button", { hasText: /^Space$/ })).toBeVisible();
+  await expect(page.locator("button", { hasText: /^Espaço$/ })).toBeVisible();
   await page.getByRole("button", { name: "← Voltar à base" }).click();
 
   // Manual & Credits (from hub)

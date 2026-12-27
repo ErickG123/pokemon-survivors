@@ -17,49 +17,8 @@ pages.forEach((page, idx) =>
   page.on("pageerror", (e) => errors.push(`client-${idx + 1}: ${e.message}`)),
 );
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-function waypoint(w, start, end) {
-  const key = (x, z) => x + "," + z,
-    s = [Math.round(start.x), Math.round(start.z)],
-    queue = [s],
-    prev = new Map([[key(...s), ""]]);
-  const ok = (x, z) =>
-    x > w.bounds[0] + 0.5 &&
-    x < w.bounds[1] - 0.5 &&
-    z > w.bounds[2] + 0.5 &&
-    z < w.bounds[3] - 0.5 &&
-    !w.colliders.some((o) => dist(o, { x, z }) < o.r + 0.5);
-  let found;
-  for (let i = 0; i < queue.length && i < 15000; i++) {
-    const [x, z] = queue[i];
-    if (dist({ x, z }, end) < 2) {
-      found = key(x, z);
-      break;
-    }
-    for (const [dx, dz] of [
-      [0, 1],
-      [0, -1],
-      [1, 0],
-      [-1, 0],
-    ]) {
-      const nx = x + dx,
-        nz = z + dz,
-        k = key(nx, nz);
-      if (!prev.has(k) && ok(nx, nz)) {
-        prev.set(k, key(x, z));
-        queue.push([nx, nz]);
-      }
-    }
-  }
-  if (!found) return end;
-  const route = [];
-  let k = found;
-  while (k) {
-    const [x, z] = k.split(",").map(Number);
-    route.unshift({ x, z });
-    k = prev.get(k) || "";
-  }
-  return route[Math.min(4, route.length - 1)] || end;
-}
+const waypoint = (goal) =>
+  p1.evaluate((g) => window.__expeditionsDebug.waypoint(g), goal);
 const keys = ["KeyW", "KeyA", "KeyS", "KeyD"];
 let held = new Set(),
   mouse = false;
@@ -122,7 +81,7 @@ try {
   await p3.keyboard.up("KeyS");
   await p4.keyboard.up("KeyS");
 
-  const deadline = Date.now() + 120000;
+  const deadline = Date.now() + 240000;
   let lastInteract = 0,
     lastLog = 0,
     result;
@@ -145,10 +104,8 @@ try {
       console.log(`Coop4 tick=${r.tick} phase=${r.phase} progress=${r.progress} pos=(${player.x.toFixed(1)},${player.z.toFixed(1)}) hp=${player.hp.toFixed(0)}`);
       lastLog = Date.now();
     }
-    const goal = r.progress
-      ? (Math.abs(player.x + 3) > 1.5 && player.z < 20 ? { x: -3, z: player.z } : r.world.exit)
-      : r.world.objective,
-      wp = waypoint(r.world, player, goal);
+    const goal = r.progress ? r.world.exit : r.world.objective,
+      wp = await waypoint(goal);
     const next = new Set();
     if (dist(player, goal) > 0.9) {
       if (wp.x - player.x > 0.35) next.add("KeyD");
@@ -156,7 +113,10 @@ try {
       if (wp.z - player.z > 0.35) next.add("KeyS");
       if (wp.z - player.z < -0.35) next.add("KeyW");
     }
+    // Passo proporcional à distância: com poucos quadros por segundo, segurar a tecla passaria do alvo.
     await move(next);
+    await p1.waitForTimeout(Math.min(450, Math.max(60, (dist(player, wp) / 5) * 700)));
+    await move(new Set());
     if (player.hp < 80) await p1.keyboard.press("Space");
     if (r.phase === "extracting") await p2.keyboard.press("Digit1");
     if (dist(player, goal) < 3 && Date.now() - lastInteract > 1000) {

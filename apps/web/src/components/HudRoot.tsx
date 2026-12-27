@@ -1,358 +1,213 @@
 import React, { useState } from "react";
-import type { Actor, Run } from "../../../../packages/game-core/src/index";
-import { names, technique } from "../../../../packages/game-content/src/index";
+import { captureBlocker, captureTarget, CAPTURE_TICKS, type Actor, type Event, type Run } from "../../../../packages/game-core/src/index";
+import { elements, names, technique } from "../../../../packages/game-content/src/index";
+import { getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
 import type { Profile } from "../../../../packages/contracts/src/index";
 import { FieldMap } from "../FieldMap";
+import { keyLabel, placeOf, typeNames } from "../ui-text";
+import { Icon, typeIcon, type IconName } from "./Icon";
 import { Portrait } from "./Portrait";
 
-export function HudRoot({
-  run: r,
-  party,
-  active,
-  profile,
-  paused,
-  remote,
-  tutorialStep,
-  mapOpen,
-  setMapOpen,
-  onPause,
-  onDismissTutorial,
-  onToggleAutoAttack,
-  onTriggerAction,
-  keyLabel,
-}: {
-  run: Run;
-  party: Actor[];
-  active?: Actor;
-  profile: Profile;
-  paused: boolean;
-  remote: boolean;
-  tutorialStep: number;
-  mapOpen: boolean;
-  setMapOpen: (v: boolean) => void;
-  onPause: (v: boolean) => void;
-  onDismissTutorial: () => void;
-  onToggleAutoAttack: () => void;
-  onTriggerAction: (action: "skill" | "dodge" | "interact" | "capture" | "swap") => void;
-  keyLabel: (key: string) => string;
+export type HudAction = "attack" | "skill" | "dodge" | "interact" | "capture" | "swap";
+const rejections: Record<string, string> = {
+  sem_esferas: "Sem esferas de captura",
+  sem_alvo: "Nenhum selvagem ao alcance",
+  especie_exclusiva: "Este guardião não pode ser capturado",
+  hp_alto: "Enfraqueça mais o alvo: 70% de vida ou menos",
+};
+
+/** Avisos curtos. Captura só anuncia o desfecho quando a esfera termina de se mover. */
+function notice(r: Run): { text: string; tone: string; key: string } | undefined {
+  const reveal = CAPTURE_TICKS - 8;
+  const read = (e: Event): [string, string] | undefined => {
+    const age = r.tick - e.tick;
+    if (e.kind === "capture" || e.kind === "escape") {
+      if (age < reveal) return ["Contendo…", "calm"];
+      return e.kind === "capture"
+        ? [`${names[e.amount || 0] || "Criatura"} contido · extraia para registrar`, "good"]
+        : ["O selvagem escapou", "bad"];
+    }
+    if (e.kind === "capture_reject") return [rejections[e.type || ""] || "Captura indisponível", "bad"];
+    if (e.kind === "objective") return ["Relíquia registrada · volte ao círculo", "good"];
+    if (e.kind === "evolve") return [`Evoluiu para ${names[e.amount || 0] || "nova forma"} nesta expedição`, "good"];
+    if (e.kind === "pickup") return [e.type === "field_kit" ? "Kit de Primeiros Socorros coletado" : "Esfera de Campo+ coletada", "good"];
+  };
+  for (let i = r.events.length - 1; i >= 0; i--) {
+    const e = r.events[i],
+      limit = e.kind === "capture" || e.kind === "escape" ? reveal + 130 : 170;
+    if (r.tick - e.tick > limit) continue;
+    const v = read(e);
+    if (v) return { text: v[0], tone: v[1], key: e.kind + e.tick + v[0] };
+  }
+}
+
+function Slot({ icon, name, hotkey, cd = 0, max = 1, count, tone, state, title, onUse }: {
+  icon: IconName; name: string; hotkey: string; cd?: number; max?: number; count?: number; tone?: string;
+  state?: "highlight" | "muted"; title: string; onUse: () => void;
 }) {
-  const [minimapCollapsed, setMinimapCollapsed] = useState(false);
-  const boss = r.actors.find((a) => a.team === "wild" && a.boss && a.hp > 0);
-  const distToObj = active
-    ? Math.hypot(active.x - r.world.objective.x, active.z - r.world.objective.z)
-    : 99;
-  const distToExit = active
-    ? Math.hypot(active.x - r.world.exit.x, active.z - r.world.exit.z)
-    : 99;
-  const nearCapturable = active
-    ? r.actors.some(
-        (a) =>
-          a.team === "wild" &&
-          a.hp > 0 &&
-          !a.boss &&
-          a.capturable !== false &&
-          a.hp <= a.maxHp * 0.7 &&
-          Math.hypot(a.x - active.x, a.z - active.z) <= 5.5,
-      )
-    : false;
-  const nearInteract =
-    (r.contract === "research" && r.progress === 0 && distToObj < 3.2) ||
-    ((r.contract === "research" ? r.progress >= 1 : r.defeated >= 5) &&
-      distToExit < 3.2);
+  const cooling = cd > 0.05;
+  return (
+    <button
+      type="button"
+      className={`actionSlot ${cooling ? "cooling" : "ready"} ${state || ""}`}
+      style={{ "--cd": Math.min(1, cd / max), "--tone": tone } as React.CSSProperties}
+      title={title}
+      aria-label={`${name} · ${hotkey}${count !== undefined ? ` · ${count} restantes` : ""}${cooling ? ` · recarga ${cd.toFixed(1)} s` : ""}`}
+      onClick={(e) => {
+        // Sem isto, Espaço (esquiva) reativaria o último botão clicado.
+        e.currentTarget.blur();
+        onUse();
+      }}
+    >
+      <span className="slotFace">
+        <Icon name={icon} size={26} />
+        {cooling && max >= 1 && <b className="slotCd">{cd >= 1 ? Math.ceil(cd) : cd.toFixed(1)}</b>}
+        {count !== undefined && <i className="slotCount">{count}</i>}
+      </span>
+      <kbd>{hotkey}</kbd>
+      <strong>{name}</strong>
+    </button>
+  );
+}
 
-  const activeTech = technique(active?.species || 906);
-  const bind = profile.settings.bindings;
-  const xpPct = Math.min(100, Math.round((r.xp / (r.level * 30)) * 100));
-
-  const recentFeed = r.events
-    .filter(
-      (e) =>
-        [
-          "capture",
-          "capture_reject",
-          "escape",
-          "objective",
-          "evolve",
-          "status",
-          "pickup",
-        ].includes(e.kind) && r.tick - e.tick < 180,
-    )
-    .slice(-1)
-    .map((e) => {
-      if (e.kind === "capture_reject") {
-        return (
-          {
-            sem_esferas: "Sem esferas de captura",
-            sem_alvo: "Nenhum selvagem ao alcance",
-            especie_exclusiva: "Espécie exclusiva não capturável",
-            hp_alto: "Enfraqueça mais o alvo (HP <= 70%)",
-          }[e.type || ""] || "Captura indisponível"
-        );
-      }
-      return (
-        {
-          capture: "Captura pendente",
-          escape: "O selvagem escapou",
-          objective: "Objetivo concluído",
-          evolve: "Evolução temporária",
-          status: "Estado aplicado",
-          pickup: "Item coletado para a bolsa",
-        } as Record<string, string>
-      )[e.kind];
-    })[0];
+export function HudRoot({
+  run: r, party, active, profile, paused, blocked, remote, tutorialStep, mapOpen, setMapOpen, onPause, onDismissTutorial, onToggleAutoAttack, onTriggerAction,
+}: {
+  run: Run; party: Actor[]; active?: Actor; profile: Profile; paused: boolean; blocked: boolean; remote: boolean; tutorialStep: number; mapOpen: boolean;
+  setMapOpen: (v: boolean) => void; onPause: (v: boolean) => void; onDismissTutorial: () => void; onToggleAutoAttack: () => void;
+  onTriggerAction: (action: HudAction) => void;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const bind = profile.settings.bindings,
+    place = placeOf(r.world);
+  const gap = (p: { x: number; z: number }) => (active ? Math.hypot(active.x - p.x, active.z - p.z) : 99);
+  const boss = r.actors.find((a) => a.team === "wild" && a.boss && a.hp > 0 && (a.hp < a.maxHp || gap(a) <= 14));
+  const expedition = !r.mode || r.mode === "expedition";
+  const research = r.contract === "research",
+    ready = research ? r.progress >= 1 : r.defeated >= 5;
+  const goal = ready || !research ? r.world.exit : r.world.objective,
+    far = gap(goal);
+  const atRelic = research && r.progress === 0 && gap(r.world.objective) < 3,
+    atExit = expedition && ready && gap(r.world.exit) < 3 && r.phase === "active";
+  const target = active ? captureTarget(r, active) : undefined,
+    capturable = !!target && !captureBlocker(target) && r.balls > 0;
+  const tech = technique(active?.species || 906),
+    basic = getAttackProfile(active?.species || 906);
+  const xp = Math.min(100, Math.round((r.xp / (r.level * 30)) * 100));
+  const message = notice(r);
+  const hp = active ? active.hp / active.maxHp : 0;
+  const hpTone = (v: number) => (v <= 0.3 ? "low" : v <= 0.6 ? "mid" : "");
+  const steps = [
+    ["Mova-se com ", [bind.up, bind.left, bind.down, bind.right].map(keyLabel).join(" ")],
+    ["Aponte e clique para atacar. Técnica: ", keyLabel(bind.skill)],
+    ["Selvagem com a barra dourada pode ser capturado: ", keyLabel(bind.capture)],
+    ["Volte ao círculo de pedra e extraia com ", keyLabel(bind.interact)],
+  ][tutorialStep];
+  const others = party.filter((a) => a !== active);
 
   return (
-    <>
-      <div className="hud teamhud" aria-label="Status da equipe">
-        {party.map((a, i) => (
-          <div
-            key={a.id}
-            className={"memberhud " + (i === r.active ? "active" : "")}
-          >
-            <Portrait id={a.species} size={30} />
-            <div className="memberMeta">
+    <div className="hudRoot" inert={blocked}>
+      <section className="hud teamhud" aria-label="Status da equipe">
+        {active && (
+          <div className="leadCard">
+            <Portrait id={active.species} size={52} />
+            <div className="leadMeta">
               <div className="memberTitle">
-                <strong>{names[a.species]}</strong>
-                <small>
-                  {Math.ceil(a.hp)}/{a.maxHp}
-                </small>
+                <strong>{names[active.species]}</strong>
+                <span className="lv">Nv {r.level}</span>
               </div>
-              <div className="bar">
-                <i
-                  style={{
-                    width: Math.max(0, (a.hp / a.maxHp) * 100) + "%",
-                  }}
-                />
+              <div className={"bar big " + hpTone(hp)} role="meter" aria-label="Vida" aria-valuenow={Math.ceil(active.hp)} aria-valuemin={0} aria-valuemax={active.maxHp}>
+                <i style={{ width: hp * 100 + "%" }} />
+                <b>{Math.ceil(active.hp)} / {active.maxHp}</b>
+              </div>
+              <div className="xpBar" title={`${r.xp} de ${r.level * 30} XP`}>
+                <i style={{ width: xp + "%" }} />
               </div>
             </div>
           </div>
-        ))}
-        <div className="xpRow">
-          <span>NV {r.level}</span>
-          <div className="xpBar">
-            <i style={{ width: xpPct + "%" }} />
+        )}
+        {others.length > 0 && (
+          <div className="allies">
+            {others.map((a) => (
+              <div key={a.id} className={"memberhud " + (a.hp <= 0 ? "down" : "")} title={`${names[a.species]} · ${Math.ceil(a.hp)}/${a.maxHp}`}>
+                <Portrait id={a.species} size={30} />
+                <div className="memberMeta">
+                  <strong>{names[a.species]}</strong>
+                  <div className={"bar " + hpTone(a.hp / a.maxHp)}><i style={{ width: Math.max(0, (a.hp / a.maxHp) * 100) + "%" }} /></div>
+                </div>
+              </div>
+            ))}
           </div>
-          <span>{r.xp} XP</span>
-        </div>
-      </div>
+        )}
+      </section>
 
       <div className="topCenterStack">
         {boss && (
-          <div className="hud bossbar" role="status">
+          <div className="bossbar" role="status">
             <div className="bossHead">
-              <strong>{names[boss.species] || "Guardião"} · ELITE</strong>
-              <span>
-                {Math.ceil(boss.hp)} / {boss.maxHp}
-              </span>
+              <strong>{names[boss.species] || "Guardião"}</strong>
+              <span>{boss.hp < boss.maxHp / 2 ? "ELITE · em fúria" : "ELITE"}</span>
             </div>
-            <div className="bar bossHpTrack">
-              <i
-                style={{
-                  width: Math.max(0, (boss.hp / boss.maxHp) * 100) + "%",
-                }}
-              />
-            </div>
+            <div className="bar bossHpTrack"><i style={{ width: Math.max(0, (boss.hp / boss.maxHp) * 100) + "%" }} /></div>
           </div>
         )}
         {!profile.tutorial && !remote && !r.mode && !paused && !r.choices && (
           <div className="tutorialHint">
-            <span>
-              {
-                [
-                  "Mova-se com " +
-                    keyLabel(bind.up) +
-                    " / " +
-                    keyLabel(bind.left) +
-                    " / " +
-                    keyLabel(bind.down) +
-                    " / " +
-                    keyLabel(bind.right),
-                  "Clique no terreno para atacar ou use " +
-                    keyLabel(bind.skill),
-                  "Enfraqueça um selvagem e use " +
-                    keyLabel(bind.capture) +
-                    " para capturar. Investigue a ruína.",
-                  "Retorne ao círculo e use " +
-                    keyLabel(bind.interact) +
-                    " para extrair.",
-                ][tutorialStep]
-              }
-            </span>
+            <span>{steps[0]}<b>{steps[1]}</b></span>
             <button onClick={onDismissTutorial}>Dispensar</button>
           </div>
         )}
-        {recentFeed && (
-          <div className="eventfeed" aria-live="polite">
-            {recentFeed}
-          </div>
-        )}
+        {message && <div key={message.key} className={"eventfeed " + message.tone} aria-live="polite">{message.text}</div>}
       </div>
 
-      <aside
-        className={
-          "hud objective " + (minimapCollapsed ? "collapsed" : "")
-        }
-      >
-        <div className="objHeader">
-          <div className="eyebrow">CONTRATO</div>
-          <button
-            className="miniToggle"
-            onClick={() => setMinimapCollapsed((v) => !v)}
-            aria-label={
-              minimapCollapsed ? "Expandir minimapa" : "Recolher minimapa"
-            }
-          >
-            {minimapCollapsed ? "+" : "−"}
+      <aside className={"objective " + (collapsed ? "collapsed" : "")}>
+        <div className="mapFrame">
+          {!collapsed && <FieldMap run={r} />}
+          <button className="miniToggle" onClick={(e) => { e.currentTarget.blur(); setCollapsed((v) => !v); }} aria-label={collapsed ? "Expandir minimapa" : "Recolher minimapa"}>
+            {collapsed ? "+" : "−"}
           </button>
         </div>
-        <strong>
-          {r.contract === "research"
-            ? "Pesquisa na floresta"
-            : "Controle de selvagens"}
-        </strong>
-        <p>
-          {r.contract === "research"
-            ? r.progress
-              ? "Ruína investigada · retorne ao círculo"
-              : "Investigue a ruína · " + keyLabel(bind.interact)
-            : "Derrotados " + r.defeated + "/5"}
-        </p>
-        {!minimapCollapsed && (
-          <>
-            <FieldMap run={r} />
-            <div className="compass">
-              <span
-                style={{
-                  display: "inline-block",
-                  transform:
-                    "rotate(" +
-                    (Math.atan2(
-                      r.world.objective.x - (active?.x || 0),
-                      -(r.world.objective.z - (active?.z || 0)),
-                    ) *
-                      180) /
-                      Math.PI +
-                    "deg)",
-                }}
-              >
-                ▲
-              </span>{" "}
-              {Math.round(distToObj)} m
-            </div>
-          </>
-        )}
+        <div className="hud goalCard">
+          <strong>{!expedition ? ({ training: "Treino livre", survivors: "Defesa de 3 minutos", endless: "Sem fim", bossrush: "Prova dos guardiões" } as Record<string, string>)[r.mode || ""] : research ? place.research : "Controle de selvagens"}</strong>
+          {expedition ? (
+            <p>
+              {ready ? "Volte ao círculo e extraia" : research ? place.hint : `Derrotados ${Math.min(5, r.defeated)} de 5`}
+              {(ready || research) && (
+                <span className="compass">
+                  <i style={{ transform: `rotate(${(Math.atan2(goal.x - (active?.x || 0), -(goal.z - (active?.z || 0))) * 180) / Math.PI}deg)` }}>▲</i>
+                  {Math.round(far)} m
+                </span>
+              )}
+            </p>
+          ) : (
+            <p>{r.mode === "survivors" ? `${Math.max(0, 180 - Math.floor(r.tick / 60))} s restantes` : r.mode === "bossrush" ? `Onda ${r.wave || 1} de 3` : `Derrotados ${r.defeated}`}</p>
+          )}
+          {r.pending.length > 0 && <p className="pendingLine"><Icon name="orb" size={14} /> {r.pending.length} a registrar na extração</p>}
+        </div>
       </aside>
 
+      {(atRelic || atExit) && (
+        <div className="prompt"><kbd>{keyLabel(bind.interact)}</kbd>{atRelic ? "Investigar relíquia" : "Iniciar extração"}</div>
+      )}
+
       <div className="hud actionbar" aria-label="Barra de ações">
-        <button
-          className="actionSlot ready"
-          type="button"
-          title="Ataque básico (Clique no terreno)"
-          onClick={() => onTriggerAction("skill")}
-        >
-          <kbd>Clique</kbd>
-          <strong>Ataque</strong>
-          <small>Pronto</small>
-        </button>
-
-        <button
-          className={
-            "actionSlot " + ((active?.skillCd || 0) > 0 ? "cooling" : "ready")
-          }
-          type="button"
-          title={`${activeTech.name} · ${activeTech.type} · Poder ${activeTech.power}`}
-          onClick={() => onTriggerAction("skill")}
-        >
-          <kbd>{keyLabel(bind.skill)}</kbd>
-          <strong>{activeTech.name}</strong>
-          <small>
-            {(active?.skillCd || 0) > 0
-              ? active!.skillCd.toFixed(1) + " s"
-              : "Pronta"}
-          </small>
-        </button>
-
-        <button
-          className={
-            "actionSlot " + ((active?.dodgeCd || 0) > 0 ? "cooling" : "ready")
-          }
-          type="button"
-          title="Esquiva com invulnerabilidade"
-          onClick={() => onTriggerAction("dodge")}
-        >
-          <kbd>{keyLabel(bind.dodge)}</kbd>
-          <strong>Esquiva</strong>
-          <small>
-            {(active?.dodgeCd || 0) > 0
-              ? active!.dodgeCd.toFixed(1) + " s"
-              : "Pronta"}
-          </small>
-        </button>
-
-        {party.length > 1 && (
-          <button
-            className={"actionSlot " + (r.swapCd > 0 ? "cooling" : "ready")}
-            type="button"
-            title="Trocar Pokémon ativo"
-            onClick={() => onTriggerAction("swap")}
-          >
-            <kbd>
-              {keyLabel(bind.previous)}/{keyLabel(bind.next)}
-            </kbd>
-            <strong>Trocar</strong>
-            <small>{r.swapCd > 0 ? r.swapCd.toFixed(1) + " s" : "Pronta"}</small>
-          </button>
+        <Slot icon="attack" name="Ataque" hotkey="Clique" cd={active?.cooldown} max={basic.basicCooldown} title="Ataque básico na direção do cursor" onUse={() => onTriggerAction("attack")} />
+        <Slot icon={typeIcon(tech.type)} name={tech.name} hotkey={keyLabel(bind.skill)} cd={active?.skillCd} max={tech.cooldown} tone={elements[tech.type]} title={`${tech.name} · ${typeNames[tech.type] || tech.type} · poder ${tech.power} · alcance ${tech.range} m`} onUse={() => onTriggerAction("skill")} />
+        <Slot icon="dodge" name="Esquiva" hotkey={keyLabel(bind.dodge)} cd={active?.dodgeCd} max={2} title="Avanço curto com invulnerabilidade" onUse={() => onTriggerAction("dodge")} />
+        {party.length > 1 && !remote && (
+          <Slot icon="swap" name="Trocar" hotkey={`${keyLabel(bind.previous)} ${keyLabel(bind.next)}`} cd={r.swapCd} max={5} title="Trocar quem lidera a equipe" onUse={() => onTriggerAction("swap")} />
         )}
-
-        <button
-          className={
-            "actionSlot " + (nearInteract ? "highlight" : "muted")
-          }
-          type="button"
-          onClick={() => onTriggerAction("interact")}
-        >
-          <kbd>{keyLabel(bind.interact)}</kbd>
-          <strong>Interagir</strong>
-          <small>{nearInteract ? "Disponível" : "Longe"}</small>
-        </button>
-
-        <button
-          className={
-            "actionSlot " +
-            (nearCapturable && r.balls > 0 ? "highlight" : "muted")
-          }
-          type="button"
-          onClick={() => onTriggerAction("capture")}
-        >
-          <kbd>{keyLabel(bind.capture)}</kbd>
-          <strong>Capturar</strong>
-          <small>{r.balls} esferas</small>
-        </button>
-
+        <span className="barSplit" />
+        <Slot icon="interact" name="Interagir" hotkey={keyLabel(bind.interact)} state={atRelic || atExit ? "highlight" : "muted"} title="Investigar a relíquia ou iniciar a extração" onUse={() => onTriggerAction("interact")} />
+        <Slot icon="orb" name="Capturar" hotkey={keyLabel(bind.capture)} count={r.balls} state={capturable ? "highlight" : "muted"} title="Selvagem a até 5,5 m com 70% de vida ou menos" onUse={() => onTriggerAction("capture")} />
         <div className="actionUtils">
-          <button
-            type="button"
-            className="utilBtn"
-            onClick={onToggleAutoAttack}
-          >
+          <button type="button" className={"utilBtn " + (profile.settings.autoAttack ? "on" : "")} aria-pressed={profile.settings.autoAttack} onClick={(e) => { e.currentTarget.blur(); onToggleAutoAttack(); }}>
             {profile.settings.autoAttack ? "Auto: ON" : "Auto: OFF"}
           </button>
-          <button
-            type="button"
-            className="utilBtn"
-            onClick={() => setMapOpen(!mapOpen)}
-          >
-            <kbd>Tab</kbd> Mapa
-          </button>
-          <button
-            type="button"
-            className="utilBtn"
-            onClick={() => onPause(!paused)}
-          >
-            <kbd>Esc</kbd> Pausa
-          </button>
+          <button type="button" className="utilBtn" onClick={() => setMapOpen(!mapOpen)}><kbd>Tab</kbd> Mapa</button>
+          <button type="button" className="utilBtn" onClick={() => onPause(!paused)}><kbd>Esc</kbd> Pausa</button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

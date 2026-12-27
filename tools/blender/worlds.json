@@ -1,0 +1,44 @@
+[
+  {
+    "biome": "forest",
+    "seed": 12345,
+    "public": "forest",
+    "manifest": "world"
+  },
+  {
+    "biome": "forest",
+    "seed": 12346,
+    "public": "forest-12346",
+    "manifest": "forest-12346"
+  },
+  {
+    "biome": "forest",
+    "seed": 12347,
+    "public": "forest-12347",
+    "manifest": "forest-12347"
+  },
+  {
+    "biome": "coast",
+    "seed": 23456,
+    "public": "coast",
+    "manifest": "coast"
+  },
+  {
+    "biome": "base",
+    "seed": 10001,
+    "public": "base-ambar",
+    "manifest": "base-ambar"
+  },
+  {
+    "biome": "caldera",
+    "seed": 34567,
+    "public": "caldera",
+    "manifest": "caldera"
+  },
+  {
+    "biome": "observatory",
+    "seed": 45678,
+    "public": "observatory",
+    "manifest": "observatory"
+  }
+]

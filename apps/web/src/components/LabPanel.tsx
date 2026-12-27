@@ -286,7 +286,7 @@ export function LabPanel({
               .map(([sp, count]) => `${names[Number(sp)]}: ${count}`)
               .join(" · ") || "Sem spawns normais"}
           </p>
-          <small style={{ color: "#c9d0b1" }}>
+          <small className="rowText">
             Rejeitados: {report.rejected.length} entradas filtradas pela política
             central.
           </small>

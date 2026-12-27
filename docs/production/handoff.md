@@ -1,4 +1,11 @@
-# Continuidade — Field Atlas / Expeditions (V6.1 · P116–P127)
+# Continuidade — Field Atlas / Expeditions (Visual Polish · RV01–RV09)
+
+- **Rodada atual:** revisão independente e Visual Polish. Comece por [relatório](../qa/visual-polish/report.md) e [backlog](../qa/visual-polish/baseline.md).
+- **Classificação:** `PLAYABLE_WITH_LIMITATIONS`.
+- **Próximos passos:** medir em GPU física; ligar `learnset`/`equippedMoves` ao núcleo (B17); playtest humano; soak de 90 min.
+- **Alterações sem commit** na árvore local, para revisão do proprietário.
+
+## Histórico V6.1 (P116–P127)
 
 - **Estado atual:** `PLAYABLE_WITH_LIMITATIONS` (P116–P123 e P127 aprovados; P124–P126 com gates externos documentados e prontos para execução local).
 - **Relatórios principais:**

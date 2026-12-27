@@ -1,8 +1,8 @@
 import { evolution, playable, starters } from "../../game-content/src/index";
 import { dodgeProfile, getAttackProfile } from "../../game-content/src/progression-v6";
-import { hit, offer, resolveCapture, strike } from "./combat";
+import { contained, hit, offer, resolveCapture, strike } from "./combat";
 import { spawnExclusive, spawnNormal } from "./encounters";
-import { moveActor } from "./movement";
+import { clearLine, moveActor } from "./movement";
 import {
   DT,
   distance,
@@ -10,8 +10,10 @@ import {
   makeActor,
   random,
   unit,
+  type Actor,
   type Command,
   type Mode,
+  type Point,
   type Run,
   type RunResult,
   type World,
@@ -33,9 +35,16 @@ export {
   type Upgrade,
   type World,
 } from "./types";
-export { moveActor, route, walkable } from "./movement";
+export { moveActor, nextWaypoint, route, walkable } from "./movement";
 export { environment, spawnNormal } from "./encounters";
-export { reroll } from "./combat";
+export {
+  CAPTURE_TICKS,
+  captureBlocker,
+  captureTarget,
+  contained,
+  reroll,
+} from "./combat";
+export { groundAt } from "./grounding";
 
 export function createRun(
   world: World,
@@ -149,7 +158,14 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
           const ratio = a.hp / a.maxHp;
           a.maxHp += 12;
           a.hp = Math.round(a.maxHp * ratio);
-          emit(r, { kind: "evolve", from: a.id, at: { x: a.x, z: a.z } });
+          // A escolha não avança o tick; o evento pertence ao próximo para não ser engolido pela apresentação.
+          r.events.push({
+            tick: r.tick + 1,
+            kind: "evolve",
+            from: a.id,
+            amount: a.species,
+            at: { x: a.x, z: a.z },
+          });
         }
       }
     }
@@ -270,6 +286,7 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
               a.team === "wild" &&
               a.hp > 0 &&
               a.id !== suspendedId &&
+              !contained(r, a) &&
               distance(a, player) <= autoRange,
           )
           .sort((a, b) => distance(a, player) - distance(b, player))[0];
@@ -334,31 +351,22 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
       if (r.extract <= 0) finish(r, "success");
     }
   }
+  const trail = (r.trail ??= []);
+  if (!trail.length || distance(trail[trail.length - 1], player) > 0.8) {
+    trail.push({ x: player.x, z: player.z });
+    if (trail.length > 24) trail.shift();
+  }
   for (const a of party) {
     if (a === player || remote?.[a.id] || a.hp <= 0) continue;
-    const side = party.indexOf(a) % 2 === 0 ? 1 : -1,
-      f = player.facing;
-    const slot = {
-      x: player.x - f.x * 1.5 + f.z * side * 1.25,
-      z: player.z - f.z * 1.5 - f.x * side * 1.25,
-    };
-    if (distance(a, slot) > 0.25) {
-      const v = unit({ x: slot.x - a.x, z: slot.z - a.z });
-      moveActor(
-        r.world,
-        a,
-        { x: v.x * 4.5, z: v.z * 4.5 },
-        Math.min(dt, distance(a, slot) / 4.5),
-      );
-      a.facing = v;
-      a.state = "move";
-    }
+    followLeader(r, a, player, party.indexOf(a) % 2 === 0 ? 1 : -1);
     const target = r.actors.find(
-      (b) => b.team === "wild" && b.hp > 0 && distance(a, b) < 4,
+      (b) =>
+        b.team === "wild" && b.hp > 0 && !contained(r, b) && distance(a, b) < 4,
     );
     if (target && a.cooldown === 0) strike(r, a, target, false);
   }
   for (const a of r.actors.filter((a) => a.team === "wild" && a.hp > 0)) {
+    if (contained(r, a)) continue;
     const target = party
       .filter((p) => p.hp > 0)
       .sort((p, q) => distance(p, a) - distance(q, a))[0];
@@ -473,7 +481,14 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
   } else if (r.mode === "survivors" && r.tick >= 180 * 60) {
     finish(r, "success");
   }
-  if (r.mode !== "training" && r.xp >= r.level * 30 && !r.choices) {
+  // A escolha de melhoria espera a captura terminar, para não cobrir o desfecho.
+  const capturing = !!r.captureSuspend && r.tick < r.captureSuspend.untilTick;
+  if (
+    r.mode !== "training" &&
+    r.xp >= r.level * 30 &&
+    !r.choices &&
+    !capturing
+  ) {
     const options = offer(r);
     if (options.length) {
       r.choices = true;
@@ -483,6 +498,60 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
   }
   if (r.actors.length > 100)
     r.actors = r.actors.filter((a) => a.hp > 0 || a.team === "party");
+}
+
+/** Slot em V atrás do líder; em corredores a formação estreita e, sem linha direta, segue o rastro. */
+function followLeader(r: Run, a: Actor, player: Actor, side: number) {
+  const trail = r.trail || [];
+  // Rumo do percurso, não da mira: mirar parado não faz a formação girar em volta do líder.
+  const from = trail[trail.length - 2] || trail[trail.length - 1];
+  const f = from && distance(from, player) > 0.2 ? unit({ x: player.x - from.x, z: player.z - from.z }) : player.facing;
+  const at = (back: number, lateral: number) => ({
+    x: player.x - f.x * back + f.z * side * lateral,
+    z: player.z - f.z * back - f.x * side * lateral,
+  });
+  const slot =
+    [at(1.2, 1.7), at(1.5, 1.1), at(side > 0 ? 2 : 3.4, 0.3)].find((p) =>
+      clearLine(r.world, player, p),
+    ) || at(0, 0);
+  let goal: Point | undefined = clearLine(r.world, a, slot) ? slot : undefined;
+  for (let i = trail.length - 1; !goal && i >= 0; i--)
+    if (clearLine(r.world, a, trail[i])) goal = trail[i];
+  const gap = distance(a, player);
+  if (gap > 16 && trail.length) {
+    // Perdido de vista: reaparece no rastro, nunca através de um sólido.
+    a.x = trail[0].x;
+    a.z = trail[0].z;
+    return;
+  }
+  goal ??= slot;
+  const d = distance(a, goal);
+  // Separação suave: ninguém fica empilhado sobre o líder ou sobre outro companheiro.
+  let sx = 0,
+    sz = 0;
+  for (const b of r.actors) {
+    if (b === a || b.team !== "party" || b.hp <= 0) continue;
+    const near = distance(a, b);
+    if (near > 0.01 && near < 1.35) {
+      sx += ((a.x - b.x) / near) * (1.35 - near) * 2;
+      sz += ((a.z - b.z) / near) * (1.35 - near) * 2;
+    }
+  }
+  const crowded = Math.hypot(sx, sz) > 0.15;
+  if (d <= 0.25 && !crowded) return;
+  const w = unit({ x: goal.x - a.x, z: goal.z - a.z });
+  const pull = Math.min(1, d);
+  const v = unit({ x: w.x * pull + sx, z: w.z * pull + sz });
+  // Recupera terreno quando fica para trás; perto do lugar, desacelera sem deslizar.
+  const speed = (gap > 5 || d > 3 ? 6.8 : d > 0.8 ? 5.4 : 4) + (r.speedBonus || 0);
+  moveActor(
+    r.world,
+    a,
+    { x: v.x * speed, z: v.z * speed },
+    crowded && d < 0.6 ? DT * 0.5 : Math.min(DT, Math.max(d, 0.04) / speed),
+  );
+  a.facing = v;
+  a.state = "move";
 }
 
 export function snapshot(r: Run) {

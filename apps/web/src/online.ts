@@ -31,6 +31,7 @@ export function useOnline(
   const socket = useRef<WebSocket | null>(null),
     seq = useRef(0),
     actor = useRef(1),
+    lastWorld = useRef<unknown>(world),
     code = useRef(""),
     retry = useRef<ReturnType<typeof setTimeout> | null>(null),
     intentional = useRef(false),
@@ -97,7 +98,9 @@ export function useOnline(
           (m.type === "lobby" && m.run)
         ) {
           if (m.run) {
-            m.run.world ??= world;
+            // Snapshots omitem o mundo: vale o recebido ao entrar na sessão.
+            m.run.world ??= lastWorld.current;
+            lastWorld.current = m.run.world;
             m.run.active = actor.current - 1;
             runCallback.current(m.run);
           }

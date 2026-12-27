@@ -11,6 +11,34 @@ import {
   type Upgrade,
 } from "./types";
 
+/** Duração da contenção na esfera, em ticks. Protege o alvo e dá tempo à apresentação. */
+export const CAPTURE_TICKS = 90;
+
+export const contained = (r: Run, a: Actor) =>
+  (a.containedUntil || 0) > r.tick;
+
+/** Única regra de elegibilidade: usada pela captura e pelo HUD, para que nunca discordem. */
+export function captureBlocker(a: Actor): string | undefined {
+  if (a.boss || a.capturable === false) return "especie_exclusiva";
+  if (a.hp > a.maxHp * 0.7) return "hp_alto";
+}
+
+export const CAPTURE_RANGE = 5.5;
+
+/** Alvo da captura: o elegível mais próximo; sem elegíveis, o mais próximo (para explicar a recusa). */
+export function captureTarget(r: Run, player: Point): Actor | undefined {
+  const near = r.actors
+    .filter(
+      (a) =>
+        a.team === "wild" &&
+        a.hp > 0 &&
+        !contained(r, a) &&
+        distance(a, player) <= CAPTURE_RANGE,
+    )
+    .sort((a, b) => distance(a, player) - distance(b, player));
+  return near.find((a) => !captureBlocker(a)) || near[0];
+}
+
 export function hit(
   r: Run,
   a: Actor,
@@ -19,7 +47,7 @@ export function hit(
   type: string,
   category: "physical" | "special" = "physical",
 ) {
-  if (b.hp <= 0 || b.invulnerable > 0) return;
+  if (b.hp <= 0 || b.invulnerable > 0 || contained(r, b)) return;
   const attacker = catalog.species.find((s) => s.id === a.species);
   const defender = catalog.species.find((s) => s.id === b.species);
   const t = defender?.types || [];
@@ -53,6 +81,7 @@ export function hit(
     amount: damage,
     at: { x: b.x, z: b.z },
     type,
+    mult,
   });
   if (!b.hp && b.team === "wild") {
     r.defeated++;
@@ -98,7 +127,13 @@ export function strike(r: Run, a: Actor, aim: Point, skill: boolean) {
     },
   });
   const targets = r.actors
-    .filter((b) => b.team !== a.team && b.hp > 0 && distance(a, b) <= range)
+    .filter(
+      (b) =>
+        b.team !== a.team &&
+        b.hp > 0 &&
+        !contained(r, b) &&
+        distance(a, b) <= range,
+    )
     .map((b) => ({
       b,
       d: distance(a, b),
@@ -149,11 +184,7 @@ export function resolveCapture(r: Run, player: Actor) {
     });
     return;
   }
-  const nearby = r.actors
-    .filter(
-      (a) => a.team === "wild" && a.hp > 0 && distance(a, player) <= 5.5,
-    )
-    .sort((a, b) => distance(a, player) - distance(b, player))[0];
+  const nearby = captureTarget(r, player);
   if (!nearby) {
     emit(r, {
       kind: "capture_reject",
@@ -162,24 +193,20 @@ export function resolveCapture(r: Run, player: Actor) {
     });
     return;
   }
-  if (nearby.boss || nearby.capturable === false) {
+  const blocker = captureBlocker(nearby);
+  if (blocker) {
     emit(r, {
       kind: "capture_reject",
-      type: "especie_exclusiva",
-      at: { x: nearby.x, z: nearby.z },
-    });
-    return;
-  }
-  if (nearby.hp > nearby.maxHp * 0.7) {
-    emit(r, {
-      kind: "capture_reject",
-      type: "hp_alto",
+      type: blocker,
+      to: nearby.id,
       at: { x: nearby.x, z: nearby.z },
     });
     return;
   }
   r.balls--;
-  r.captureSuspend = { targetId: nearby.id, untilTick: r.tick + 90 };
+  r.captureSuspend = { targetId: nearby.id, untilTick: r.tick + CAPTURE_TICKS };
+  nearby.containedUntil = r.tick + CAPTURE_TICKS;
+  nearby.windup = 0;
   const chance = nearby.hp <= nearby.maxHp * 0.35 ? 1 : 0.9;
   if (random(r) < chance) {
     r.pending.push(nearby.species);
@@ -188,14 +215,19 @@ export function resolveCapture(r: Run, player: Actor) {
     r.xp += 8;
     emit(r, {
       kind: "capture",
+      from: player.id,
       to: nearby.id,
+      toAt: { x: player.x, z: player.z },
       at: { x: nearby.x, z: nearby.z },
       type: "capture",
+      amount: nearby.species,
     });
   } else {
     emit(r, {
       kind: "escape",
+      from: player.id,
       to: nearby.id,
+      toAt: { x: player.x, z: player.z },
       at: { x: nearby.x, z: nearby.z },
       type: "escape",
     });

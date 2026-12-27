@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import {
   attachErrorCollector,
   getDebugState,
+  slow,
+  waypoint,
   openPreparation,
 } from "../../drivers/game-driver";
 
@@ -11,7 +13,7 @@ const dist = (a: { x: number; z: number }, b: { x: number; z: number }) =>
 test("P120 — loja bloqueia sem saldo, permite compra após expedição real, venda na bolsa e persistência", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(120000 * slow);
   const errors = attachErrorCollector(page);
   await openPreparation(page);
 
@@ -25,6 +27,7 @@ test("P120 — loja bloqueia sem saldo, permite compra após expedição real, v
   // 2. Conclua Cap. 1 via controles reais para obter créditos legítimos
   await page.getByRole("tab", { name: "Expedição" }).click();
   await page.getByRole("button", { name: /Cap\. 1 · Sinal na Clareira/ }).click();
+  await page.getByRole("button", { name: "Fuecoco" }).click();
   await page.getByRole("button", { name: /Entrar na floresta/ }).click();
   await expect(page.getByLabel("Barra de ações")).toBeVisible();
 
@@ -39,7 +42,7 @@ test("P120 — loja bloqueia sem saldo, permite compra após expedição real, v
   };
 
   let lastInteract = 0;
-  const deadline = Date.now() + 90000;
+  const deadline = Date.now() + 90000 * slow;
   while (Date.now() < deadline) {
     if (await page.getByRole("heading", { name: "Extração concluída" }).isVisible()) {
       break;
@@ -64,15 +67,10 @@ test("P120 — loja bloqueia sem saldo, permite compra após expedição real, v
     }
 
     const goal = r.progress ? r.world.exit : r.world.objective;
+    const target = await waypoint(page, goal);
     const next = new Set<string>();
     const stopDist = r.progress ? 2.0 : 0.9;
     if (r.phase !== "extracting" && dist(player, goal) > stopDist) {
-      const target =
-        !r.progress && player.z > -12 && Math.abs(player.x + 3) > 1.5
-          ? { x: -3, z: player.z }
-          : r.progress && player.z < 20 && Math.abs(player.x + 3) > 1.5
-            ? { x: -3, z: player.z }
-            : goal;
       if (target.x - player.x > 0.4) next.add("KeyD");
       if (target.x - player.x < -0.4) next.add("KeyA");
       if (target.z - player.z > 0.4) next.add("KeyS");
@@ -81,7 +79,8 @@ test("P120 — loja bloqueia sem saldo, permite compra após expedição real, v
     await syncMove(next);
 
     if (r.phase !== "extracting" && dist(player, goal) < 2.8 && Date.now() - lastInteract > 800) {
-      await page.getByRole("button", { name: /Interagir/ }).click();
+      // A escolha de melhoria pode abrir entre a leitura do estado e o clique: desiste e reavalia.
+      await page.getByRole("button", { name: /Interagir/ }).click({ timeout: 1500 }).catch(() => undefined);
       lastInteract = Date.now();
     }
     await page.waitForTimeout(120);

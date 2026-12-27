@@ -92,8 +92,8 @@ export function FieldManual({
                 <p>{page.summary}</p>
                 {page.sections.map((s) => (
                   <div key={s.heading} style={{ marginTop: 6 }}>
-                    <small style={{ color: "#e9c782" }}>{s.heading}: </small>
-                    <small style={{ color: "#d1d4b9" }}>{s.body}</small>
+                    <b>{s.heading}: </b>
+                    {s.body}
                   </div>
                 ))}
               </article>
@@ -112,7 +112,7 @@ export function FieldManual({
                   <strong>
                     {l.order}. {l.title} {done ? "✓" : ""}
                   </strong>
-                  <div style={{ fontSize: "0.78em", color: "#c9d0b1" }}>
+                  <div className="rowText">
                     {l.hint}
                   </div>
                 </div>

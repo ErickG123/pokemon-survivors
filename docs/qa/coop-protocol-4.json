@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-26T21:42:15.906Z",
+  "clients": 4,
+  "seconds": 23,
+  "outcome": "success",
+  "captured": [
+    906
+  ],
+  "reconnected": true,
+  "maxSnapshotBytes": 16867,
+  "concurrentCapture": {
+    "target": 7,
+    "attempts": 4,
+    "captures": 1,
+    "balls": 1,
+    "pending": 1
+  },
+  "sameResult": true,
+  "profiles": [
+    {
+      "credits": 28,
+      "history": 1
+    },
+    {
+      "credits": 28,
+      "history": 1
+    },
+    {
+      "credits": 28,
+      "history": 1
+    },
+    {
+      "credits": 28,
+      "history": 1
+    }
+  ]
+}

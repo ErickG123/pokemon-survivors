@@ -31,6 +31,7 @@ export function Portrait({
   return (
     <span
       className={"portrait " + (animated ? "animated" : "")}
+      style={{ width: size + 8, height: size + 8 }}
       aria-hidden="true"
     >
       <i

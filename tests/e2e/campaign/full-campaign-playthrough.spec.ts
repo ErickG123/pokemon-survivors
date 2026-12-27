@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import {
   attachErrorCollector,
   getDebugState,
+  slow,
+  waypoint,
   projectPoint,
 } from "../../drivers/game-driver";
 
@@ -11,7 +13,7 @@ const dist = (a: { x: number; z: number }, b: { x: number; z: number }) =>
 test("FULL CAMPAIGN PLAYTHROUGH — perfil novo, base, Cap. 1 completo, extração e desbloqueio Cap. 2", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(120000 * slow);
   const errors = attachErrorCollector(page);
 
   // 1. Menu principal -> Preparação -> Base & Serviços (NPCs + Clínica)
@@ -43,7 +45,7 @@ test("FULL CAMPAIGN PLAYTHROUGH — perfil novo, base, Cap. 1 completo, extraç�
   };
 
   let lastInteract = 0;
-  const deadline = Date.now() + 115000;
+  const deadline = Date.now() + 115000 * slow;
   while (Date.now() < deadline) {
     if (await page.getByRole("heading", { name: "Extração concluída" }).isVisible()) {
       break;
@@ -61,16 +63,10 @@ test("FULL CAMPAIGN PLAYTHROUGH — perfil novo, base, Cap. 1 completo, extraç�
     if (!player) break;
 
     const goal = r.progress ? r.world.exit : r.world.objective;
+    const target = await waypoint(page, goal);
     const next = new Set<string>();
     const stopDist = r.progress ? 2.0 : 0.9;
     if (r.phase !== "extracting" && dist(player, goal) > stopDist) {
-      // Follow main trail x=-3 before heading to objective/exit
-      const target =
-        !r.progress && player.z > -12 && Math.abs(player.x + 3) > 1.5
-          ? { x: -3, z: player.z }
-          : r.progress && player.z < 20 && Math.abs(player.x + 3) > 1.5
-            ? { x: -3, z: player.z }
-            : goal;
       if (target.x - player.x > 0.4) next.add("KeyD");
       if (target.x - player.x < -0.4) next.add("KeyA");
       if (target.z - player.z > 0.4) next.add("KeyS");
@@ -79,7 +75,8 @@ test("FULL CAMPAIGN PLAYTHROUGH — perfil novo, base, Cap. 1 completo, extraç�
     await syncMove(next);
 
     if (r.phase !== "extracting" && dist(player, goal) < 2.8 && Date.now() - lastInteract > 800) {
-      await page.getByRole("button", { name: /Interagir/ }).click();
+      // A escolha de melhoria pode abrir entre a leitura do estado e o clique: desiste e reavalia.
+      await page.getByRole("button", { name: /Interagir/ }).click({ timeout: 1500 }).catch(() => undefined);
       lastInteract = Date.now();
     }
 

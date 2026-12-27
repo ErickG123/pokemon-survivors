@@ -5,7 +5,8 @@ export const starters = [906, 909, 912];
 export const names: Record<number, string> = Object.fromEntries(
   catalog.species.map((s) => [
     s.id,
-    s.form.charAt(0).toUpperCase() + s.form.slice(1),
+    // "basculegion-male" é identificador da fonte, não nome de tela.
+    s.form.charAt(0).toUpperCase() + s.form.slice(1).replace(/-(male|female)$/, ""),
   ]),
 );
 export const elements: Record<string, string> = {

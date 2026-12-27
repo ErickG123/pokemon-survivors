@@ -1,35 +1,24 @@
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 const hash = (b) => createHash("sha256").update(b).digest("hex");
-for (const name of [
-  "forest-12345",
-  "forest-12346",
-  "forest-12347",
-  "coast-23456",
-  "base-10001",
-  "caldera-34567",
-  "observatory-45678",
-]) {
+const worlds = JSON.parse(await readFile("tools/blender/worlds.json", "utf8"));
+for (const world of worlds) {
+  const name = world.biome + "-" + world.seed;
   const dir = "assets/generated/" + name;
-  const manifest = JSON.parse(await readFile(dir + "/manifest.json", "utf8"));
+  const source = await readFile(dir + "/manifest.json", "utf8");
+  const manifest = JSON.parse(source);
   const glb = await readFile(dir + "/forest.glb");
-  const publicName =
-    name === "forest-12345"
-      ? "forest"
-      : name === "coast-23456"
-        ? "coast"
-        : name === "base-10001"
-          ? "base-ambar"
-          : name === "caldera-34567"
-            ? "caldera"
-            : name === "observatory-45678"
-              ? "observatory"
-              : name;
+  const publicName = world.public;
+  if (source !== (await readFile(`apps/web/src/${world.manifest}.json`, "utf8")))
+    throw Error("Manifesto do jogo diverge do gerado " + name);
+  const f = manifest.terrain;
+  if (!f || f.data.length !== f.cols * f.rows || f.cols !== 61 || f.rows !== 79)
+    throw Error("Campo de altura inválido " + name);
   if (
     hash(await readFile("apps/web/public/world/" + publicName + ".glb")) !==
     hash(glb)
   )
-    throw Error("GLB público desatualizado " + name);
+    throw Error("GLB público desatualizado  " + name);
   if (
     glb.readUInt32LE(0) !== 0x46546c67 ||
     glb.readUInt32LE(4) !== 2 ||

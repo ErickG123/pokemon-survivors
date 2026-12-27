@@ -5,7 +5,7 @@ import {
   startExpedition,
 } from "../../drivers/game-driver";
 
-test("P122 — carrega e navega em regiões distintas (Base Âmbar e Porto das Marés) com evidência visual", async ({
+test("P122 / WO-10 — carrega e navega em regiões distintas com minimapa e landmarks próprios", async ({
   page,
 }) => {
   const errors = attachErrorCollector(page);
@@ -18,12 +18,12 @@ test("P122 — carrega e navega em regiões distintas (Base Âmbar e Porto das M
     const s0 = await getDebugState(page);
     const p0 = s0!.actors[0];
     await page.keyboard.down("KeyW");
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(1600);
     await page.keyboard.up("KeyW");
     const s1 = await getDebugState(page);
-    expect(s1!.actors[0].z).toBeLessThan(p0.z - 0.5);
+    expect(s1!.actors[0].z).toBeLessThan(p0.z - 2);
     await page.screenshot({
-      path: `docs/qa/v6.1/screenshots/world-${region.slug}.png`,
+      path: `docs/qa/v6.1/world-overhaul/world-${region.slug}.png`,
     });
   }
 

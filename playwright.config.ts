@@ -1,8 +1,11 @@
 import { defineConfig } from "@playwright/test";
 
+// QA_SLOW amplia prazos e desliga vídeo/trace em máquinas sem GPU; as asserções são as mesmas.
+const slow = Math.max(1, Number(process.env.QA_SLOW || 1));
+
 export default defineConfig({
   testDir: "./tests/e2e",
-  timeout: 60000,
+  timeout: 60000 * slow,
   workers: 1,
   fullyParallel: false,
   reporter: [
@@ -14,9 +17,9 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:5173",
     viewport: { width: 1280, height: 720 },
     launchOptions: { args: ["--use-angle=swiftshader", "--enable-webgl"] },
-    trace: "retain-on-failure",
+    trace: slow > 1 ? "off" : "retain-on-failure",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: slow > 1 ? "off" : "retain-on-failure",
   },
   webServer: [
     {

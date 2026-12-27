@@ -15,3 +15,6 @@ tests/reports/
 *.log.*
 logs/
 *.blend1
+
+__pycache__/
+*.pyc

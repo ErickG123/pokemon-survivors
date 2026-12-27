@@ -28,6 +28,8 @@ export type Settings = {
   reducedMotion: boolean;
   autoAttack: boolean;
   uiScale: number;
+  quality: "low" | "medium" | "high";
+  highContrast: boolean;
 };
 export type RosterMemberMeta = {
   permanentXp: number;
@@ -60,6 +62,8 @@ export const defaults: Settings = {
   reducedMotion: false,
   autoAttack: true,
   uiScale: 1,
+  quality: "high",
+  highContrast: false,
 };
 export function newProfile(): Profile {
   return {
@@ -151,7 +155,9 @@ export function validateProfile(value: unknown): Profile {
     settings.uiScale < 0.8 ||
     settings.uiScale > 1.3 ||
     typeof settings.autoAttack !== "boolean" ||
-    typeof settings.reducedMotion !== "boolean"
+    typeof settings.reducedMotion !== "boolean" ||
+    typeof settings.highContrast !== "boolean" ||
+    !["low", "medium", "high"].includes(settings.quality)
   )
     throw new Error("Configurações inválidas");
   return { ...newProfile(), ...p, settings } as Profile;
@@ -175,6 +181,11 @@ export function consolidate(
   const grantMission = r.outcome === "success" && mission && !completedBefore;
   const bonusCredits = grantMission ? mission.bonusCredits : 0;
   const bonusResearch = grantMission ? mission.bonusResearch : 0;
+  // Tônico de Pesquisa: +20% sobre a pesquisa de uma extração bem-sucedida, como a loja descreve.
+  const tonic =
+    r.outcome === "success" && (p.inventory?.research_tonic || 0) > 0
+      ? Math.round((r.research + bonusResearch) * 0.2)
+      : 0;
   const campaignFlags =
     grantMission && !p.campaignFlags.includes(mission.grantFlag)
       ? [...p.campaignFlags, mission.grantFlag]
@@ -205,7 +216,7 @@ export function consolidate(
   return {
     ...p,
     credits: p.credits + r.credits + bonusCredits,
-    research: p.research + r.research + bonusResearch,
+    research: p.research + r.research + bonusResearch + tonic,
     collection,
     history: [r, ...p.history],
     campaignFlags,

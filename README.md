@@ -52,12 +52,12 @@ Integração exige PostgreSQL migrado. E2E exige Chromium do Playwright e API di
 ```sh
 pnpm blender:setup
 pnpm blender:doctor
-pnpm world:generate -- --seed 12345
+pnpm world:generate -- --all
 pnpm track:generate
 pnpm assets:validate
 ```
 
-O bootstrap portátil é para Windows x64. Em outras plataformas configure BLENDER_EXECUTABLE. O pipeline gera arquivos em assets/generated. A regeneração de mundos requer atualizar os GLB públicos e manifestos correspondentes, preservando seus hashes.
+O bootstrap portátil é para Windows x64. Em outras plataformas configure BLENDER_EXECUTABLE. O pipeline gera arquivos em assets/generated. `--all` regenera os sete mundos e publica GLB, minimapa e manifesto; `--biome coast --seed 23456` gera apenas um. BLENDER_EXECUTABLE também aceita um Python com o pacote `bpy` 5.2.5. Com `pnpm dev` ativo, `pnpm assets:cards` refaz as vistas dos cartões de região.
 
 ## Documentação
 

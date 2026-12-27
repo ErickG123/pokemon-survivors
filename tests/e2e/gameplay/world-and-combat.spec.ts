@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import {
   attachErrorCollector,
   getDebugState,
+  holdUntil,
+  type DebugState,
   projectPoint,
   startExpedition,
 } from "../../drivers/game-driver";
@@ -38,22 +40,12 @@ test("Mundo e Combate — movimento 8 direções, colisão, técnica, cooldown, 
   // Basic attack via pointer click + Technique (Digit1) + Dodge (Space) + Swap (KeyE)
   const screenPt = await projectPoint(page, movedPlayer.x, movedPlayer.z - 5);
   await page.mouse.click(screenPt.x, screenPt.y);
-  await page.keyboard.down("Digit1");
-  await page.waitForTimeout(150);
-  await page.keyboard.up("Digit1");
-  await page.keyboard.down("Space");
-  await page.waitForTimeout(150);
-  await page.keyboard.up("Space");
-  await page.keyboard.down("KeyE");
-  await page.waitForTimeout(150);
-  await page.keyboard.up("KeyE");
-  await page.waitForTimeout(150);
-
+  const lead = (st: DebugState) => st.actors.filter((a) => a.team === "party")[0];
+  await holdUntil(page, "Digit1", (st) => lead(st).skillCd > 0);
+  await holdUntil(page, "Space", (st) => lead(st).dodgeCd > 0);
+  await holdUntil(page, "KeyE", (st) => st.active === 1);
   const afterCombat = await getDebugState(page);
-  expect(afterCombat!.active).toBe(1);
   expect(afterCombat!.swapCd).toBeGreaterThan(0);
-  expect(afterCombat!.actors.filter((a) => a.team === "party")[0].skillCd).toBeGreaterThan(0);
-  expect(afterCombat!.actors.filter((a) => a.team === "party")[0].dodgeCd).toBeGreaterThan(0);
 
   expect(errors).toEqual([]);
 });

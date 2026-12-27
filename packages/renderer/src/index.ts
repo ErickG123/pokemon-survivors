@@ -1,160 +1,271 @@
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-import { Matrix, Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Quaternion, Vector2, Vector3, Vector4 } from "@babylonjs/core/Maths/math.vector";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import "@babylonjs/core/Meshes/thinInstanceMesh";
+import "@babylonjs/core/Culling/ray";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
-import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import "@babylonjs/loaders/glTF/2.0/glTFLoader";
-import {
-  environment,
-  type Run,
-  type Point,
-  type Event,
-} from "../../game-core/src/index";
-import {
-  supportAt,
-  supportSlopeAt,
-  spriteCenterOffset,
-  type SpriteAnchor,
-} from "../../game-core/src/grounding";
-import sprites from "../../game-content/data/sprites.json";
-import { elements } from "../../game-content/src/index";
-type Anim = {
-  file: string;
-  width: number;
-  height: number;
-  frames: number;
-  durations: number[];
-  visibleHeight: number;
-  anchors: SpriteAnchor[][];
+import "@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization";
+import { captureBlocker, environment, groundAt, type Actor, type Event, type Point, type Run, type World } from "../../game-core/src/index";
+import { SpriteActors, type Look } from "./actors";
+import { CombatFx, drawCapture, drawEvolve, type CaptureScene, type EvolveScene } from "./combat-fx";
+import { FxBatch, Shape, type RGB } from "./fx";
+import { driftMaterial, groundMaterial, liquidMaterial, propsMaterial } from "./shaders";
+
+export type Quality = "low" | "medium" | "high";
+export type ViewOptions = { reduced?: boolean; title?: boolean; remote?: boolean };
+export type GroundWorld = Pick<World, "terrain" | "decks" | "surfaces" | "bounds" | "liquid" | "biome">;
+
+/** Atmosfera por bioma: cor da água e partículas do ar. `drift` = cor, forma, tamanho e movimento. */
+const moods: Record<string, { shallow: string; deep: string; drift?: { color: [number, number, number, number]; shape: number; size: [number, number]; motion: [number, number, number, number]; count: number } }> = {
+  forest: { shallow: "#5fb0a4", deep: "#23697f", drift: { color: [0.96, 0.84, 0.42, 0.85], shape: 1, size: [0.09, 0.15], motion: [0.7, -0.35, 0.25, 0.9], count: 70 } },
+  coast: { shallow: "#74cfc4", deep: "#1f7f9c", drift: { color: [1, 1, 0.94, 0.5], shape: 0, size: [0.06, 0.06], motion: [1.4, 0.1, 0.2, 0.6], count: 40 } },
+  base: { shallow: "#6cbcb0", deep: "#2a7690", drift: { color: [0.97, 0.76, 0.78, 0.85], shape: 1, size: [0.08, 0.11], motion: [0.6, -0.4, 0.2, 0.8], count: 50 } },
+  caldera: { shallow: "#ff9a3c", deep: "#7a2410", drift: { color: [1, 0.56, 0.2, 0.95], shape: 0, size: [0.07, 0.07], motion: [0.35, 0.9, -0.15, 0.7], count: 110 } },
+  observatory: { shallow: "#7fb2c8", deep: "#2c4f80", drift: { color: [0.86, 0.93, 1, 0.8], shape: 0, size: [0.07, 0.07], motion: [0.3, -0.25, 0.15, 0.6], count: 80 } },
 };
-type Visual = {
-  plane: Mesh;
-  shadow: Mesh;
-  mat: StandardMaterial;
-  texture: Texture;
-  key: string;
-  textures: Map<string, Texture>;
-  slope?: number;
-  debug?: { ring: Mesh; volume: Mesh; point: Mesh };
-  contact?: {
-    point: Vector3;
-    right: number;
-    up: number;
-    dir: number;
-    frame: number;
-  };
-};
+const SUN = new Vector3(-0.45, 0.8, 0.42).normalize();
+const CAMERA_BETA = 0.96;
+const VIEW = 8.8;
+
 export class WorldRenderer {
   readonly engine: Engine;
   readonly scene: Scene;
   readonly camera: ArcRotateCamera;
-  private actors = new Map<number, Visual>();
-  private effects: { mesh: Mesh; life: number; max: number }[] = [];
-  private water?: ShaderMaterial;
-  private waterTime = 0;
-  private worldContainer?: AssetContainer;
-  private backdrop?: Mesh;
-  private backdropMaterial?: StandardMaterial;
+  readonly actors: SpriteActors;
+  private world?: GroundWorld;
+  private container?: AssetContainer;
+  private surfaces: ShaderMaterial[] = [];
+  private props?: ShaderMaterial;
+  private fx: FxBatch;
+  private combat: CombatFx;
+  private shadows: Mesh;
+  private drift?: Mesh;
+  private rain: Mesh;
+  private relic: Mesh;
+  private orbs: Mesh[] = [];
+  private orbsUsed = 0;
+  private captures: CaptureScene[] = [];
+  private evolutions: EvolveScene[] = [];
+  private fading: { actor: Actor; t: number }[] = [];
+  private species = new Map<number, number>();
   private lastEvent = -1;
-  private focus = new Vector3(-3, 0, 26);
-  private materials = new Map<string, StandardMaterial>();
-  private titleMode = false;
+  private clock = 0;
   private titleTime = 0;
+  private titleMode = false;
+  private focus = new Vector3(-3, 0, 26);
   private inspectionZoom = 1;
-  private fireflies: Mesh[] = [];
   private loadVersion = 0;
-  private showGroundDebug = false;
+  private quality: Quality = "high";
+  private shake = 0;
+  private debug?: { on: boolean; meshes: Map<number, Mesh[]> };
+  private draws = 0;
+  /** Câmera de vistoria (somente DEV): percorre o mapa sem mover a simulação. */
+  inspectAt?: { x: number; z: number; zoom: number };
+
   constructor(readonly canvas: HTMLCanvasElement) {
-    this.engine = new Engine(canvas, true, {
-      preserveDrawingBuffer: true,
-      stencil: true,
-      disableWebGL2Support: false,
-    });
+    this.engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
     this.scene = new Scene(this.engine);
     this.scene.useRightHandedSystem = true;
-    this.scene.clearColor = new Color4(0.12, 0.22, 0.19, 1);
-    this.camera = new ArcRotateCamera(
-      "follow",
-      Math.PI / 2,
-      Math.PI / 3,
-      29,
-      this.focus.clone(),
-      this.scene,
-    );
+    this.scene.clearColor = new Color4(0.12, 0.17, 0.16, 1);
+    this.scene.skipPointerMovePicking = true;
+    this.camera = new ArcRotateCamera("follow", Math.PI / 2, CAMERA_BETA, 60, this.focus.clone(), this.scene);
     this.camera.minZ = 0.1;
+    this.camera.maxZ = 160;
     this.camera.mode = 1;
-    this.resize();
     const hemi = new HemisphericLight("sky", new Vector3(0, 1, 0), this.scene);
-    hemi.intensity = 1.1;
-    hemi.groundColor = new Color3(0.48, 0.56, 0.42);
-    const sun = new DirectionalLight(
-      "sun",
-      new Vector3(-0.5, -1, 0.4),
-      this.scene,
-    );
-    sun.intensity = 1.15;
-    sun.diffuse = new Color3(1, 0.87, 0.66);
+    hemi.intensity = 0.75;
+    const sun = new DirectionalLight("sun", SUN.scale(-1), this.scene);
+    sun.intensity = 0.75;
+    this.actors = new SpriteActors(this.scene);
+    this.fx = new FxBatch(this.scene);
+    this.combat = new CombatFx(this.fx, (p) => this.ground(p));
+    this.shadows = this.contactShadow();
+    this.shadows.setEnabled(false);
+    this.rain = this.drifting("rain", 260, [0.75, 0.87, 0.95, 0.42], 2, [0.012, 0.42], [1.2, -15, 0.5, 0]);
+    this.rain.setEnabled(false);
+    this.relic = this.gem("relic", 0.42, "#ffc75a", 1.45);
+    this.relic.setEnabled(false);
+    this.orb(0, -50, 0, 0, 0);
+    this.orbsUsed = 0;
+    this.resize();
   }
-  async load(region = "forest") {
+
+  // -- mundo ---------------------------------------------------------------
+  private ground(p: Point) {
+    return this.world ? groundAt(this.world, p) : 0;
+  }
+  setQuality(q: Quality) {
+    this.quality = q;
+    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
+    this.engine.setHardwareScalingLevel(q === "low" ? 1.5 : q === "medium" ? 1 : 1 / Math.min(2, Math.max(1, dpr)));
+    this.resize();
+  }
+  /** Troca o cenário inteiro; recursos do anterior são liberados antes de o novo aparecer. */
+  async load(region = "forest", world?: GroundWorld, species: number[] = []) {
     const version = ++this.loadVersion;
-    const container = await SceneLoader.LoadAssetContainerAsync(
-      "/world/",
-      region + ".glb",
-      this.scene,
-    );
-    if (version !== this.loadVersion) {
-      container.dispose();
-      return;
-    }
-    this.backdrop?.dispose();
-    this.backdropMaterial?.dispose();
-    this.water?.dispose();
-    this.water = undefined;
-    this.worldContainer?.dispose();
-    this.worldContainer = container;
+    const [container] = await Promise.all([
+      SceneLoader.LoadAssetContainerAsync("/world/", region + ".glb", this.scene),
+      this.actors.preload(species),
+      this.warmUp(),
+    ]);
+    if (version !== this.loadVersion) return container.dispose();
+    this.unload();
+    this.world = world;
+    this.container = container;
     container.addAllToScene();
-    const ground = this.scene.getMeshByName("Environment_Meadow");
-    if (ground?.material) {
-      this.backdrop = MeshBuilder.CreateGround("distant-terrain", { width: 300, height: 300 }, this.scene);
-      this.backdrop.position.y = -.12;
-      this.backdrop.isPickable = false;
-      this.backdropMaterial = ground.material.clone("distant-terrain-material") as StandardMaterial;
-      this.backdrop.material = this.backdropMaterial;
+    const biome = world?.biome || "forest",
+      mood = moods[biome] || moods.forest;
+    const bounds = world?.terrain ? world.bounds : [-900, 900, -900, 900];
+    const edge = new Vector4(bounds[0], bounds[1], bounds[2], bounds[3]);
+    const dress = (name: string, create: () => ShaderMaterial) => {
+      const mesh = this.scene.getMeshByName(name) as Mesh | null;
+      if (!mesh) return;
+      const original = mesh.material as { albedoTexture?: BaseTexture } | null,
+        m = create();
+      if (original?.albedoTexture) m.setTexture("map", original.albedoTexture);
+      m.setVector4("bounds", edge);
+      m.setFloat("wind", 1);
+      m.setVector3("sun", SUN);
+      mesh.material = m;
+      mesh.hasVertexAlpha = false;
+      mesh.isPickable = false;
+      mesh.alwaysSelectAsActiveMesh = true;
+      mesh.freezeWorldMatrix();
+      this.surfaces.push(m);
+      return m;
+    };
+    dress("Environment_Ground", () => groundMaterial(this.scene));
+    this.props = dress("Environment_Props", () => propsMaterial(this.scene));
+    const liquid = dress("Environment_Water", () => liquidMaterial(this.scene, world?.liquid === "lava"));
+    liquid?.setColor3("shallow", Color3.FromHexString(mood.shallow));
+    liquid?.setColor3("deep", Color3.FromHexString(mood.deep));
+    if (mood.drift && world?.terrain) {
+      const d = mood.drift;
+      this.drift = this.drifting("drift", d.count, d.color, d.shape, d.size, d.motion);
     }
     this.canvas.dataset.worldReady = region;
-    const surface = this.scene.getMeshByName("Environment_Lagoon");
-    if (surface) {
-      this.water = new ShaderMaterial(
-        "water",
-        this.scene,
-        {
-          vertexSource:
-            "precision highp float;\nattribute vec3 position; uniform mat4 world; uniform mat4 worldViewProjection;\nvarying vec3 p; void main(){p=(world*vec4(position,1.0)).xyz;gl_Position=worldViewProjection*vec4(position,1.0);}",
-          fragmentSource:
-            "precision highp float;\nvarying vec3 p;uniform float time;\nvoid main(){float w=sin(p.z*5.0+sin(p.x*1.5+time)*1.7+time*1.3);\nfloat glint=smoothstep(0.91,1.0,w)*smoothstep(-0.1,0.6,sin(p.x*3.0-p.z+time*.5));\nvec3 c=mix(vec3(.055,.30,.34),vec3(.12,.43,.44),w*.5+.5);\ngl_FragColor=vec4(mix(c,vec3(.61,.79,.70),glint*.65),1.0);}",
-        },
-        {
-          attributes: ["position"],
-          uniforms: ["world", "worldViewProjection", "time"],
-        },
-      );
-      surface.material = this.water;
-    }
   }
+  /** Compila esfera, relíquia e sombras durante o carregamento: a primeira captura não pode sair sem a esfera. */
+  private async warmUp() {
+    if (!this.shadowMatrices.length) this.shadows.thinInstanceSetBuffer("matrix", new Float32Array(Matrix.Identity().toArray()), 16, false);
+    const meshes = [this.shadows, this.relic, ...this.orbs, ...this.orbs.flatMap((o) => o.getChildMeshes() as Mesh[])];
+    await Promise.all(meshes.map((m) => m.material?.forceCompilationAsync(m, { useInstances: m === this.shadows })));
+  }
+  private unload() {
+    this.drift?.material?.dispose();
+    this.drift?.dispose();
+    this.drift = undefined;
+    for (const m of this.surfaces) m.dispose();
+    this.surfaces = [];
+    this.props = undefined;
+    this.container?.dispose();
+    this.container = undefined;
+    this.reset();
+  }
+  private reset() {
+    this.actors.clear();
+    this.fx.clear();
+    this.captures = [];
+    this.evolutions = [];
+    this.fading = [];
+    this.species.clear();
+    this.lastEvent = -1;
+    for (const m of this.debug?.meshes.values() || []) m.forEach((v) => v.dispose());
+    this.debug?.meshes.clear();
+  }
+
+  // -- malhas próprias -------------------------------------------------------
+  private drifting(name: string, count: number, color: [number, number, number, number], shape: number, size: [number, number], motion: [number, number, number, number]) {
+    const mesh = new Mesh(name, this.scene),
+      data = new VertexData(),
+      pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const h = (k: number) => Math.abs(Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1;
+      const p = [h(1) * 44, h(2) * 9, h(3) * 46];
+      for (const c of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        pos.push(...p);
+        uv.push(...c);
+      }
+      idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    }
+    data.positions = pos;
+    data.uvs = uv;
+    data.indices = idx;
+    data.applyToMesh(mesh);
+    const m = driftMaterial(this.scene, name);
+    m.setVector4("color", new Vector4(...color));
+    m.setFloat("shape", shape);
+    m.setVector2("size", new Vector2(...size));
+    m.setVector4("motion", new Vector4(...motion));
+    mesh.material = m;
+    mesh.alwaysSelectAsActiveMesh = true;
+    mesh.isPickable = false;
+    return mesh;
+  }
+  private contactShadow() {
+    const m = MeshBuilder.CreateDisc("contact", { radius: 1, tessellation: 20 }, this.scene);
+    const mat = new StandardMaterial("contact", this.scene);
+    mat.disableLighting = true;
+    mat.emissiveColor = new Color3(0.09, 0.11, 0.17);
+    mat.alpha = 0.42;
+    mat.backFaceCulling = false;
+    mat.disableDepthWrite = true;
+    mat.zOffset = -6;
+    m.material = mat;
+    m.isPickable = false;
+    m.rotationQuaternion = Quaternion.Identity();
+    return m;
+  }
+  /** Gema lapidada usada na relíquia do contrato e no núcleo da esfera de campo. */
+  private gem(name: string, size: number, color: string, stretch: number) {
+    const m = MeshBuilder.CreatePolyhedron(name, { type: 1, size }, this.scene);
+    const mat = new StandardMaterial(name, this.scene);
+    mat.diffuseColor = Color3.FromHexString(color);
+    mat.emissiveColor = Color3.FromHexString(color).scale(0.42);
+    mat.specularColor = new Color3(0.5, 0.45, 0.3);
+    m.material = mat;
+    m.scaling.y = stretch;
+    m.isPickable = false;
+    return m;
+  }
+  private orb = (x: number, y: number, z: number, scale: number, tilt: number) => {
+    let m = this.orbs[this.orbsUsed];
+    if (!m) {
+      m = this.gem("field-orb", 0.2, "#ffb545", 1);
+      const ring = MeshBuilder.CreateTorus("orb-ring", { diameter: 0.56, thickness: 0.09, tessellation: 18 }, this.scene);
+      const brass = new StandardMaterial("orb-ring", this.scene);
+      brass.diffuseColor = new Color3(0.36, 0.52, 0.5);
+      brass.emissiveColor = new Color3(0.16, 0.24, 0.23);
+      ring.material = brass;
+      ring.parent = m;
+      ring.rotation.x = 0.5;
+      this.orbs.push(m);
+    }
+    this.orbsUsed++;
+    m.setEnabled(scale > 0.02);
+    m.position.set(x, y, z);
+    m.scaling.setAll(scale * 1.6);
+    m.rotation.set(0.3, 0.6, tilt);
+    this.fx.draw(x, y, z, 0.8 * scale, 0.8 * scale, Shape.glow, [1, 0.8, 0.4], 0.22, { add: 1 });
+  };
+
+  // -- câmera ----------------------------------------------------------------
   resize() {
     this.engine.resize();
-    const ratio =
-      this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
-    const h = this.titleMode ? 8 : 10 / this.inspectionZoom;
+    const ratio = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
+    const h = this.titleMode ? 7.4 : VIEW / this.inspectionZoom;
     this.camera.orthoTop = h;
     this.camera.orthoBottom = -h;
     this.camera.orthoLeft = -h * ratio;
@@ -165,416 +276,343 @@ export class WorldRenderer {
     this.camera.alpha = Math.PI / 2 + (angle * Math.PI) / 180;
     this.resize();
   }
-  groundDebug(enabled: boolean) {
-    this.showGroundDebug = enabled;
-    if (!enabled)
-      for (const v of this.actors.values())
-        if (v.debug)
-          for (const mesh of Object.values(v.debug)) mesh.setEnabled(false);
-  }
-  private updateGroundDebug(v: Visual, x: number, y: number, z: number) {
-    if (!this.showGroundDebug) return;
-    if (!v.debug) {
-      const ring = MeshBuilder.CreateTorus(
-        "support-debug",
-        { diameter: 1.05, thickness: 0.025, tessellation: 24 },
-        this.scene,
-      );
-      ring.material = this.material("support-debug", "#60f4d2");
-      const volume = MeshBuilder.CreateCylinder(
-        "collision-debug",
-        { diameter: 0.9, height: 1.2, tessellation: 16 },
-        this.scene,
-      );
-      const wire = this.material("collision-debug", "#f5ca66", 0.65);
-      wire.wireframe = true;
-      volume.material = wire;
-      const point = MeshBuilder.CreateSphere(
-        "anchor-debug",
-        { diameter: 0.12, segments: 5 },
-        this.scene,
-      );
-      point.material = this.material("anchor-debug", "#ffffff");
-      v.debug = { ring, volume, point };
+  private frameCamera(target: Vector3, dt: number, reduced: boolean) {
+    const far = Vector3.DistanceSquared(this.focus, target) > 400;
+    Vector3.LerpToRef(this.focus, target, reduced || far ? 1 : 1 - Math.exp(-dt * 7), this.focus);
+    this.camera.target.copyFrom(this.focus);
+    this.shake = Math.max(0, this.shake - dt * 3.2);
+    if (this.shake > 0 && !reduced) {
+      const s = this.shake * this.shake * 0.22;
+      this.camera.target.x += Math.sin(this.clock * 71) * s;
+      this.camera.target.z += Math.cos(this.clock * 83) * s;
     }
-    for (const mesh of Object.values(v.debug)) mesh.setEnabled(true);
-    v.debug.ring.position.set(x, y + 0.025, z);
-    v.debug.volume.position.set(x, y + 0.6, z);
-    v.debug.point.position.set(x, y + 0.06, z);
   }
-  private material(name: string, color: string, alpha = 1) {
-    if (this.materials.has(name)) return this.materials.get(name)!;
-    const m = new StandardMaterial(name, this.scene);
-    m.disableLighting = true;
-    m.emissiveColor = Color3.FromHexString(color);
-    m.alpha = alpha;
-    m.backFaceCulling = false;
-    this.materials.set(name, m);
-    return m;
-  }
-  private animation(id: number, species: number, state: string): Visual {
-    const key = species + "-" + state;
-    const set = (
-      sprites.species as Record<string, { animations: Record<string, Anim> }>
-    )[species]?.animations;
-    const anim = set?.[state] || set?.Idle;
-    if (!anim) throw new Error("Sprite ausente: " + species);
-    let v = this.actors.get(id);
-    if (v?.key === key) return v;
-    if (!v) {
-      const plane = MeshBuilder.CreatePlane(
-        "actor-" + id,
-        { width: 1, height: 1 },
-        this.scene,
-      );
-      plane.billboardMode = Mesh.BILLBOARDMODE_ALL;
-      const mat = new StandardMaterial("sprite-" + id, this.scene);
-      mat.disableLighting = true;
-      mat.backFaceCulling = false;
-      mat.diffuseColor = Color3.Black();
-      mat.emissiveColor = Color3.White();
-      mat.useAlphaFromDiffuseTexture = true;
-      plane.material = mat;
-      const shadow = MeshBuilder.CreateDisc(
-        "contact-" + id,
-        { radius: 0.66, tessellation: 16 },
-        this.scene,
-      );
-      shadow.rotation.x = Math.PI / 2;
-      shadow.material = this.material("shadow", "#182d22", 0.45);
-      v = {
-        plane,
-        shadow,
-        mat,
-        texture: null as unknown as Texture,
-        key: "",
-        textures: new Map<string, Texture>(),
-      };
-      this.actors.set(id, v);
-    }
-    let tex = v.textures.get(key);
-    if (!tex) {
-      tex = new Texture(
-        "/sprites/" + anim.file,
-        this.scene,
-        false,
-        true,
-        Texture.NEAREST_SAMPLINGMODE,
-      );
-      tex.hasAlpha = true;
-      tex.uScale = 1 / anim.frames;
-      tex.vScale = 1 / 8;
-      v.textures.set(key, tex);
-    }
-    v.texture = tex;
-    v.mat.emissiveTexture = tex;
-    v.mat.diffuseTexture = tex;
-    v.mat.opacityTexture = tex;
-    v.key = key;
-    const pixel = 1.9 / set.Idle.visibleHeight;
-    v.plane.scaling.set(anim.width * pixel, anim.height * pixel, 1);
-    return v;
-  }
-  private disposeVisual(v: Visual) {
-    if (v.debug) for (const mesh of Object.values(v.debug)) mesh.dispose();
-    v.plane.dispose();
-    v.shadow.dispose();
-    v.mat.dispose();
-    for (const t of v.textures.values()) t.dispose();
-  }
-  private effect(e: Event) {
-    if (e.kind === "cast" && e.at && e.toAt) {
-      const ball = MeshBuilder.CreateSphere(
-        "projectile",
-        { diameter: 0.36, segments: 6 },
-        this.scene,
-      );
-      ball.position.set(e.at.x, 0.85, e.at.z);
-      ball.material = this.material(
-        "shot-" + (e.type || "normal"),
-        elements[e.type || ""] || "#ffd27b",
-      );
-      ball.metadata = { from: e.at, to: e.toAt };
-      this.effects.push({ mesh: ball, life: 0.24, max: 0.24 });
-      return;
-    }
-    if (
-      !e.at ||
-      ![
-        "hit",
-        "cast",
-        "warning",
-        "capture",
-        "escape",
-        "dodge",
-        "objective",
-        "extract",
-        "drop",
-        "pickup",
-      ].includes(e.kind)
-    )
-      return;
-    if (this.effects.length >= 48) {
-      const oldest = this.effects.shift();
-      oldest?.mesh.dispose();
-    }
-    const color =
-      e.kind === "capture" || e.kind === "pickup"
-        ? "#73d486"
-        : e.kind === "escape" || e.kind === "capture_reject"
-          ? "#ff7b6b"
-          : e.kind === "dodge"
-            ? "#a8e0ff"
-            : elements[e.type || ""] || "#ffce73";
-    const ring = MeshBuilder.CreateTorus(
-      "effect",
-      {
-        diameter: e.kind === "warning" ? 4 : e.kind === "dodge" ? 1.1 : 1.5,
-        thickness: e.kind === "warning" ? 0.09 : 0.14,
-        tessellation: 24,
-      },
-      this.scene,
-    );
-    ring.position.set(e.at.x, 0.12, e.at.z);
-    ring.material = this.material("fx-" + color, color, 0.8);
-    this.effects.push({
-      mesh: ring,
-      life: e.kind === "dodge" ? 0.28 : 0.5,
-      max: e.kind === "dodge" ? 0.28 : 0.5,
-    });
-  }
-  update(r: Run | null, dt: number, reduced = false, title = false) {
+
+  // -- quadro ----------------------------------------------------------------
+  update(r: Run | null, dt: number, options: ViewOptions = {}) {
+    const { reduced = false, title = false, remote = false } = options;
     if (title !== this.titleMode) {
       this.titleMode = title;
-      this.camera.alpha = title ? 1.9 : Math.PI / 2;
-      this.camera.beta = title ? 1.18 : Math.PI / 3;
+      this.camera.alpha = Math.PI / 2 + (title ? 0.3 : 0);
+      this.camera.beta = title ? 1.13 : CAMERA_BETA;
       this.resize();
     }
-    if (title && !reduced) this.titleTime += dt;
-    if (title && !this.fireflies.length) {
-      for (let i = 0; i < 16; i++) {
-        const m = MeshBuilder.CreateSphere(
-          "ambient-light",
-          { diameter: 0.055, segments: 3 },
-          this.scene,
-        );
-        m.material = this.material("ambient-light", "#e8ca73");
-        this.fireflies.push(m);
-      }
+    if (!reduced) this.clock += dt;
+    if (title && !reduced) {
+      this.titleTime += dt;
+      this.camera.alpha = Math.PI / 2 + 0.3 + Math.sin(this.titleTime * 0.13) * 0.06;
     }
-    this.fireflies.forEach((m, i) => {
-      m.setEnabled(title);
-      if (title) {
-        const a = i * 2.39996,
-          t = this.titleTime * 0.55 + i;
-        m.position.set(
-          -2 + Math.cos(a) * (3 + (i % 4)) + Math.sin(t) * 0.45,
-          0.35 + (i % 5) * 0.19 + Math.sin(t * 1.2) * 0.14,
-          -14 + Math.sin(a) * (3 + (i % 4)),
-        );
-        m.scaling.setAll(0.7 + Math.sin(t * 1.7) * 0.25);
-      }
-    });
-    if (!reduced) this.waterTime += dt;
-    this.water?.setFloat("time", this.waterTime);
-    const active = r?.actors.filter((a) => a.team === "party")[r.active];
+    const party = r?.actors.filter((a) => a.team === "party") || [],
+      active = party[r?.active || 0];
     const target = title
-      ? new Vector3(
-          -2 + Math.sin(this.titleTime * 0.23) * 0.7,
-          0,
-          -16 + Math.cos(this.titleTime * 0.19) * 0.55,
-        )
+      ? new Vector3(-1.6 + Math.sin(this.titleTime * 0.2) * 0.6, 1.2, -13.6 + Math.cos(this.titleTime * 0.17) * 0.5)
       : active
-        ? new Vector3(active.x, 0, active.z)
-        : new Vector3(2, 0, -17);
-    if (title && !reduced)
-      this.camera.alpha = 1.9 + Math.sin(this.titleTime * 0.16) * 0.045;
-    Vector3.LerpToRef(
-      this.focus,
-      target,
-      reduced ? 1 : Math.min(1, dt * 7),
-      this.focus,
-    );
-    this.camera.target.copyFrom(this.focus);
-    if (r) {
-      const alive = new Set<number>();
-      const castingIds = new Set(
-        r.events
-          .filter((e) => e.kind === "cast" && r.tick - e.tick < 18)
-          .map((e) => e.from),
-      );
-      const up = this.camera.getDirection(Vector3.Up()),
-        right = this.camera.getDirection(Vector3.Right());
-      for (const a of r.actors) {
-        if (a.hp <= 0) continue;
-        alive.add(a.id);
-        const casting = castingIds.has(a.id);
-        const state = casting ? "Attack" : a.state === "move" ? "Walk" : "Idle";
-        const v = this.animation(a.id, a.species, state);
-        const set = (
-          sprites.species as Record<
-            string,
-            { animations: Record<string, Anim> }
-          >
-        )[a.species].animations;
-        const anim = set[state] || set.Idle;
-        const pixel = 1.9 / set.Idle.visibleHeight;
-        const dir =
-          (Math.round((Math.atan2(a.facing.x, a.facing.z) * 4) / Math.PI) + 8) %
-          8;
-        const total = anim.durations.reduce((s, n) => s + n, 0);
-        let elapsed = r.tick % total,
-          frame = 0;
-        while (
-          frame < anim.durations.length - 1 &&
-          elapsed >= anim.durations[frame]
-        ) {
-          elapsed -= anim.durations[frame];
-          frame++;
-        }
-        const anchor = anim.anchors[dir][frame] || anim.anchors[dir][0];
-        const offset = spriteCenterOffset(
-            anim.width,
-            anim.height,
-            anchor,
-            pixel,
-          ),
-          y = supportAt(a, r.world.surfaces);
-        v.plane.position.set(
-          a.x + right.x * offset.right + up.x * offset.up,
-          y + right.y * offset.right + up.y * offset.up,
-          a.z + right.z * offset.right + up.z * offset.up,
-        );
-        if (!v.contact)
-          v.contact = {
-            point: new Vector3(),
-            right: 0,
-            up: 0,
-            dir: 0,
-            frame: 0,
-          };
-        v.contact.point.set(a.x, y, a.z);
-        v.contact.right = offset.right;
-        v.contact.up = offset.up;
-        v.contact.dir = dir;
-        v.contact.frame = frame;
-        v.shadow.position.set(a.x, y + 0.006, a.z);
-        this.updateGroundDebug(v, a.x, y, a.z);
-        const slope = supportSlopeAt(a, r.world.surfaces);
-        if (v.slope !== slope) {
-          v.shadow.rotationQuaternion = slope
-            ? Quaternion.RotationAxis(
-                new Vector3(0, 0, 1),
-                Math.atan(slope),
-              ).multiply(Quaternion.RotationAxis(Vector3.Right(), Math.PI / 2))
-            : null;
-          v.slope = slope;
-        }
-        v.shadow.scaling.set(
-          (anchor.width * pixel) / 1.32,
-          (anchor.height * pixel) / 1.32,
-          1,
-        );
-        v.texture.uOffset = frame / anim.frames;
-        v.texture.vOffset = 1 - (dir + 1) / 8;
+        ? new Vector3(active.x, this.ground(active) * 0.8 + 0.4, active.z)
+        : new Vector3(this.world?.terrain ? -1 : 0, 0.4, this.world?.terrain ? -13 : 0);
+    if (this.inspectAt) {
+      target.set(this.inspectAt.x, 0, this.inspectAt.z);
+      if (this.inspectionZoom !== this.inspectAt.zoom) {
+        this.inspectionZoom = this.inspectAt.zoom;
+        this.resize();
       }
-      for (const [id, v] of this.actors)
-        if (!alive.has(id)) {
-          this.disposeVisual(v);
-          this.actors.delete(id);
-        }
-      if (r.tick < this.lastEvent) this.lastEvent = -1;
-      for (const e of r.events) if (e.tick > this.lastEvent) this.effect(e);
-      this.lastEvent = r.tick;
-    } else {
-      for (const v of this.actors.values()) {
-        this.disposeVisual(v);
-      }
-      this.actors.clear();
-      this.lastEvent = -1;
     }
-    for (const f of this.effects) {
-      f.life -= dt;
-      if (f.mesh.metadata?.from) {
-        const { from, to } = f.mesh.metadata,
-          t = Math.min(1, 1 - f.life / f.max);
-        f.mesh.position.set(
-          from.x + (to.x - from.x) * t,
-          0.85,
-          from.z + (to.z - from.z) * t,
-        );
-      } else f.mesh.scaling.setAll(1 + (1 - f.life / f.max) * 1.4);
-    }
-    const sky = this.scene.getLightByName("sky");
-    if (sky) sky.intensity = r ? 1.1 - environment(r).night * 0.48 : 1.1;
-    for (const f of this.effects.filter((f) => f.life <= 0)) f.mesh.dispose();
-    this.effects = this.effects.filter((f) => f.life > 0);
+    this.frameCamera(target, dt, reduced || !!this.inspectAt);
+    this.camera.getViewMatrix(true);
+    const up = this.camera.getDirection(Vector3.Up()),
+      right = this.camera.getDirection(Vector3.Right()),
+      toward = this.camera.position.subtract(this.camera.target).normalize();
+    const env = r && !title ? environment(r) : { night: 0, rain: false };
+    const wet = env.rain && this.world?.biome !== "caldera" ? 1 : 0;
+    const tint = new Color3(1 - env.night * 0.42 - wet * 0.1, 1 - env.night * 0.34 - wet * 0.06, 1 - env.night * 0.08 - wet * 0.01);
+
+    this.fx.begin();
+    this.orbsUsed = 0;
+    this.combat.reduced = reduced || this.quality === "low";
+    if (r) this.drawRun(r, active, dt, { right, up, toward, tint, reduced, remote, title });
+    else if (this.actors.visuals.size) this.reset();
+    this.relic.setEnabled(!!r && !title && this.drawMarkers(r));
+    this.fx.step(dt);
+    this.fx.end();
+    for (let i = this.orbsUsed; i < this.orbs.length; i++) this.orbs[i].setEnabled(false);
+    this.applyUniforms(active, title, tint, env.night, right, up, toward, reduced);
+    this.rain.setEnabled(!!wet && !reduced);
+    this.drift?.setEnabled(this.quality !== "low" && !reduced && !wet);
+    const counter = (this.engine as unknown as { _drawCalls: { current: number } })._drawCalls,
+      before = counter.current;
     this.scene.render();
+    this.draws = counter.current - before;
   }
-  project(x: number, z: number) {
-    const v = Vector3.Project(
-      new Vector3(x, 0, z),
-      Matrix.Identity(),
-      this.scene.getTransformMatrix(),
-      this.camera.viewport.toGlobal(
-        this.engine.getRenderWidth(),
-        this.engine.getRenderHeight(),
-      ),
-    );
-    const r = this.canvas.getBoundingClientRect();
-    return {
-      x: r.left + (v.x * r.width) / this.engine.getRenderWidth(),
-      y: r.top + (v.y * r.height) / this.engine.getRenderHeight(),
+
+  private applyUniforms(active: Actor | undefined, title: boolean, tint: Color3, night: number, right: Vector3, up: Vector3, toward: Vector3, reduced: boolean) {
+    for (const m of this.surfaces) {
+      m.setFloat("time", this.clock);
+      m.setColor3("tint", tint);
+    }
+    const p = this.props;
+    if (p) {
+      p.setFloat("wind", reduced || this.quality === "low" ? 0 : 1);
+      p.setFloat("night", night);
+      p.setVector2("halfView", new Vector2(this.camera.orthoRight!, this.camera.orthoTop!));
+      if (active && !title) {
+        const v = this.actors.visuals.get(active.id)?.at || new Vector3(active.x, 0, active.z);
+        const c = Vector3.TransformCoordinates(new Vector3(v.x, this.ground(active) + 0.9, v.z), this.camera.getViewMatrix().multiply(this.camera.getProjectionMatrix(true)));
+        const edge = Vector3.TransformCoordinates(new Vector3(v.x, this.ground(active) + 0.9, v.z).addInPlace(toward.scale(0.7)), this.camera.getViewMatrix().multiply(this.camera.getProjectionMatrix()));
+        p.setVector3("focus", new Vector3(c.x, c.y, edge.z));
+      } else p.setVector3("focus", new Vector3(0, 0, 9));
+    }
+    this.fx.material.setVector3("right", right);
+    this.fx.material.setVector3("up", up);
+    this.fx.material.setVector3("toward", toward);
+    this.fx.material.setFloat("time", this.clock);
+    for (const m of [this.drift?.material, this.rain.material] as (ShaderMaterial | undefined)[]) {
+      if (!m) continue;
+      m.setVector3("right", right);
+      m.setVector3("up", up);
+      m.setVector3("center", this.focus);
+      m.setFloat("time", this.clock);
+    }
+  }
+
+  private consume(r: Run, title: boolean) {
+    if (r.tick < this.lastEvent - 5) this.lastEvent = -1;
+    let newest = Math.max(this.lastEvent, r.tick);
+    if (title) {
+      this.lastEvent = newest;
+      return;
+    }
+    for (const e of r.events) {
+      if (e.tick <= this.lastEvent) continue;
+      newest = Math.max(newest, e.tick);
+      this.react(e, r);
+    }
+    this.lastEvent = newest;
+  }
+  private react(e: Event, r: Run) {
+    // Snapshots antigos (reconexão) não reencenam ações já passadas.
+    if (r.tick - e.tick > 45) return;
+    const source = e.from !== undefined ? this.actors.visuals.get(e.from) : undefined,
+      target = e.to !== undefined ? this.actors.visuals.get(e.to) : undefined;
+    if (e.kind === "cast" && source) source.castTick = e.tick;
+    if (e.kind === "hit") {
+      if (target && e.amount) target.hurt = 0.13;
+      const down = r.actors.find((a) => a.id === e.to);
+      if (down && down.hp <= 0 && !this.fading.some((f) => f.actor.id === down.id))
+        this.fading.push({ actor: { ...down, state: "idle", windup: 0 }, t: 0 });
+      const wild = r.actors.find((a) => a.id === e.from);
+      if (wild?.team === "wild" && source) source.strikeTick = e.tick;
+      if (e.amount && r.actors.some((a) => a.id === e.to && a.team === "party")) this.shake = Math.min(1, this.shake + 0.55);
+    }
+    if ((e.kind === "capture" || e.kind === "escape") && e.to !== undefined && e.at)
+      this.captures.push({ tick: e.tick, target: e.to, species: e.amount || 0, success: e.kind === "capture", from: e.toAt || e.at, at: e.at, stage: 0 });
+    if (e.kind === "evolve" && e.from !== undefined)
+      this.evolutions.push({ tick: e.tick, actor: e.from, from: this.species.get(e.from) || e.amount || 0, to: e.amount || 0, stage: 0 });
+    const at = e.at || (e.kind === "objective" ? r.world.objective : e.kind === "extract" ? r.world.exit : r.actors.find((a) => a.id === (e.to ?? e.from)));
+    this.combat.play(at ? { ...e, at: { x: at.x, z: at.z } } : e);
+  }
+
+  private drawRun(r: Run, active: Actor | undefined, dt: number, v: { right: Vector3; up: Vector3; toward: Vector3; tint: Color3; reduced: boolean; remote: boolean; title: boolean }) {
+    this.consume(r, v.title);
+    this.captures = this.captures.filter((c) => !c.done);
+    this.evolutions = this.evolutions.filter((c) => !c.done);
+    const looks = new Map<number, Look>();
+    for (const c of this.captures) looks.set(c.target, drawCapture(c, r, this.fx, (p) => this.ground(p), this.orb));
+    for (const c of this.evolutions) {
+      const a = r.actors.find((x) => x.id === c.actor);
+      if (a) looks.set(c.actor, drawEvolve(c, r.tick, a, this.fx, (p) => this.ground(p), v.reduced));
+      else c.done = true;
+    }
+    const alive = new Set<number>();
+    const place = (a: Actor, look?: Look) => {
+      alive.add(a.id);
+      const vis = this.actors.get(a),
+        gap = Math.hypot(a.x - vis.at.x, a.z - vis.at.z);
+      // Online chegam 10 snapshots por segundo: interpola na tela, nunca na regra.
+      const k = v.remote && gap < 4 ? 1 - Math.exp(-dt * 14) : 1;
+      vis.at.x += (a.x - vis.at.x) * k;
+      vis.at.z += (a.z - vis.at.z) * k;
+      vis.hurt = Math.max(0, vis.hurt - dt);
+      vis.age += dt;
+      const born = a.team === "wild" && vis.age < 0.35 && !look ? { dissolve: 1 - vis.age / 0.35 } : undefined;
+      const gy = this.ground({ x: vis.at.x, z: vis.at.z });
+      this.actors.draw(a, r.tick, gy, v.right, v.up, v.toward, v.tint, look || born);
+      this.shadow(vis.contact, vis.at, gy, look?.hidden ? 0 : (look?.scale ?? 1) * (1 - (look?.dissolve || 0)));
+      this.debugActor(a, vis.at, gy);
+      return vis;
     };
+    this.shadowMatrices.length = 0;
+    for (const a of r.actors) {
+      if (a.hp <= 0) continue;
+      const look = looks.get(a.id),
+        vis = place(a, look);
+      if (!look) this.species.set(a.id, a.species);
+      if (look && !this.evolutions.some((e) => e.actor === a.id)) continue;
+      const p = { x: vis.at.x, z: vis.at.z },
+        gy = vis.contact.point.y;
+      if (v.title) continue;
+      if (a.id === active?.id) {
+        const inv = a.invulnerable > 0;
+        this.fx.draw(p.x, gy + 0.04, p.z, 0.82, 0.82, Shape.active, inv ? [0.7, 0.93, 1] : [1, 0.86, 0.45], inv ? 1 : 0.8, { flat: true, rot: this.clock * 0.5 });
+        if (inv) this.fx.draw(p.x, gy + 0.85, p.z, 1.05, 1.15, Shape.ring, [0.75, 0.94, 1], 0.55, { param: 0.06, add: 0.7 });
+      }
+      if (a.status > 0 && a.statusKind) this.combat.status(p, a.statusKind, this.clock, a.id);
+      if (a.windup > 0) {
+        // Alcance e tempo vêm do núcleo: o disco enche exatamente até o golpe.
+        const rage = !!a.boss && a.hp < a.maxHp / 2,
+          reach = rage ? 3.5 : 2.1,
+          full = rage ? 0.45 : 0.65;
+        this.fx.draw(p.x, gy + 0.03, p.z, reach, reach, Shape.telegraph, [1, 0.33, 0.20], 1, { flat: true, param: 1 - a.windup / full });
+      }
+      if (a.team === "wild" && (a.hp < a.maxHp || (active && Math.hypot(a.x - active.x, a.z - active.z) < 6)) && !a.boss) {
+        const ready = !captureBlocker(a);
+        const h = gy + 2.05;
+        this.fx.draw(p.x, h, p.z, 0.62, 0.085, Shape.bar, ready ? [0.98, 0.78, 0.34] : [0.90, 0.38, 0.32], 1, { param: a.hp / a.maxHp, mark: a.capturable === false ? 0 : 1 });
+        if (ready) this.fx.draw(p.x, h + 0.3, p.z, 0.15, 0.15, Shape.star, [1, 0.85, 0.42], 1);
+      }
+    }
+    for (const c of this.captures) {
+      // Sucesso: a criatura já saiu da simulação ativa, mas a cena ainda a recolhe.
+      const ghost = r.actors.find((a) => a.id === c.target);
+      if (c.success && ghost && !alive.has(c.target))
+        place({ ...ghost, x: c.at.x, z: c.at.z, state: "idle", windup: 0 }, looks.get(c.target));
+    }
+    for (const f of this.fading) {
+      f.t += dt;
+      if (f.t < 0.45) place(f.actor, { dissolve: f.t / 0.45, flash: [1, 0.95, 0.85, 0.5], lift: -f.t * 0.3 });
+    }
+    this.fading = this.fading.filter((f) => f.t < 0.45);
+    for (const id of [...this.actors.visuals.keys()]) if (!alive.has(id)) this.actors.remove(id);
+    this.shadows.setEnabled(this.shadowMatrices.length > 0);
+    if (this.shadowMatrices.length) {
+      const data = new Float32Array(this.shadowMatrices.length * 16);
+      this.shadowMatrices.forEach((m, i) => m.copyToArray(data, i * 16));
+      this.shadows.thinInstanceSetBuffer("matrix", data, 16, false);
+    }
+  }
+  private shadowMatrices: Matrix[] = [];
+  /** Sombra de contato inclinada pela encosta ou pelo tabuleiro sob os pés. */
+  private shadow(c: { width: number; height: number }, at: Vector3, y: number, scale: number) {
+    if (scale <= 0.05) return;
+    const e = 0.35,
+      sx = (this.ground({ x: at.x + e, z: at.z }) - this.ground({ x: at.x - e, z: at.z })) / (2 * e),
+      sz = (this.ground({ x: at.x, z: at.z + e }) - this.ground({ x: at.x, z: at.z - e })) / (2 * e);
+    const limit = (n: number) => Math.max(-0.7, Math.min(0.7, n));
+    const q = Quaternion.RotationAxis(Vector3.Forward(true), Math.atan(limit(sx)))
+      .multiply(Quaternion.RotationAxis(Vector3.Right(), Math.PI / 2 - Math.atan(limit(sz))));
+    this.shadowMatrices.push(Matrix.Compose(new Vector3((c.width / 2) * 0.8 * scale, c.height * 0.72 * scale, 1), q, new Vector3(at.x, y + 0.03, at.z)));
+  }
+
+  /** Objetivo, extração e itens: sempre o estado verdadeiro da expedição. */
+  private drawMarkers(r: Run): boolean {
+    const w = r.world,
+      ready = r.contract === "research" ? r.progress >= 1 : r.defeated >= 5,
+      expedition = !r.mode || r.mode === "expedition";
+    const e = w.exit,
+      ey = this.ground(e) + 0.05;
+    const on = expedition && ready;
+    const pulse = 0.75 + Math.sin(this.clock * 3) * 0.25;
+    const color: RGB = on ? [1, 0.86, 0.42] : [0.62, 0.70, 0.66];
+    if (expedition) {
+      this.fx.draw(e.x, ey, e.z, 2.15, 2.15, Shape.circle, color, on ? 1 : 0.4, { flat: true, param: on ? 1 + (r.phase === "extracting" ? 1.5 : 0) : 0, add: on ? 0.4 : 0 });
+      if (on) this.fx.draw(e.x, ey + 1.5, e.z, 2.1, 1.7, Shape.column, color, 0.34 + 0.16 * pulse, { add: 0.9 });
+    }
+    for (const d of r.drops || []) {
+      const y = this.ground(d),
+        bob = Math.sin(this.clock * 3 + d.id) * 0.08;
+      const c: RGB = d.itemId === "field_kit" ? [0.55, 0.92, 0.6] : [1, 0.8, 0.4];
+      this.fx.draw(d.x, y + 0.04, d.z, 0.5, 0.5, Shape.ring, c, 0.8, { flat: true, param: 0.1 });
+      this.fx.draw(d.x, y + 0.5 + bob, d.z, 0.55, 0.55, Shape.glow, c, 0.6, { add: 1 });
+      this.fx.draw(d.x, y + 0.5 + bob, d.z, 0.24, 0.24, Shape.star, c, 1, { rot: this.clock });
+    }
+    if (!expedition || r.contract !== "research") return false;
+    const o = w.objective,
+      oy = this.ground(o),
+      done = r.progress >= 1;
+    this.relic.position.set(o.x, oy + 1.05 + Math.sin(this.clock * 1.6) * 0.1, o.z);
+    this.relic.rotation.y = this.clock * 0.7;
+    const m = this.relic.material as StandardMaterial;
+    m.diffuseColor.set(done ? 0.42 : 1, done ? 0.86 : 0.76, done ? 0.76 : 0.34);
+    m.emissiveColor.copyFrom(m.diffuseColor).scaleInPlace(done ? 0.2 : 0.24 + pulse * 0.1);
+    this.fx.draw(o.x, oy + 1.05, o.z, 1.15, 1.15, Shape.glow, done ? [0.5, 1, 0.85] : [1, 0.78, 0.36], done ? 0.2 : 0.16 + 0.16 * pulse, { add: 1 });
+    if (!done) this.fx.draw(o.x, oy + 2.55 + Math.sin(this.clock * 4) * 0.1, o.z, 0.24, 0.24, Shape.pointer, [1, 0.84, 0.42], 1);
+    return true;
+  }
+
+  // -- inspeção --------------------------------------------------------------
+  groundDebug(enabled: boolean) {
+    this.debug ??= { on: false, meshes: new Map() };
+    this.debug.on = enabled;
+    if (!enabled) {
+      for (const m of this.debug.meshes.values()) m.forEach((v) => v.dispose());
+      this.debug.meshes.clear();
+    }
+  }
+  private debugActor(a: Actor, at: Vector3, y: number) {
+    if (!this.debug?.on) return;
+    let set = this.debug.meshes.get(a.id);
+    if (!set) {
+      const flat = (name: string, color: string, wire: boolean) => {
+        const m = new StandardMaterial(name, this.scene);
+        m.disableLighting = true;
+        m.emissiveColor = Color3.FromHexString(color);
+        m.wireframe = wire;
+        return m;
+      };
+      const volume = MeshBuilder.CreateCylinder("collision-debug", { diameter: 0.9, height: 1.2, tessellation: 16 }, this.scene);
+      volume.material = flat("collision-debug", "#f5ca66", true);
+      const point = MeshBuilder.CreateSphere("anchor-debug", { diameter: 0.14, segments: 5 }, this.scene);
+      point.material = flat("anchor-debug", "#ffffff", false);
+      set = [volume, point];
+      this.debug.meshes.set(a.id, set);
+    }
+    set[0].position.set(at.x, y + 0.6, at.z);
+    set[1].position.set(at.x, y + 0.05, at.z);
+  }
+  private toScreen(p: Vector3) {
+    const v = Vector3.Project(p, Matrix.Identity(), this.scene.getTransformMatrix(), this.camera.viewport.toGlobal(this.engine.getRenderWidth(), this.engine.getRenderHeight()));
+    const r = this.canvas.getBoundingClientRect();
+    return { x: r.left + (v.x * r.width) / this.engine.getRenderWidth(), y: r.top + (v.y * r.height) / this.engine.getRenderHeight() };
+  }
+  /** Ponto do chão (ou `lift` metros acima dele) em pixels da página. */
+  project(x: number, z: number, lift = 0) {
+    return this.toScreen(new Vector3(x, this.ground({ x, z }) + lift, z));
   }
   grounding() {
     const up = this.camera.getDirection(Vector3.Up()),
-      right = this.camera.getDirection(Vector3.Right());
-    const viewport = this.camera.viewport.toGlobal(
-      this.engine.getRenderWidth(),
-      this.engine.getRenderHeight(),
-    );
-    const project = (p: Vector3) =>
-      Vector3.Project(
-        p,
-        Matrix.Identity(),
-        this.scene.getTransformMatrix(),
-        viewport,
-      );
-    return [...this.actors.entries()].flatMap(([id, v]) => {
-      if (!v.contact) return [];
-      const c = v.contact,
-        visual = v.plane.position
-          .subtract(right.scale(c.right))
-          .subtract(up.scale(c.up));
-      return [
-        {
-          id,
-          dir: c.dir,
-          frame: c.frame,
-          supportY: c.point.y,
-          worldError: Vector3.Distance(visual, c.point),
-          pixelError: Vector3.Distance(project(visual), project(c.point)),
-        },
-      ];
+      right = this.camera.getDirection(Vector3.Right()),
+      toward = this.camera.position.subtract(this.camera.target).normalize();
+    return [...this.actors.visuals.entries()].map(([id, v]) => {
+      const c = v.contact;
+      const foot = v.plane.position.subtract(right.scale(c.right)).subtract(up.scale(c.up)).subtract(toward.scale(0.62));
+      const a = this.toScreen(foot),
+        b = this.toScreen(c.point);
+      return { id, dir: c.dir, frame: c.frame, supportY: c.point.y, worldError: Vector3.Distance(foot, c.point), pixelError: Math.hypot(a.x - b.x, a.y - b.y) };
     });
   }
+  stats() {
+    return {
+      drawCalls: this.draws, activeMeshes: this.scene.getActiveMeshes().length, triangles: Math.round(this.scene.getActiveIndices() / 3),
+      textures: this.scene.textures.length, materials: this.scene.materials.length, meshes: this.scene.meshes.length, particles: this.fx.active,
+    };
+  }
+  /** Mira: raio da câmera contra o plano na altura de apoio, refinado pelo relevo. */
   aim(clientX: number, clientY: number): Point | null {
     const rect = this.canvas.getBoundingClientRect();
-    const pick = this.scene.pick(
-      clientX - rect.left,
-      clientY - rect.top,
-      (m) =>
-        m.name === "Environment_Meadow" ||
-        m.name === "Environment_Moss" ||
-        m.name === "Environment_Ochre trail",
-    );
-    return pick?.pickedPoint
-      ? { x: pick.pickedPoint.x, z: pick.pickedPoint.z }
-      : null;
+    if (!rect.width) return null;
+    const ray = this.scene.createPickingRay(clientX - rect.left, clientY - rect.top, Matrix.Identity(), this.camera);
+    if (ray.direction.y > -0.01) return null;
+    let y = this.focus.y;
+    let p = { x: 0, z: 0 };
+    for (let i = 0; i < 3; i++) {
+      const t = (y - ray.origin.y) / ray.direction.y;
+      p = { x: ray.origin.x + ray.direction.x * t, z: ray.origin.z + ray.direction.z * t };
+      y = this.ground(p);
+    }
+    return Number.isFinite(p.x + p.z) ? p : null;
   }
   dispose() {
     this.loadVersion++;
+    this.unload();
+    this.actors.dispose();
     this.scene.dispose();
     this.engine.dispose();
   }

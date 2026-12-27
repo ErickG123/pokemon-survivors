@@ -6,23 +6,21 @@ import {
   createMode,
   step,
   FixedClock,
+  nextWaypoint,
   finish,
   type Mode,
   reroll,
-  upgradeLabels,
   type Run,
   type Command,
   type World,
   type Point,
 } from "../../../packages/game-core/src/index";
 import {
-  names,
   evolution,
 } from "../../../packages/game-content/src/index";
 import {
   newProfile,
   consolidate,
-  defaults,
   validateProfile,
   type Profile,
 } from "../../../packages/contracts/src/index";
@@ -37,11 +35,15 @@ import observatoryData from "./observatory.json";
 import "./style.css";
 import { useOnline } from "./online";
 import { OnlinePanel } from "./OnlinePanel";
+import { normalEncounters } from "../../../packages/game-content/src/encounters";
 import { campaignMissions } from "../../../packages/game-content/src/campaign";
-import { FieldMap } from "./FieldMap";
+import { CombatOverlay } from "./combat-overlay";
+import { places } from "./ui-text";
+import { MapDialog, PauseDialog, ResultScreen, UpgradeDialog } from "./components/GameDialogs";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { CollectionPanel } from "./components/CollectionPanel";
 import { unlockAudio, sound } from "./audio";
 import { groundingTrack } from "../../../packages/game-core/src/grounding-track";
-import { Portrait } from "./components/Portrait";
 import { HudRoot } from "./components/HudRoot";
 import { ExpeditionPreparation } from "./components/ExpeditionPreparation";
 import { FieldManual } from "./components/FieldManual";
@@ -55,15 +57,7 @@ const worlds = [
   calderaData,
   observatoryData,
 ] as unknown as World[];
-const files = [
-  "forest",
-  "forest-12346",
-  "forest-12347",
-  "coast",
-  "base-ambar",
-  "caldera",
-  "observatory",
-];
+const files = places.map((p) => p.file);
 
 type Screen =
   | "online"
@@ -75,11 +69,14 @@ type Screen =
   | "game"
   | "result"
   | "lab";
-const labels: Record<number, string> = names;
-const keyLabel = (key: string) =>
-  key === "Space"
-    ? "Espaço"
-    : key.replace(/^Key|^Digit/, "").replace(/^Arrow/, "");
+/** Espécies que podem aparecer na região: carregadas antes de a cena abrir. */
+const castOf = (index: number, team: number[]) => [
+  ...team.flatMap((id) => [id, evolution[id], evolution[evolution[id]]].filter(Boolean)),
+  ...normalEncounters.filter((e) => (e.biomes as string[]).includes(worlds[index].biome || "")).map((e) => e.species),
+  900,
+  930,
+];
+const TABLEAU = [906, 909, 912];
 const initialAim: Point = { x: -3, z: 20 };
 function App() {
   const canvas = useRef<HTMLCanvasElement>(null),
@@ -105,7 +102,18 @@ function App() {
     [labZoom, setLabZoom] = useState(1);
   const [inspected, setInspected] = useState(906);
   const tutorialStep = useRef(0);
-  const [mapOpen, setMapOpen] = useState(false);
+  const [mapOpen, setMapState] = useState(false);
+  const mapRef = useRef(false);
+  const overlay = useRef<HTMLDivElement>(null);
+  /** Origem dos ganhos já conhecidos, para o relatório marcar o que é novo. */
+  const knownBefore = useRef<number[]>([]);
+  const setMapOpen = (v: boolean) => {
+    mapRef.current = v;
+    setMapState(v);
+    keys.current.clear();
+    once.current.clear();
+    mouseDown.current = false;
+  };
   const audioTick = useRef(-1);
   const remote = useRef(false),
     lastSent = useRef(0);
@@ -128,13 +136,18 @@ function App() {
     if (restoreTrack) setTrack(false);
     if (s === "title" || restoreTrack) {
       void renderer.current
-        ?.load(s === "title" ? "forest" : files[region])
+        ?.load(
+          s === "title" ? files[0] : files[region],
+          s === "title" ? worlds[0] : worlds[region],
+          TABLEAU,
+        )
         .catch((e) => setError(String(e)));
     }
     screenRef.current = s;
     setScreenState(s);
     pausedRef.current = false;
     setPaused(false);
+    setMapOpen(false);
     keys.current.clear();
     once.current.clear();
     mouseDown.current = false;
@@ -151,6 +164,11 @@ function App() {
     once.current.clear();
     mouseDown.current = false;
   };
+  const chooseUpgrade = (i: number) => {
+    const r = run.current;
+    if (r?.choices && r.offers?.[i]) step(r, { move: { x: 0, z: 0 }, aim: aim.current, upgrade: i });
+    setFrame((f) => f + 1);
+  };
   const start = async () => {
     unlockAudio();
     audioTick.current = -1;
@@ -158,10 +176,10 @@ function App() {
     const w = worlds[region];
     setReady(false);
     try {
-      await renderer.current!.load(files[region]);
       const team = profileRef.current.team.map((id) =>
         profileRef.current.trained.includes(id) ? evolution[id] || id : id,
       );
+      await renderer.current!.load(files[region], w, castOf(region, team));
       run.current =
         mode === "expedition"
           ? createRun(w, team, contract)
@@ -275,7 +293,7 @@ function App() {
     }
     setReady(true);
     void view
-      .load()
+      .load(files[0], worlds[0], TABLEAU)
       .then(() => {
         if (!stopped) setReady(true);
       })
@@ -287,9 +305,19 @@ function App() {
         state: () => (run.current ? structuredClone(run.current) : null),
         project: (x, z) => view.project(x, z),
         grounding: () => view.grounding(),
+        stats: () => view.stats(),
+        waypoint: (to) => {
+          const r = run.current,
+            lead = r?.actors.filter((a) => a.team === "party")[r.active];
+          return r && lead ? nextWaypoint(r.world, lead, to) : to;
+        },
+        inspect: (at) => {
+          view.inspectAt = at;
+        },
       };
+    const numbers = new CombatOverlay(overlay.current!);
     const clock = new FixedClock();
-    const tableau = createRun(worlds[0], [906, 909, 912]);
+    const tableau = createRun(worlds[0], TABLEAU);
     tableau.actors = tableau.actors.filter((a) => a.team === "party");
     const down = (e: KeyboardEvent) => {
       if (
@@ -301,18 +329,30 @@ function App() {
           "ArrowLeft",
           "ArrowRight",
         ].includes(e.code) &&
-        screenRef.current === "game"
+        screenRef.current === "game" &&
+        !pausedRef.current &&
+        !mapRef.current &&
+        !run.current?.choices
       )
         e.preventDefault();
-      if (e.code === "Tab" && screenRef.current === "game") {
-        setMapOpen((v) => !v);
+      if (e.code === "Tab" && mapRef.current) e.preventDefault();
+      if (screenRef.current !== "game") return;
+      const choosing = !!run.current?.choices && !remote.current;
+      if (choosing) {
+        // A escolha fica por cima de tudo: Esc e Tab não abrem outra janela atrás dela.
+        if (/^Digit[1-3]$/.test(e.code) && !e.repeat) chooseUpgrade(Number(e.code.slice(5)) - 1);
         return;
       }
-      if (e.code === "Escape" && screenRef.current === "game") {
-        pause(!pausedRef.current);
+      if (e.code === "Tab" && !pausedRef.current) {
+        setMapOpen(!mapRef.current);
         return;
       }
-      if (screenRef.current !== "game" || pausedRef.current) return;
+      if (e.code === "Escape") {
+        if (mapRef.current) setMapOpen(false);
+        else pause(!pausedRef.current);
+        return;
+      }
+      if (pausedRef.current || mapRef.current) return;
       keys.current.add(e.code);
       if (!e.repeat) once.current.add(e.code);
     };
@@ -381,8 +421,9 @@ function App() {
                 z: Number(k.has(bind.down)) - Number(k.has(bind.up)),
               },
               aim: aim.current,
-              attack: !pausedRef.current && mouseDown.current,
-              skill: !pausedRef.current && k.has(bind.skill),
+              attack: !pausedRef.current && (mouseDown.current || one.has("attack")),
+              autoAttack: !pausedRef.current && profileRef.current.settings.autoAttack,
+              skill: !pausedRef.current && (k.has(bind.skill) || one.has(bind.skill)),
               dodge: one.has(bind.dodge),
               interact: one.has(bind.interact),
               capture: one.has(bind.capture),
@@ -391,16 +432,16 @@ function App() {
             lastSent.current = now;
           }
         } else
-          clock.advance(dt, pausedRef.current || r.choices, () => {
+          clock.advance(dt, pausedRef.current || mapRef.current || r.choices, () => {
             const c: Command = {
               move: {
                 x: Number(k.has(bind.right)) - Number(k.has(bind.left)),
                 z: Number(k.has(bind.down)) - Number(k.has(bind.up)),
               },
               aim: aim.current,
-              attack: mouseDown.current,
+              attack: mouseDown.current || one.has("attack"),
               autoAttack: profileRef.current.settings.autoAttack,
-              skill: k.has(bind.skill),
+              skill: k.has(bind.skill) || one.has(bind.skill),
               dodge: one.has(bind.dodge),
               interact: one.has(bind.interact),
               capture: one.has(bind.capture),
@@ -420,6 +461,7 @@ function App() {
         audioTick.current = r.tick;
         if (r.result && !remote.current) {
           if (r.mode !== "training") {
+            knownBefore.current = profileRef.current.collection;
             const mission = r.missionId
               ? campaignMissions.find((m) => m.id === r.missionId)
               : undefined;
@@ -453,10 +495,12 @@ function App() {
         const t = tableau.tick / 60;
         tableau.actors.forEach((a, i) => {
           const phase = t * 0.32 + i * 0.9;
-          a.x = -3 + i * 0.65 + Math.sin(phase) * 0.35;
-          a.z = -12 + i * 1.9 + Math.cos(phase) * 0.8;
-          a.facing = { x: Math.cos(phase), z: -Math.sin(phase) * 0.73 };
-          a.state = reduced ? "idle" : "move";
+          // Três rondas curtas e separadas no pátio da ruína, entre pausas.
+          const [cx, cz, rad] = [[1.2, -11.6, 0.9], [4.4, -13.2, 0.8], [6.6, -11.4, 0.7]][i];
+          a.x = cx + Math.sin(phase) * rad;
+          a.z = cz + Math.cos(phase) * rad * 0.6;
+          a.facing = { x: Math.cos(phase), z: -Math.sin(phase) * 0.6 };
+          a.state = reduced || Math.sin(phase * 0.5 + i) > 0.35 ? "idle" : "move";
         });
       }
       view.update(
@@ -468,8 +512,13 @@ function App() {
               ? tableau
               : null,
         dt,
+        { reduced, title, remote: remote.current && screenRef.current === "game" },
+      );
+      numbers.update(
+        screenRef.current === "game" ? run.current : null,
+        dt,
+        (x, z, lift) => view.project(x, z, lift),
         reduced,
-        title,
       );
       if (now - ui > 1000 && screenRef.current === "lab")
         setMetrics(
@@ -518,6 +567,9 @@ function App() {
   const r = run.current,
     party = r?.actors.filter((a) => a.team === "party") || [],
     active = party[r?.active || 0];
+  useEffect(() => {
+    renderer.current?.setQuality(profile.settings.quality);
+  }, [profile.settings.quality, ready]);
   const toggleMember = (id: number) => {
     const team = profile.team.includes(id)
       ? profile.team.filter((x) => x !== id)
@@ -551,6 +603,7 @@ function App() {
       data-screen={screen}
       data-lab-overlay={labOverlay}
       data-reduced={profile.settings.reducedMotion}
+      data-contrast={profile.settings.highContrast}
       data-frame={frame}
       style={{ "--ui-scale": profile.settings.uiScale } as React.CSSProperties}
     >
@@ -559,16 +612,16 @@ function App() {
         className="world"
         aria-label="Cenário tridimensional da floresta"
       />
-      <div className={"shade " + (screen === "game" ? "playing" : "")} />
-      {screen !== "game" && screen !== "hub" && (
+      <div className={"shade " + screen} />
+      <div ref={overlay} className="hitLayer" aria-hidden="true" />
+      {screen === "title" && (
         <header className="top">
           <div className="brand">
             <span className="sigil">✦</span>
             <span>
-              FIELD ATLAS <small>RESEARCH DIVISION</small>
+              Field Atlas <small>Divisão de pesquisa</small>
             </span>
           </div>
-          <span className="edition">EXPEDITIONS / 01</span>
         </header>
       )}
       {!ready && <div className="loading">{error || "Carregando região…"}</div>}
@@ -583,13 +636,10 @@ function App() {
       )}
       {ready && screen === "title" && (
         <section className="hero">
-          <div className="eyebrow">
-            <i /> ARQUIVO DE EXPEDIÇÕES
-          </div>
           <h1>
             Expeditions<span>.</span>
           </h1>
-          <p>Expedições · Pesquisa de campo</p>
+          <p>Atravesse matas, vulcões e ruínas com sua equipe. Traga de volta o que descobrir.</p>
           <button className="primary" onClick={() => navigate("hub")}>
             Iniciar expedição <b>→</b>
           </button>
@@ -628,6 +678,7 @@ function App() {
             active={active}
             profile={profile}
             paused={paused}
+            blocked={paused || mapOpen || (r.choices && !remote.current)}
             remote={remote.current}
             tutorialStep={tutorialStep.current}
             mapOpen={mapOpen}
@@ -647,105 +698,52 @@ function App() {
             }
             onTriggerAction={(action) => {
               const bind = profileRef.current.settings.bindings;
-              if (action === "swap") once.current.add(bind.next);
+              if (action === "attack") once.current.add("attack");
+              else if (action === "swap") once.current.add(bind.next);
               else once.current.add(bind[action]);
             }}
-            keyLabel={keyLabel}
           />
-          {mapOpen && (
-            <div className="modal" onClick={() => setMapOpen(false)}>
-              <div className="dialog">
-                <h2>Mapa de campo</h2>
-                <FieldMap run={r} large />
-                <button onClick={() => setMapOpen(false)}>Fechar · Tab</button>
-              </div>
-            </div>
-          )}
+          {mapOpen && !r.choices && <MapDialog run={r} onClose={() => setMapOpen(false)} />}
           {r.phase === "extracting" && (
-            <div className="extract">Extraindo · {r.extract.toFixed(1)} s</div>
-          )}
-          {(paused || r.choices) && (
-            <div className="modal">
-              <div className="dialog">
-                <div className="eyebrow">
-                  {r.choices ? "PROGRESSÃO" : "SIMULAÇÃO PAUSADA"}
-                </div>
-                <h2>{r.choices ? "Escolha uma melhoria" : "Pausa"}</h2>
-                {r.choices ? (
-                  <div className="stack">
-                    {r.offers?.map((s, i) => (
-                      <button
-                        key={s}
-                        onClick={() =>
-                          step(r, {
-                            move: { x: 0, z: 0 },
-                            aim: aim.current,
-                            upgrade: i,
-                          })
-                        }
-                      >
-                        {upgradeLabels[s]}
-                      </button>
-                    ))}
-                    <button disabled={!r.rerolls} onClick={() => reroll(r)}>
-                      Sortear novamente · {r.rerolls || 0}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="stack">
-                    <button onClick={() => pause(false)}>Retomar</button>
-                    <button
-                      onClick={() => {
-                        if (remote.current) {
-                          online.close();
-                          remote.current = false;
-                          run.current = null;
-                          navigate("online");
-                          return;
-                        }
-                        finish(r, "abandon");
-                        updateProfile(
-                          consolidate(profileRef.current, r.result!),
-                        );
-                        navigate("result");
-                      }}
-                    >
-                      {remote.current
-                        ? "Desconectar da sessão"
-                        : "Abandonar e ver resultado"}
-                    </button>
-                  </div>
-                )}
-              </div>
+            <div className="extract" role="status">
+              <strong>Extraindo</strong>
+              <div className="bar"><i style={{ width: ((5 - r.extract) / 5) * 100 + "%" }} /></div>
+              <span>Fique no círculo · {Math.ceil(r.extract)} s</span>
             </div>
+          )}
+          {r.choices && !remote.current && (
+            <UpgradeDialog
+              run={r}
+              onChoose={chooseUpgrade}
+              onReroll={() => {
+                reroll(r);
+                setFrame((f) => f + 1);
+              }}
+            />
+          )}
+          {paused && !r.choices && (
+            <PauseDialog
+              remote={remote.current}
+              onResume={() => pause(false)}
+              onLeave={() => {
+                if (remote.current) {
+                  online.close();
+                  remote.current = false;
+                  run.current = null;
+                  navigate("online");
+                  return;
+                }
+                finish(r, "abandon");
+                knownBefore.current = profileRef.current.collection;
+                updateProfile(consolidate(profileRef.current, r.result!));
+                navigate("result");
+              }}
+            />
           )}
         </>
       )}
       {screen === "result" && r?.result && (
-        <section className="panel">
-          <div className="eyebrow">RELATÓRIO DE CAMPO</div>
-          <h2>
-            {r.result.outcome === "success"
-              ? "Extração concluída"
-              : r.result.outcome === "defeat"
-                ? "Equipe derrotada"
-                : "Expedição encerrada"}
-          </h2>
-          <p>
-            Tempo {Math.round(r.result.ticks / 60)} s · Dano {r.result.damage} ·
-            Derrotados {r.result.defeated}
-          </p>
-          <p>
-            Créditos +{r.result.credits} · Pesquisa +{r.result.research}
-          </p>
-          <p>
-            Capturas consolidadas:{" "}
-            {r.result.captured.map((id) => labels[id]).join(", ") || "Nenhuma"}
-          </p>
-          <button className="primary" onClick={() => navigate("hub")}>
-            Voltar à base →
-          </button>
-        </section>
+        <ResultScreen run={r} known={knownBefore.current} onBack={() => navigate("hub")} />
       )}
       {screen === "lab" && (
         <button className="labToggle" onClick={() => setLabOverlay((v) => !v)}>
@@ -754,177 +752,17 @@ function App() {
       )}
       {["collection", "settings", "help", "lab"].includes(screen) &&
         (screen !== "lab" || labOverlay) && (
-          <section className="panel">
-            <div className="eyebrow">CENTRO DE PESQUISA</div>
-            {screen === "collection" && (
-              <>
-                <h2>Coleção</h2>
-                <div className="stack">
-                  {profile.collection.map((id) => (
-                    <div className="row" key={id}>
-                      <Portrait id={id} />
-                      <strong>{labels[id] || id}</strong>
-                      {evolution[id] && [906, 909, 912].includes(id) && (
-                        <button
-                          disabled={
-                            profile.credits < 10 || profile.trained.includes(id)
-                          }
-                          onClick={() =>
-                            updateProfile({
-                              ...profile,
-                              credits: profile.credits - 10,
-                              trained: [...profile.trained, id],
-                            })
-                          }
-                        >
-                          {profile.trained.includes(id)
-                            ? "Treinado"
-                            : "Treinar · 10 créditos"}
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <p>
-                  Créditos {profile.credits} · Pesquisa {profile.research}
-                </p>
-                <h3>Histórico</h3>
-                {profile.history.slice(0, 8).map((h) => (
-                  <p key={h.id}>
-                    {h.contract} · {h.outcome} · {Math.round(h.ticks / 60)} s
-                  </p>
-                ))}
-              </>
-            )}
+          <section className={"panel paper " + (screen === "lab" ? "" : "widePanel")}>
+            <div className="eyebrow">Centro de pesquisa</div>
+            {screen === "collection" && <CollectionPanel profile={profile} updateProfile={updateProfile} />}
             {screen === "settings" && (
-              <>
-                <h2>Configurações</h2>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={profile.settings.autoAttack}
-                    onChange={(e) =>
-                      updateProfile({
-                        ...profile,
-                        settings: {
-                          ...profile.settings,
-                          autoAttack: e.target.checked,
-                        },
-                      })
-                    }
-                  />{" "}
-                  Ataque automático
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={profile.settings.reducedMotion}
-                    onChange={(e) =>
-                      updateProfile({
-                        ...profile,
-                        settings: {
-                          ...profile.settings,
-                          reducedMotion: e.target.checked,
-                        },
-                      })
-                    }
-                  />{" "}
-                  Reduzir movimento
-                </label>
-                <label>
-                  Volume{" "}
-                  <input
-                    type="range"
-                    min="0"
-                    max="1"
-                    step=".1"
-                    value={profile.settings.volume}
-                    onChange={(e) =>
-                      updateProfile({
-                        ...profile,
-                        settings: {
-                          ...profile.settings,
-                          volume: Number(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </label>
-                <h3>Teclas</h3>
-                {Object.entries(profile.settings.bindings).map(
-                  ([action, key]) => (
-                    <label key={action}>
-                      {action} ·{" "}
-                      <button
-                        onKeyDown={(e) => {
-                          e.preventDefault();
-                          if (
-                            !/^(Key[A-Z]|Digit[0-9]|Space|Arrow(Up|Down|Left|Right))$/.test(
-                              e.code,
-                            )
-                          ) {
-                            setError("Tecla não disponível");
-                            return;
-                          }
-                          const bindings = { ...profile.settings.bindings };
-                          if (
-                            Object.values(bindings).includes(e.code) &&
-                            key !== e.code
-                          ) {
-                            setError("Tecla já utilizada");
-                            return;
-                          }
-                          Object.assign(bindings, { [action]: e.code });
-                          updateProfile({
-                            ...profile,
-                            settings: { ...profile.settings, bindings },
-                          });
-                        }}
-                      >
-                        {key}
-                      </button>{" "}
-                      pressione uma tecla
-                    </label>
-                  ),
-                )}
-                <label>
-                  Escala da interface{" "}
-                  <input
-                    type="range"
-                    min=".8"
-                    max="1.3"
-                    step=".1"
-                    value={profile.settings.uiScale}
-                    onChange={(e) =>
-                      updateProfile({
-                        ...profile,
-                        settings: {
-                          ...profile.settings,
-                          uiScale: Number(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </label>
-                <div className="stack">
-                  <button
-                    onClick={() =>
-                      updateProfile({ ...profile, settings: { ...defaults } })
-                    }
-                  >
-                    Restaurar opções
-                  </button>
-                  <button onClick={exportSave}>Exportar save</button>
-                  <label>
-                    Importar save{" "}
-                    <input
-                      type="file"
-                      accept="application/json"
-                      onChange={(e) => void importSave(e.target.files?.[0])}
-                    />
-                  </label>
-                </div>
-              </>
+              <SettingsPanel
+                profile={profile}
+                updateProfile={updateProfile}
+                setError={setError}
+                onExport={exportSave}
+                onImport={(f) => void importSave(f)}
+              />
             )}
             {screen === "help" && (
               <FieldManual profile={profile} updateProfile={updateProfile} />
@@ -947,6 +785,7 @@ function App() {
                   try {
                     await renderer.current!.load(
                       next ? "grounding-track" : files[region],
+                      next ? groundingTrack : worlds[region],
                     );
                   } catch (err) {
                     setTrack(!next);
@@ -973,11 +812,6 @@ function App() {
             </nav>
           </section>
         )}
-      {screen !== "game" && screen !== "hub" && (
-        <footer className="foot">
-          ● FLORESTA DE ÂMBAR <span>PROTÓTIPO LOCAL · v0.2</span>
-        </footer>
-      )}
     </main>
   );
 }
@@ -988,6 +822,9 @@ declare global {
     __expeditionsDebug?: {
       state: () => Run | null;
       project: (x: number, z: number) => { x: number; y: number };
+      stats: () => Record<string, number>;
+      waypoint: (to: { x: number; z: number }) => { x: number; z: number };
+      inspect: (at?: { x: number; z: number; zoom: number }) => void;
       grounding: () => {
         id: number;
         dir: number;

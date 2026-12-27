@@ -1,5 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
+/** Multiplicador de prazos para máquinas sem GPU: QA_SLOW=4 pnpm test:e2e. Não altera nenhuma asserção. */
+export const slow = Math.max(1, Number(process.env.QA_SLOW || 1));
+
 export type DebugState = {
   tick: number;
   phase: "active" | "extracting" | "result";
@@ -16,6 +19,7 @@ export type DebugState = {
     objective: { x: number; z: number };
     exit: { x: number; z: number };
     colliders: { x: number; z: number; r: number; kind: string }[];
+    paths?: { points: { x: number; z: number }[]; width: number }[];
   };
   actors: {
     id: number;
@@ -95,6 +99,26 @@ export async function startExpedition(
   if (options?.addMember) {
     await page.getByRole("button", { name: options.addMember }).click();
   }
-  await page.getByRole("button", { name: /Entrar na floresta/ }).click();
+  await page.getByRole("button", { name: /Entrar na floresta|Partir para/ }).click();
   await expect(page.getByLabel("Barra de ações")).toBeVisible();
 }
+
+/** Segura a tecla até o estado do jogo confirmar o efeito; independe do FPS. */
+export async function holdUntil(
+  page: Page,
+  key: string,
+  seen: (s: DebugState) => boolean,
+) {
+  await page.keyboard.down(key);
+  await expect
+    .poll(async () => seen((await getDebugState(page))!), {
+      intervals: [30],
+      timeout: 8000 * slow,
+    })
+    .toBe(true);
+  await page.keyboard.up(key);
+}
+
+/** Para onde um jogador andaria agora: rota do próprio núcleo, somente leitura. */
+export const waypoint = (page: Page, to: { x: number; z: number }) =>
+  page.evaluate((goal) => window.__expeditionsDebug!.waypoint(goal), to);

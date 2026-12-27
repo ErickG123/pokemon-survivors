@@ -123,5 +123,7 @@ Os estados avaliam o gate completo. Dependências parciais continuam abertas. O 
 | P125 · Soak 90 min com 4 jogadores | PARCIAL | Runner `tools/qa-coop4-soak.mjs` pronto + `qa:coop4` | Execução contínua de 90 min pendente |
 | P126 · Playtest humano e regressões | PARCIAL | Roteiro em [playtest-script.md](../qa/v6.1/playtest-script.md) | Sessão humana pendente |
 | P127 · Consolidação técnica V6.1 | PASS | Relatório final em [summary.md](../qa/v6.1/summary.md); classificação `PLAYABLE_WITH_LIMITATIONS` | Gates externos pendentes |
+| RV01–RV09 · Revisão independente e Visual Polish | PARCIAL | [Baseline](../qa/visual-polish/baseline.md), [relatório](../qa/visual-polish/report.md), [ADR 005](../architecture/adr/005-unified-terrain-and-render-pipeline.md) | Aprender/equipar golpes, GPU física, soak de 90 min e playtest humano |
+| P128–P144 · V7 | NÃO INICIADO | Sem prompt ou código no repositório | — |
 
 As expansões E01–E05 são opcionais e permanecem fora do escopo executado.
