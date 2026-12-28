@@ -7,7 +7,7 @@
 
 ## O que mudou para quem joga
 
-- **499 espécies** com sprite licenciada. Cada saída sorteia até 11 do habitat.
+- **499 espécies** com sprite licenciada; 418 podem ser obtidas (416 em campo ou por evolução, 2 em eventos). Cada saída sorteia até 11 do habitat.
 - **Três incursões:** Memorial das Lanternas, Torre do Véu e Gruta dos Ecos.
 - **Dois eventos com encontro exclusivo:** Marshadow e Tornadus, com regra própria de captura.
 - **O caminho tem o que fazer:** capim alto, frutas, ervas, minério e pesca.
