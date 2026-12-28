@@ -6,16 +6,23 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Actor } from "../../game-core/src/index";
-import { spriteCenterOffset, type SpriteAnchor } from "../../game-core/src/grounding";
-import sprites from "../../game-content/data/sprites.json";
+import { spriteCenterOffset } from "../../game-core/src/grounding";
 import { spriteMaterial } from "./shaders";
 
+/** Âncora: centro x, centro y, largura e altura da sombra de apoio no quadro. */
+type Anchor = [number, number, number, number];
 type Clip = {
   file: string; width: number; height: number; frames: number;
-  durations: number[]; visibleHeight: number; anchors: SpriteAnchor[][];
+  durations: number[]; visibleHeight: number; anchors: Anchor[][];
 };
 type Clips = Record<string, Clip>;
-const library = sprites.species as unknown as Record<string, { animations: Clips }>;
+let library: Record<string, { animations: Clips }> = {};
+let loading: Promise<void> | undefined;
+/** Os apoios de quase 500 espécies ficam em um arquivo à parte, lido uma vez antes da primeira cena. */
+const loadLibrary = () =>
+  (loading ??= import("../../game-content/data/sprites.json").then((m) => {
+    library = m.default.species as unknown as typeof library;
+  }));
 export const clipsOf = (species: number): Clips | undefined => library[species]?.animations;
 
 /** Quantos ticks o golpe ocupa na tela; o clipe é ajustado a essa janela, sempre a partir do primeiro quadro. */
@@ -57,6 +64,13 @@ export class SpriteActors {
   }
   /** Carrega os atlas antes de a expedição começar: ninguém entra em cena só com a sombra. */
   async preload(species: number[]) {
+    await loadLibrary();
+    // Guarda só o elenco atual: com tantas espécies, texturas antigas não podem se acumular.
+    const keep = new Set(species.flatMap((id) => Object.values(clipsOf(id) || {}).map((c) => c.file)));
+    for (const [f, t] of this.textures) if (!keep.has(f)) {
+      t.dispose();
+      this.textures.delete(f);
+    }
     const files = [...new Set(species)].flatMap((id) => Object.values(clipsOf(id) || {}).map((c) => c.file));
     await Promise.all(
       files.map(
@@ -103,7 +117,7 @@ export class SpriteActors {
     const v = this.get(a),
       species = look.species ?? a.species;
     const set = clipsOf(species);
-    if (!set) throw new Error("Sprite ausente: " + species);
+    if (!set) return v;
     const striking =
       a.windup > 0 || tick - v.castTick < STRIKE_TICKS || tick - v.strikeTick < STRIKE_TICKS * (1 - WINDUP_PART);
     const state = striking ? "Attack" : a.state === "move" ? "Walk" : "Idle";
@@ -112,15 +126,16 @@ export class SpriteActors {
     const dir = (Math.round((Math.atan2(a.facing.x, a.facing.z) * 4) / Math.PI) + 8) % 8;
     const frame = this.frame(clip, a, v, tick, state),
       anchor = clip.anchors[dir][frame] || clip.anchors[dir][0];
-    const o = spriteCenterOffset(clip.width, clip.height, anchor, pixel);
+    const [ax, ay, aw, ah] = anchor,
+      o = spriteCenterOffset(clip.width, clip.height, { x: ax, y: ay, width: aw, height: ah }, pixel);
     const c = v.contact;
     c.point.set(v.at.x, ground, v.at.z);
     c.right = o.right;
     c.up = o.up + (look.lift || 0);
     c.dir = dir;
     c.frame = frame;
-    c.width = anchor.width * pixel;
-    c.height = anchor.height * pixel;
+    c.width = aw * pixel;
+    c.height = ah * pixel;
     v.boss = a.boss;
     // Câmera ortográfica: avançar no eixo de visão muda só a profundidade, então os pés não afundam na encosta.
     v.plane.position.copyFrom(c.point).addInPlace(right.scale(c.right)).addInPlace(up.scale(c.up)).addInPlace(toward.scale(0.62));

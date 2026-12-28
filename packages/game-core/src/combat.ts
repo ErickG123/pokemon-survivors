@@ -1,12 +1,16 @@
-import { catalog, technique } from "../../game-content/src/index";
+import { species, technique, typeChart } from "../../game-content/src/index";
+import { foeOf } from "../../game-content/src/foes";
 import { passiveOf } from "../../game-content/src/passives";
-import { blocks, moveActor, sees } from "./movement";
+import { lootFor } from "./bag";
+import { applyEffect, modOf } from "./effects";
+import { blocks, moveActor, openSpot, sees } from "./movement";
 import { getAttackProfile } from "../../game-content/src/progression-v6";
 import {
   distance,
   emit,
   nextId,
   random,
+  tally,
   unit,
   type Actor,
   type Point,
@@ -17,6 +21,43 @@ import {
 export const contained = (r: Run, a: Actor) =>
   (a.containedUntil || 0) > r.tick;
 
+type Blow = { from?: number; type: string; mult?: number; cast?: number };
+/** Porta única da perda de vida: golpe, efeito contínuo e área passam por aqui, e a queda conta uma vez só. */
+export function wound(r: Run, b: Actor, damage: number, blow: Blow) {
+  if (b.hp <= 0) return;
+  const a = blow.from === undefined ? undefined : r.actors.find((v) => v.id === blow.from);
+  b.hp = Math.max(0, b.hp - damage);
+  b.state = b.hp ? "hurt" : "down";
+  if (a?.team === "party") r.damage += damage;
+  emit(r, { kind: "hit", ...(blow.from === undefined ? {} : { from: blow.from }), to: b.id, amount: damage, at: { x: b.x, z: b.z }, type: blow.type, mult: blow.mult ?? 1, ...(blow.cast ? { cast: blow.cast } : {}) });
+  if (b.hp) return;
+  b.effects = [];
+  const spare = b.breath ? b : r;
+  if (b.team === "party") {
+    if (!spare.breath) return;
+    spare.breath--;
+    b.hp = Math.round(b.maxHp * 0.4);
+    b.state = "hurt";
+    b.invulnerable = 1.5;
+    emit(r, { kind: "revive", to: b.id, amount: b.hp, at: { x: b.x, z: b.z } });
+    return;
+  }
+  r.defeated++;
+  r.xp += 12;
+  emit(r, { kind: "defeat", to: b.id });
+  const winner = a?.team === "party" ? a : r.actors.find((v) => v.team === "party")!;
+  if (r.mode === "training") return;
+  tally(r, winner, "defeated");
+  if (b.boss) tally(r, winner, "elites");
+  if ((r.drops ??= []).length >= 24) return;
+  lootFor(r, b.boss ? "elite" : "mob", `ko-${b.id}`).forEach((d, i) => {
+    // O item cai onde dá para pegar: nunca dentro de parede ou na água.
+    const at = openSpot(r.world, { x: b.x + i * 0.9, z: b.z }),
+      id = nextId(r);
+    r.drops!.push({ id, itemId: d.item, quantity: d.quantity, x: at.x, z: at.z });
+    emit(r, { kind: "drop", to: id, type: d.item, amount: d.quantity, at });
+  });
+}
 export function hit(
   r: Run,
   a: Actor,
@@ -25,75 +66,39 @@ export function hit(
   type: string,
   category: "physical" | "special" = "physical",
   cast?: number,
+  basic = false,
 ) {
-  if (b.hp <= 0 || b.invulnerable > 0 || contained(r, b)) return;
-  const attacker = catalog.species.find((s) => s.id === a.species);
-  const defender = catalog.species.find((s) => s.id === b.species);
-  const t = defender?.types || [];
+  if (b.hp <= 0 || contained(r, b)) return;
+  if (b.invulnerable > 0) {
+    // Passar ileso por um golpe de verdade é diferente de esquivar no vazio.
+    if (b.team === "party" && a.team === "wild" && r.tick - (b.evadedAt ?? -99) > 30) {
+      b.evadedAt = r.tick;
+      tally(r, b, "evades");
+      emit(r, { kind: "evade", to: b.id, at: { x: b.x, z: b.z } });
+    }
+    return;
+  }
+  const attacker = species(a.species),
+    defender = species(b.species);
   let mult = 1;
-  const rel = catalog.types[type as keyof typeof catalog.types] as
-    | Record<string, string[]>
-    | undefined;
+  const rel = typeChart[type];
   if (rel)
-    for (const v of t) {
+    for (const v of defender?.types || []) {
       if (rel.no_damage_to?.includes(v)) mult = 0;
       else if (rel.double_damage_to?.includes(v)) mult *= 2;
       else if (rel.half_damage_to?.includes(v)) mult *= 0.5;
     }
-  const atk =
-    category === "special"
-      ? attacker?.stats["special-attack"] || 55
-      : attacker?.stats.attack || 55;
-  const def =
-    category === "special"
-      ? defender?.stats["special-defense"] || 50
-      : defender?.stats.defense || 50;
-  // Passivas valem para a equipe: primeiro o ataque, depois a defesa, e o arredondamento uma vez só no fim.
+  // Contra a equipe ninguém é imune: um tipo não pode anular uma região inteira.
+  // O golpe básico também sempre fere: sem isso, um fantasma só poderia ser vencido na recarga da técnica.
+  if ((b.team === "party" || basic) && mult === 0) mult = 0.5;
+  const atk = category === "special" ? attacker?.stats["special-attack"] || 55 : attacker?.stats.attack || 55;
+  const def = category === "special" ? defender?.stats["special-defense"] || 50 : defender?.stats.defense || 50;
+  // Ordem: atributos, passivas da equipe, efeitos temporários, tipo. Um arredondamento só, no fim.
   const mine = a.team === "party" ? passiveOf(a.species) : undefined,
     theirs = b.team === "party" ? passiveOf(b.species) : undefined;
   const passive = (mine?.fury && a.hp <= a.maxHp / 2 ? mine.fury : 1) * (theirs?.taken ?? 1);
-  const scaled = power * (0.55 + atk / (atk + def + 25)) * passive;
-  const damage = mult === 0 ? 0 : Math.max(1, Math.round(scaled * mult));
-  b.hp = Math.max(0, b.hp - damage);
-  b.state = b.hp ? "hurt" : "down";
-  if (a.team === "party") r.damage += damage;
-  emit(r, {
-    kind: "hit",
-    from: a.id,
-    to: b.id,
-    amount: damage,
-    at: { x: b.x, z: b.z },
-    type,
-    mult,
-    ...(cast ? { cast } : {}),
-  });
-  const spare = b.breath ? b : r;
-  if (!b.hp && b.team === "party" && spare.breath) {
-    spare.breath--;
-    b.hp = Math.round(b.maxHp * 0.4);
-    b.state = "hurt";
-    b.invulnerable = 1.5;
-    emit(r, { kind: "revive", to: b.id, amount: b.hp, at: { x: b.x, z: b.z } });
-  }
-  if (!b.hp && b.team === "wild") {
-    r.defeated++;
-    r.xp += 12;
-    emit(r, { kind: "defeat", to: b.id });
-    if (r.mode !== "training" && random(r) < 0.35) {
-      r.drops ??= [];
-      if (r.drops.length < 24) {
-        const itemId = random(r) < 0.65 ? "capture_orb_plus" : "field_kit";
-        const dropId = r.tick * 100 + b.id;
-        r.drops.push({ id: dropId, itemId, x: b.x, z: b.z });
-        emit(r, {
-          kind: "drop",
-          to: dropId,
-          type: itemId,
-          at: { x: b.x, z: b.z },
-        });
-      }
-    }
-  }
+  const scaled = power * (0.55 + atk / (atk + def + 25)) * passive * modOf(a, "dealt") * modOf(b, "taken");
+  wound(r, b, mult === 0 ? 0 : Math.max(1, Math.round(scaled * mult)), { from: a.id, type, mult, cast });
 }
 
 /** Empurra ou avança em passos curtos, respeitando colisão e água. */
@@ -103,7 +108,7 @@ const shove = (r: Run, a: Actor, dir: Point, meters: number) =>
 export const powerOf = (r: Run, a: Actor) => r.power + (a.power || 0);
 export const rangeBonusOf = (r: Run, a: Actor) => Math.min(4, (r.rangeBonus || 0) + (a.rangeBonus || 0));
 export const speedOf = (r: Run, a: Actor, base: number) =>
-  (base + (r.speedBonus || 0) + (a.speedBonus || 0)) * (passiveOf(a.species).speed || 1);
+  (base + (r.speedBonus || 0) + (a.speedBonus || 0)) * (passiveOf(a.species).speed || 1) * modOf(a, "speed");
 
 /** Recarga e alcance da técnica equipada, já com a passiva. Mesmos números para o núcleo e para o HUD. */
 export function techniqueOf(a: Pick<Actor, "species" | "move">) {
@@ -129,8 +134,8 @@ export function strike(r: Run, a: Actor, aim: Point & { id?: number }, skill: bo
   const move = skill ? techniqueOf(a) : basic(a);
   a.facing = dir;
   a.state = "cast";
-  if (skill) a.skillCd = techniqueOf(a).cooldown;
-  else a.cooldown = getAttackProfile(a.species).basicCooldown;
+  if (skill) a.skillCd = techniqueOf(a).cooldown * modOf(a, "recharge");
+  else a.cooldown = getAttackProfile(a.species).basicCooldown * modOf(a, "recharge");
   const cast = nextId(r);
   a.action = { cast, skill, dir, at: r.tick + move.windup, ...(aim.id ? { target: aim.id } : {}) };
   emit(r, { kind: "windup", from: a.id, at: { x: a.x, z: a.z }, type: move.type, amount: move.windup, cast, ...(move.id ? { move: move.id } : {}) });
@@ -188,20 +193,24 @@ function release(r: Run, a: Actor) {
     .forEach(({ b }) => land(r, a, b, { ...move, power, skill, cast }));
 }
 
+/** Efeito que o golpe de um selvagem pode deixar. */
+export function afflict(r: Run, a: Actor, b: Actor) {
+  const i = foeOf(a.species, a.boss).inflicts;
+  if (i && random(r) < i.chance) applyEffect(r, b, i.effect, a.id, i.seconds);
+}
+
 /** Consequências de um golpe da equipe que encostou no alvo. */
 function land(r: Run, a: Actor, b: Actor, m: { type: string; category: "physical" | "special"; power: number; skill: boolean; cast: number }) {
   const before = b.hp;
-  hit(r, a, b, m.power, m.type, m.category, m.cast);
+  hit(r, a, b, m.power, m.type, m.category, m.cast, !m.skill && a.team === "party");
+  if (a.team === "wild" && b.hp > 0 && b.hp < before) afflict(r, a, b);
   if (!m.skill || a.team !== "party" || b.hp >= before) return;
   const tech = techniqueOf(a),
     passive = passiveOf(a.species);
   if (b.hp > 0) {
     if (tech.push && !b.boss) shove(r, b, unit({ x: b.x - a.x, z: b.z - a.z }), tech.push);
     if (tech.status && random(r) < tech.status.chance) {
-      b.status = tech.status.seconds * (tech.status.kind === "burn" ? passive.burn || 1 : 1);
-      b.statusKind = tech.status.kind;
-      b.statusSource = a.id;
-      emit(r, { kind: "status", to: b.id, type: b.statusKind, at: { x: b.x, z: b.z } });
+      applyEffect(r, b, tech.status.kind, a.id, tech.status.seconds * (tech.status.kind === "burn" ? passive.burn || 1 : 1));
     }
   }
   if (!passive.mend || r.tick < (a.mendAt || 0)) return;
@@ -237,6 +246,22 @@ export function advanceShots(r: Run, dt: number) {
     }
     s.left -= reach;
     return s.left > 1e-6;
+  });
+}
+
+/** Áreas marcadas: avisam, explodem no tick prometido e só ferem a equipe. */
+export function advanceBlasts(r: Run) {
+  if (!r.blasts?.length) return;
+  r.blasts = r.blasts.filter((x) => {
+    if (r.tick < x.at) return true;
+    emit(r, { kind: "blast", at: { x: x.x, z: x.z }, type: x.type, amount: x.r });
+    const a = r.actors.find((v) => v.id === x.from);
+    for (const b of r.actors) {
+      if (b.team !== "party" || b.hp <= 0 || distance(b, x) > x.r + 0.15) continue;
+      if (a) hit(r, a, b, x.power, x.type, "special");
+      else if (b.invulnerable <= 0) wound(r, b, Math.round(x.power * modOf(b, "taken")), { type: x.type });
+    }
+    return false;
   });
 }
 

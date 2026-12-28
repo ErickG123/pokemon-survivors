@@ -17,11 +17,12 @@ import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import "@babylonjs/loaders/glTF/2.0/glTFLoader";
 import "@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization";
-import { captureBlocker, environment, groundAt, techniqueOf, type Actor, type Event, type Poi, type Point, type Run, type World } from "../../game-core/src/index";
+import { captureBlocker, environment, FAN, groundAt, techniqueOf, ventureOf, type Actor, type Event, type Poi, type Point, type Run, type World } from "../../game-core/src/index";
 import { SpriteActors, type Look } from "./actors";
 import { CombatFx, drawCapture, drawEvolve, type CaptureScene, type EvolveScene } from "./combat-fx";
 import { FxBatch, rgb, Shape, type RGB } from "./fx";
 import { elements } from "../../game-content/src/index";
+import { item, tiers } from "../../game-content/src/items";
 import { driftMaterial, groundMaterial, liquidMaterial, propsMaterial } from "./shaders";
 
 export type Quality = "low" | "medium" | "high";
@@ -35,6 +36,9 @@ const moods: Record<string, { shallow: string; deep: string; drift?: { color: [n
   base: { shallow: "#6cbcb0", deep: "#2a7690", drift: { color: [0.97, 0.76, 0.78, 0.85], shape: 1, size: [0.08, 0.11], motion: [0.6, -0.4, 0.2, 0.8], count: 50 } },
   caldera: { shallow: "#ff9a3c", deep: "#7a2410", drift: { color: [1, 0.56, 0.2, 0.95], shape: 0, size: [0.07, 0.07], motion: [0.35, 0.9, -0.15, 0.7], count: 110 } },
   observatory: { shallow: "#7fb2c8", deep: "#2c4f80", drift: { color: [0.86, 0.93, 1, 0.8], shape: 0, size: [0.07, 0.07], motion: [0.3, -0.25, 0.15, 0.6], count: 80 } },
+  memorial: { shallow: "#5b8a9c", deep: "#1f3550", drift: { color: [0.74, 0.86, 1, 0.8], shape: 0, size: [0.08, 0.08], motion: [0.25, 0.22, 0.12, 0.9], count: 90 } },
+  veil: { shallow: "#3a3560", deep: "#17142c", drift: { color: [0.72, 0.68, 1, 0.55], shape: 0, size: [0.06, 0.06], motion: [0.12, 0.2, 0.08, 0.7], count: 60 } },
+  echo: { shallow: "#4fd0d8", deep: "#0f4a66", drift: { color: [0.55, 0.95, 0.95, 0.7], shape: 0, size: [0.06, 0.06], motion: [0.1, 0.3, 0.06, 0.8], count: 80 } },
 };
 const SUN = new Vector3(-0.45, 0.8, 0.42).normalize();
 const CAMERA_BETA = 0.96;
@@ -403,8 +407,9 @@ export class WorldRenderer {
         this.fading.push({ actor: { ...down, state: "idle", windup: 0 }, t: 0 });
       const wild = r.actors.find((a) => a.id === e.from);
       if (wild?.team === "wild" && !wild.charge && source) source.strikeTick = e.tick;
-      if (e.amount && r.actors.some((a) => a.id === e.to && a.team === "party")) this.shake = Math.min(1, this.shake + 0.55);
+      if (e.amount && e.from !== undefined && r.actors.some((a) => a.id === e.to && a.team === "party")) this.shake = Math.min(1, this.shake + 0.55);
     }
+    if (e.kind === "gate" || (e.kind === "blast" && (e.amount || 0) > 1)) this.shake = Math.min(1, this.shake + 0.4);
     if (e.kind === "throw" && e.to !== undefined && e.at)
       this.captures.push({ tick: e.tick, target: e.to, species: e.amount || 0, from: e.toAt || e.at, at: e.at, stage: 0 });
     if (e.kind === "capture" || e.kind === "escape") for (const c of this.captures) if (c.target === e.to && c.success === undefined) c.success = e.kind === "capture";
@@ -465,12 +470,18 @@ export class WorldRenderer {
         this.fx.draw(p.x, gy + 0.85, p.z, 0.5 + left * 1.3, 0.5 + left * 1.3, Shape.ring, c, 0.9 - left * 0.5, { param: 0.1, add: 0.6 });
         this.fx.draw(p.x, gy + 0.85, p.z, 0.9, 0.9, Shape.glow, c, 0.6 * (1 - left), { add: 1 });
       }
-      if (a.status > 0 && a.statusKind) this.combat.status(p, a.statusKind, this.clock, a.id);
+      for (const e of a.effects || []) this.combat.status(p, e.id, this.clock, a.id);
       if (a.windup > 0) {
         // Alcance e tempo vêm do núcleo: o disco enche exatamente até o golpe.
         const { kind, dir, reach, full } = a.attack || { kind: "slam", dir: a.facing, reach: 2.1, full: 0.65 },
           filled = 1 - a.windup / full;
-        if (kind === "slam") this.fx.draw(p.x, gy + 0.03, p.z, reach, reach, Shape.telegraph, [1, 0.33, 0.20], 1, { flat: true, param: filled });
+        if (kind === "fan") {
+          for (const turn of FAN)
+            for (let d = 1.1, i = 0; d <= reach; d += 1, i++) {
+              const c = Math.cos(turn), s = Math.sin(turn), at = { x: p.x + (dir.x * c - dir.z * s) * d, z: p.z + (dir.x * s + dir.z * c) * d };
+              this.fx.draw(at.x, this.ground(at) + 0.04, at.z, 0.42, 0.42, Shape.telegraph, [1, 0.33, 0.20], 0.95, { flat: true, param: Math.max(0, Math.min(1, filled * 1.6 - i * 0.07)) });
+            }
+        } else if (kind === "slam") this.fx.draw(p.x, gy + 0.03, p.z, reach, reach, Shape.telegraph, [1, 0.33, 0.20], 1, { flat: true, param: filled });
         else
           // Tiro e investida mostram o caminho; os discos acendem um a um até a saída.
           for (let d = 0.9, i = 0; d <= reach + 0.01; d += 0.85, i++) {
@@ -486,6 +497,7 @@ export class WorldRenderer {
         if (ready) this.fx.draw(p.x, h + 0.3, p.z, 0.15, 0.15, Shape.star, [1, 0.85, 0.42], 1);
       }
     }
+    for (const b of r.blasts || []) this.fx.draw(b.x, this.ground(b) + 0.04, b.z, b.r, b.r, Shape.telegraph, [1, 0.33, 0.20], 1, { flat: true, param: Math.min(1, (r.tick - b.start) / (b.at - b.start)) });
     if (r.tick !== this.shotTick) [this.shotTick, this.shotAge] = [r.tick, 0];
     else this.shotAge += dt;
     // Entre snapshots online o projétil segue a própria velocidade; o acerto continua sendo do servidor.
@@ -540,7 +552,11 @@ export class WorldRenderer {
     for (const d of r.drops || []) {
       const y = this.ground(d),
         bob = Math.sin(this.clock * 3 + d.id) * 0.08;
-      const c: RGB = d.itemId === "field_kit" ? [0.55, 0.92, 0.6] : [1, 0.8, 0.4];
+      const tier = item(d.itemId)?.tier || "common",
+        c = rgb(tiers[tier].color),
+        rare = tier !== "common" && tier !== "uncommon";
+      // Feixe só para o que é raro de verdade: a cor vem do item já sorteado pelo núcleo.
+      if (rare) this.fx.draw(d.x, y + 1.1, d.z, 0.35, 1.2, Shape.column, c, 0.5, { add: 0.8 });
       this.fx.draw(d.x, y + 0.04, d.z, 0.5, 0.5, Shape.ring, c, 0.8, { flat: true, param: 0.1 });
       this.fx.draw(d.x, y + 0.5 + bob, d.z, 0.55, 0.55, Shape.glow, c, 0.6, { add: 1 });
       this.fx.draw(d.x, y + 0.5 + bob, d.z, 0.24, 0.24, Shape.star, c, 1, { rot: this.clock });
@@ -560,43 +576,83 @@ export class WorldRenderer {
     return true;
   }
 
-  /** Baús e amostras trocam de malha quando a simulação os registra como usados. */
+  /** Pontos do mundo trocam de malha quando a simulação os registra como usados. */
   private drawPois(r: Run) {
+    const v = r.venture,
+      stages = ventureOf(r)?.stages || [];
     for (const p of this.poiMeshes) {
-      const used = !!r.opened?.includes(p.poi.id),
+      const { id, kind } = p.poi,
+        device = kind === "sign" || kind === "lantern" || kind === "crystal",
+        used = !!r.opened?.includes(id) || (device && !!v && (v.lit.includes(id) || v.read.includes(id) || stages.slice(0, v.stage).some((s) => s.targets?.includes(id)))),
         // Fora do quadro não custa nada: a câmera mostra bem menos que isto.
         near = Math.hypot(p.poi.x - this.focus.x, p.poi.z - this.focus.z) < 24;
       p.ready?.setEnabled(near && !used);
       p.used?.setEnabled(near && used);
-      if (!near || used || (r.coop && !p.ready)) continue;
+      if (kind === "fishing" && p.ready) {
+        // A boia balança; quando fisga, afunda.
+        const biting = Object.values(r.lines || {}).some((l) => l.poi === id && r.tick >= l.bite),
+          cast = Object.values(r.lines || {}).some((l) => l.poi === id),
+          at = p.at!;
+        p.ready.setEnabled(near && cast);
+        p.ready.position.y = -0.36 + (biting ? -0.16 + Math.sin(this.clock * 26) * 0.05 : Math.sin(this.clock * 2.2) * 0.04);
+        if (near && !used) this.fx.draw(at.x, -0.28, at.z, 0.5 + ((this.clock * 0.5) % 1) * (biting ? 0.9 : 0.5), 0.5 + ((this.clock * 0.5) % 1) * (biting ? 0.9 : 0.5), Shape.ring, biting ? [1, 0.86, 0.4] : [0.85, 0.96, 1], (1 - ((this.clock * 0.5) % 1)) * (biting ? 1 : 0.6), { flat: true, param: 0.08 });
+      }
+      if (!near || used || (r.coop && !p.ready) || (device && !v)) continue;
+      const wanted = !device || !!stages[v!.stage]?.targets?.includes(id);
+      if (!wanted) continue;
       const y = this.ground(p.poi),
         pulse = 0.6 + Math.sin(this.clock * 2.4 + p.poi.x) * 0.4,
-        c: RGB = p.poi.kind === "cache" ? [1, 0.82, 0.42] : p.poi.kind === "sample" ? [0.62, 1, 0.8] : [0.62, 0.92, 0.95];
-      this.fx.draw(p.poi.x, y + 0.05, p.poi.z, 0.95, 0.95, Shape.ring, c, 0.3 + 0.4 * pulse, { flat: true, param: 0.07 });
-      const lift = p.ready ? 1.35 : 1.7;
-      this.fx.draw(p.poi.x, y + lift + pulse * 0.12, p.poi.z, 0.17, 0.17, p.ready ? Shape.star : Shape.pointer, c, 1, { add: 0.3 });
+        c: RGB = kind === "cache" ? [1, 0.82, 0.42] : kind === "sample" || kind === "berry" || kind === "herb" ? [0.62, 1, 0.8] : kind === "ore" ? [1, 0.86, 0.6] : [0.62, 0.92, 0.95];
+      // Coletas pequenas só mostram a estrela; o anel fica para o que muda a expedição.
+      const minor = kind === "berry" || kind === "herb" || kind === "ore" || kind === "fishing";
+      if (!minor) this.fx.draw(p.poi.x, y + 0.05, p.poi.z, 0.95, 0.95, Shape.ring, c, 0.3 + 0.4 * pulse, { flat: true, param: 0.07 });
+      const lift = device ? 2.35 : p.ready ? 1.35 : 1.7;
+      this.fx.draw(p.poi.x, y + lift + pulse * 0.12, p.poi.z, minor ? 0.12 : 0.17, minor ? 0.12 : 0.17, p.ready ? Shape.star : Shape.pointer, c, 1, { add: 0.3 });
+    }
+    for (const g of this.gates) {
+      const open = !!r.opened?.includes(g.id);
+      g.sunk = Math.min(1, Math.max(0, g.sunk + (open ? 0.03 : -1)));
+      g.mesh.position.y = this.ground(g.mesh.position) - g.sunk * 2.7;
+      g.mesh.setEnabled(g.sunk < 1);
+    }
+    // Capim agitado: aviso discreto antes de alguém saltar.
+    for (const p of r.rustles || []) {
+      const y = this.ground(p);
+      for (let i = 0; i < 5; i++) this.fx.draw(p.x + Math.sin(this.clock * 17 + i * 2.1) * 0.5, y + 0.45 + (i % 3) * 0.2, p.z + Math.cos(this.clock * 13 + i) * 0.35, 0.16, 0.16, Shape.leaf, [0.66, 0.86, 0.4], 0.95, { rot: this.clock * 9 + i });
     }
   }
   private placePois(world?: GroundWorld) {
     for (const p of this.poiMeshes) [p.ready, p.used].forEach((m) => m?.dispose());
     this.poiMeshes = [];
+    for (const g of this.gates) g.mesh.dispose();
+    this.gates = [];
+    const build = (name: string, x: number, z: number, scale: number) => {
+      const m = this.templates.get(name)?.clone(name + x + z, null) || undefined;
+      if (!m) return undefined;
+      m.material = this.props || null;
+      m.position.set(x, this.ground({ x, z }) + 0.02, z);
+      m.scaling.setAll(scale);
+      m.rotationQuaternion = null;
+      m.alwaysSelectAsActiveMesh = true;
+      m.isPickable = false;
+      m.setEnabled(false);
+      return m;
+    };
+    for (const g of (world as Partial<World> | undefined)?.gates || []) {
+      const mesh = build("Gate_Closed", g.x, g.z, 1);
+      if (mesh) this.gates.push({ id: g.id, mesh, sunk: 0 });
+    }
     const biome = world?.biome === "coast" || world?.biome === "caldera" || world?.biome === "observatory" ? world.biome : "forest";
     for (const poi of (world as { pois?: Poi[] } | undefined)?.pois || []) {
-      const names = poi.kind === "cache" ? ["Cache_Closed", "Cache_Open"] : poi.kind === "sample" ? [`Sample_${biome}_Ready`, `Sample_${biome}_Picked`] : [];
+      const pair: Partial<Record<Poi["kind"], string>> = { berry: "Berry", herb: "Herb", ore: "Ore", sign: "Sign", lantern: "Lantern", crystal: "Crystal" },
+        at = poi.at || poi,
+        names = poi.kind === "cache" ? ["Cache_Closed", "Cache_Open"] : poi.kind === "sample" ? [`Sample_${biome}_Ready`, `Sample_${biome}_Picked`] : poi.kind === "fishing" ? ["Buoy_Ready"] : pair[poi.kind] ? [`${pair[poi.kind]}_Ready`, `${pair[poi.kind]}_Used`] : [];
       const [ready, used] = names.map((n) => {
-        const m = this.templates.get(n)?.clone(n + poi.id, null) || undefined;
-        if (!m) return undefined;
-        m.material = this.props || null;
-        m.position.set(poi.x, this.ground(poi) + 0.02, poi.z);
-        m.scaling.setAll(poi.kind === "cache" ? 1.15 : 1.3);
-        m.rotationQuaternion = null;
-        m.rotation.y = poi.kind === "cache" ? 0.35 : poi.x;
-        m.alwaysSelectAsActiveMesh = true;
-        m.isPickable = false;
-        m.setEnabled(false);
+        const m = build(n, at.x, at.z, poi.kind === "cache" ? 1.15 : poi.kind === "sample" ? 1.3 : poi.kind === "ore" ? 0.95 : 1);
+        if (m) m.rotation.y = poi.kind === "cache" ? 0.35 : poi.kind === "sample" || poi.kind === "herb" || poi.kind === "ore" ? poi.x : 0;
         return m;
       });
-      this.poiMeshes.push({ poi, ready, used });
+      this.poiMeshes.push({ poi, at, ready, used });
     }
   }
   private async loadTemplates() {
@@ -612,7 +668,8 @@ export class WorldRenderer {
   private shotTick = -1;
   private shotAge = 0;
   private templates = new Map<string, Mesh>();
-  private poiMeshes: { poi: Poi; ready?: Mesh; used?: Mesh }[] = [];
+  private poiMeshes: { poi: Poi; at?: Point; ready?: Mesh; used?: Mesh }[] = [];
+  private gates: { id: string; mesh: Mesh; sunk: number }[] = [];
 
   // -- inspeção --------------------------------------------------------------
   groundDebug(enabled: boolean) {

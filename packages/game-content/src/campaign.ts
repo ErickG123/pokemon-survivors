@@ -1,3 +1,9 @@
+import { item, shopCatalog } from "./items";
+export { shopCatalog };
+export type SupplyId = string;
+/** Qualquer item do catálogo. */
+export const supply = item;
+
 export type MissionDefinition = {
   id: string;
   chapter: 1 | 2 | 3 | 4 | 5;
@@ -25,20 +31,6 @@ export type NpcDefinition = {
   service?: "clinic" | "shop" | "training";
 };
 
-export type SupplyId = "capture_orb_plus" | "field_kit" | "research_tonic" | "clinic_prep";
-export type ShopItem = {
-  id: SupplyId;
-  name: string;
-  description: string;
-  cost: number;
-  /** Quanto cabe no estoque da base, venha da loja ou de coleta. */
-  stockMax: number;
-  /** Quanto pode sair em uma expedição. O que sai é gasto na partida. */
-  carryMax: number;
-  /** Serviço da clínica: não é vendido no posto nem revendido. */
-  service?: "clinic";
-};
-
 export type EndgameChallenge = {
   id: string;
   title: string;
@@ -48,43 +40,6 @@ export type EndgameChallenge = {
   requiresFlag: string;
   bonusCredits: number;
 };
-
-export const shopCatalog: ShopItem[] = [
-  {
-    id: "capture_orb_plus",
-    name: "Esfera de Campo+",
-    description: "Cada uma levada soma 2 esferas de captura à saída.",
-    cost: 15,
-    stockMax: 99,
-    carryMax: 5,
-  },
-  {
-    id: "field_kit",
-    name: "Kit de Primeiros Socorros",
-    description: "Cada um levado soma 15 de vida máxima à equipe na saída.",
-    cost: 25,
-    stockMax: 99,
-    carryMax: 3,
-  },
-  {
-    id: "research_tonic",
-    name: "Tônico de Pesquisa",
-    description: "Levado na saída, soma 20% à pesquisa se a equipe extrair.",
-    cost: 30,
-    stockMax: 99,
-    carryMax: 1,
-  },
-  {
-    id: "clinic_prep",
-    name: "Preparo clínico",
-    description: "Na próxima saída, o primeiro da equipe a cair se levanta com 40% da vida.",
-    cost: 10,
-    stockMax: 1,
-    carryMax: 1,
-    service: "clinic",
-  },
-];
-export const supply = (id: string) => shopCatalog.find((i) => i.id === id);
 
 export const npcs: NpcDefinition[] = [
   {

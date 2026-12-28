@@ -1,14 +1,14 @@
 import React from "react";
 import { elements, names } from "../../../../packages/game-content/src/index";
-import { shopCatalog, supply } from "../../../../packages/game-content/src/campaign";
+import { item, itemList } from "../../../../packages/game-content/src/items";
 import { normalEncounters, type Habitat } from "../../../../packages/game-content/src/encounters";
 import { learnsetOf, MAX_LEVEL, moves, xpForLevel } from "../../../../packages/game-content/src/moves";
 import { reportCost } from "../../../../packages/game-content/src/worlds";
 import {
   applyAction, carried, equippedMove, knownMoves, memberMeta, Rejected, researchBalance, STUDY, type Action, type Progress,
 } from "../../../../packages/contracts/src/index";
-import { decimal, typeNames } from "../ui-text";
-import { Portrait } from "./Portrait";
+import { decimal, habitatNames, typeNames } from "../ui-text";
+import { ItemIcon } from "./ItemIcon";
 
 /** Executa uma ação no save local ou na conta online; quem usa não precisa saber qual. */
 export type Act = (a: Action) => void;
@@ -33,7 +33,7 @@ export function ActionButton({ p, act, a, children, className }: { p: Progress; 
 
 /** O que vai na mochila desta saída. */
 export function SupplyPicker({ p, act, training = false }: { p: Progress; act: Act; training?: boolean }) {
-  const owned = shopCatalog.filter((i) => p.inventory[i.id]);
+  const owned = itemList.filter((i) => i.carryMax && p.inventory[i.id]);
   return (
     <div className="supplies" role="group" aria-label="Suprimentos desta saída">
       <div className="label">Levar nesta saída</div>
@@ -44,7 +44,8 @@ export function SupplyPicker({ p, act, training = false }: { p: Progress; act: A
           set = (quantity: number) => act({ type: "carry", item: i.id, quantity });
         return (
           <div key={i.id} className="supplyRow" title={i.description}>
-            <span><strong>{i.name}</strong><small>{p.inventory[i.id]} no estoque · até {i.carryMax} por saída</small></span>
+            <ItemIcon id={i.id} size={30} />
+            <span><strong>{i.name}</strong><small>{p.inventory[i.id]} no estoque · até {i.carryMax}</small></span>
             <span className="stepper">
               <button type="button" aria-label={`Levar menos: ${i.name}`} disabled={n <= 0} onClick={() => set(n - 1)}>−</button>
               <b aria-label={`${i.name}: ${n} na mochila`}>{n}</b>
@@ -53,35 +54,22 @@ export function SupplyPicker({ p, act, training = false }: { p: Progress; act: A
           </div>
         );
       })}
-      {!training && owned.length > 0 && <p className="fine">O que você levar é gasto na partida.</p>}
+      {!training && owned.length > 0 && <p className="fine">Frutas e tônicos usam as teclas de item; o que sobrar volta na extração. O resto é gasto na partida.</p>}
     </div>
   );
 }
 
-export function SupplyShop({ p, act, only }: { p: Progress; act: Act; only?: string }) {
-  const prep = supply("clinic_prep")!;
+export function ClinicDesk({ p, act }: { p: Progress; act: Act }) {
+  const prep = item("clinic_prep")!;
   return (
-    <>
-      {only !== "supply" && <div className="row itemRow">
-        <div>
-          <strong>Clínica de Campo · {prep.name}{p.inventory.clinic_prep ? " · pronto" : ""}</strong>
-          <div className="rowText">A equipe sempre sai com a vida cheia. {prep.description}</div>
-        </div>
-        <ActionButton p={p} act={act} a={{ type: "buy", item: prep.id }}>Fazer preparo · {prep.cost} créditos</ActionButton>
-      </div>}
-      {only !== "clinic" && <div className="label">Posto de Suprimentos</div>}
-      {only !== "clinic" && <div className="stack">
-        {shopCatalog.filter((i) => !i.service).map((i) => (
-          <div className="row itemRow" key={i.id}>
-            <div>
-              <strong>{i.name} · {p.inventory[i.id] || 0} no estoque</strong>
-              <div className="rowText">{i.description} Até {i.carryMax} por saída.</div>
-            </div>
-            <ActionButton p={p} act={act} a={{ type: "buy", item: i.id }}>{i.cost} créd.</ActionButton>
-          </div>
-        ))}
-      </div>}
-    </>
+    <div className="row itemRow">
+      <ItemIcon id={prep.id} size={46} />
+      <div>
+        <strong>Clínica de Campo · {prep.name}{p.inventory.clinic_prep ? " · pronto" : ""}</strong>
+        <div className="rowText">A equipe sempre sai com a vida cheia. {prep.description}</div>
+      </div>
+      <ActionButton p={p} act={act} a={{ type: "buy", item: prep.id }}>Fazer preparo · {prep.cost} créditos</ActionButton>
+    </div>
   );
 }
 
@@ -121,28 +109,18 @@ export function MovePicker({ p, act, id }: { p: Progress; act: Act; id: number }
   );
 }
 
-const habitats: [Habitat, string][] = [["forest", "Floresta"], ["coast", "Costa"], ["caldera", "Caldeira"], ["observatory", "Observatório"]];
-const rarities: Record<string, string> = { common: "Comum", uncommon: "Incomum", rare: "Raro" };
-const zones: Record<string, string> = { trail: "trilhas", grove: "mata", shore: "orla" };
-/** Relatório comprado: quem aparece, com que frequência e em que condição. Lê a mesma tabela dos encontros. */
+const habitats = Object.entries(habitatNames) as [Habitat, string][];
+const rarities: [string, string][] = [["common", "Comuns"], ["uncommon", "Incomuns"], ["rare", "Raras"]];
+/** Relatório comprado: quem vive no bioma e com que frequência. Lê a mesma tabela dos encontros. */
 export function HabitatReport({ biome }: { biome: string }) {
+  const here = normalEncounters.filter((e) => (e.biomes as string[]).includes(biome));
   return (
-    <ul className="report">
-      {normalEncounters.filter((e) => (e.biomes as string[]).includes(biome)).map((e) => (
-        <li key={e.species}>
-          <Portrait id={e.species} size={28} />
-          <span>
-            <b>{names[e.species]}</b> · {rarities[e.rarity]}
-            <small>
-              {e.zones.map((z) => zones[z]).join(" e ")}
-              {e.time.length === 1 ? ", só de dia" : ", dia e noite"}
-              {e.weather.length === 1 ? ", sem chuva" : ""}
-              {e.minLevel > 1 ? `, a partir do nível ${e.minLevel} da saída` : ""}
-            </small>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div className="report">
+      {rarities.map(([k, label]) => {
+        const list = here.filter((e) => e.rarity === k);
+        return <p key={k}><b>{label} ({list.length}):</b> {list.map((e) => names[e.species] + (e.time.length === 1 ? " (noite)" : "")).join(", ")}</p>;
+      })}
+    </div>
   );
 }
 export function ResearchDesk({ p, act, species }: { p: Progress; act: Act; species: number[] }) {
@@ -156,7 +134,7 @@ export function ResearchDesk({ p, act, species }: { p: Progress; act: Act; speci
           <div className="row itemRow" key={biome}>
             <div>
               <strong>{label}</strong>
-              {p.reports.includes(biome) ? <HabitatReport biome={biome} /> : <div className="rowText">Revela raridade, lugar, horário e clima de cada espécie comum da região.</div>}
+              {p.reports.includes(biome) ? <HabitatReport biome={biome} /> : <div className="rowText">Revela quem vive no habitat, com que raridade e quem só sai à noite.</div>}
             </div>
             {!p.reports.includes(biome) && <ActionButton p={p} act={act} a={{ type: "report", biome }}>Concluir · {reportCost[biome]} pesquisa</ActionButton>}
           </div>

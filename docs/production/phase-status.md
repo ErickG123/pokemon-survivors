@@ -126,5 +126,6 @@ Os estados avaliam o gate completo. Dependências parciais continuam abertas. O 
 | RV01–RV09 · Revisão independente e Visual Polish | PARCIAL | [Baseline](../qa/visual-polish/baseline.md), [relatório](../qa/visual-polish/report.md), [ADR 005](../architecture/adr/005-unified-terrain-and-render-pipeline.md) | Aprender/equipar golpes, GPU física, soak de 90 min e playtest humano |
 | ST01–ST12 · Estabilização V6.2 | PARCIAL | [Relatório](../qa/stabilization/report.md), [matriz funcional](../qa/stabilization/matrix.md), [regras](../specifications/v62/README.md), [ADR 006](../architecture/adr/006-single-progress-domain.md) | GPU física e playtest humano (ST12) |
 | P128–P144 · V7 | PARCIAL | [Relatório](../qa/v7/report.md) com a situação de cada fase, [regras](../specifications/v7/README.md), [ADR 007](../architecture/adr/007-timed-combat-and-foe-minds.md) | GPU física, playtest humano, evolução adiável |
+| P145–P158 · V8 e AUX01–AUX10 | PARCIAL | [Relatório](../qa/v8/report.md) com a situação de cada fase, [regras](../specifications/v8/README.md), [ADR 008](../architecture/adr/008-roster-loot-and-ventures.md) | GPU física, playtest humano, quatro incursões em backlog, escolha de ramo na evolução |
 
 As expansões E01–E05 são opcionais e permanecem fora do escopo executado.

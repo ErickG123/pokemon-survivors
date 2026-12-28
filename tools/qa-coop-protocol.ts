@@ -2,7 +2,7 @@
 // Cadeia completa: Cap. 1 na floresta, compra e mochila na conta, Cap. 2 na Trilha Norte, com melhoria escolhida e um jogador inelegível.
 // Uso: pnpm qa:coop:protocol [2|4]   (API ativa em 127.0.0.1:3174 e banco migrado)
 import { writeFileSync } from "node:fs";
-import { captureBlocker, distance, nextWaypoint, type Run } from "../packages/game-core/src/index";
+import { captureBlocker, distance, nextWaypoint, openGates, stageOf, type Run } from "../packages/game-core/src/index";
 
 const size = Number(process.argv[2] || 4),
   base = process.env.QA_API || "http://127.0.0.1:3174",
@@ -47,7 +47,10 @@ class Client {
         if (m.actor) this.actor = m.actor;
         if (m.seq !== undefined) this.seq = Math.max(this.seq, m.seq);
         for (const e of m.run?.events || []) if (["throw", "capture", "escape"].includes(e.kind)) this.log.set(e.kind + e.cast, e);
-        if (m.run) this.run = { ...m.run, world: m.run.world ?? this.run?.world };
+        if (m.run) {
+          this.run = { ...m.run, world: m.run.world ?? this.run?.world };
+          openGates(this.run!);
+        }
         this.bytes = Math.max(m.type === "snapshot" ? String(e.data).length : 0, this.bytes);
         if (m.type === "result") [this.result, this.gains] = [m.result, m.gains];
         if (m.type === "lobby") done();
@@ -119,10 +122,13 @@ async function session(crew: Client[], setup: Setup, options: { reconnect?: bool
       const p = c.me();
       if (!p || p.hp <= 0 || !c.run) continue;
       const foe = r.actors.filter((a) => a.team === "wild" && a.hp > 0).sort((a, b) => distance(a, p) - distance(b, p))[0];
-      const goal = exitReady ? r.world.exit : research || !foe ? r.world.objective : foe,
+      const stage = stageOf(r),
+        wanted = stage?.kind === "sequence" ? r.venture!.order[r.venture!.lit.length] : stage?.targets?.filter((t) => !r.venture!.lit.includes(t))[0],
+        spot = r.world.pois?.find((v) => v.id === wanted);
+      const goal = spot ? spot : exitReady ? r.world.exit : research || !foe ? r.world.objective : foe,
         near = distance(p, goal),
         to = nextWaypoint(r.world, p, goal),
-        stop = exitReady || research ? 1.6 : 3,
+        stop = spot || exitReady || research ? 1.5 : 3,
         go = near > stop ? { x: Math.max(-1, Math.min(1, to.x - p.x)), z: Math.max(-1, Math.min(1, to.z - p.z)) } : { x: 0, z: 0 };
       // Escolhe de propósito a última opção: provar que o servidor não decide pela primeira.
       const open = p.offers?.[0],
@@ -133,7 +139,7 @@ async function session(crew: Client[], setup: Setup, options: { reconnect?: bool
       }
       // Antes da captura combinada, poupa quem já está fraco.
       const spare = options.capture && !attempt && foe && !foe.boss && !captureBlocker(foe);
-      c.send({ move: spare && distance(p, foe) < 4.5 ? { x: 0, z: 0 } : spare && distance(p, foe) < 9 ? { x: Math.sign(foe.x - p.x), z: Math.sign(foe.z - p.z) } : go, aim: foe ? { x: foe.x, z: foe.z } : goal, autoAttack: !spare, skill: !spare && !!foe && distance(foe, p) < 7, dodge: p.hp < 60, interact: near < 2.8 && (exitReady || research) && r.phase === "active", ...pick });
+      c.send({ move: spare && distance(p, foe) < 4.5 ? { x: 0, z: 0 } : spare && distance(p, foe) < 9 ? { x: Math.sign(foe.x - p.x), z: Math.sign(foe.z - p.z) } : go, aim: foe ? { x: foe.x, z: foe.z } : goal, autoAttack: !spare, skill: !spare && !!foe && distance(foe, p) < 7, dodge: p.hp < 60, ...(p.hp < p.maxHp * 0.7 ? { use: "oran_berry" } : {}), interact: near < (spot ? 2.1 : 2.8) && (exitReady || research) && r.phase === "active", ...pick });
     }
   }
   await sleep(200);
@@ -184,8 +190,25 @@ if (final[0].inventory.clinic_prep || (final[0].inventory.capture_orb_plus || 0)
 if (!final[0].campaignFlags.includes("ch2_cleared")) fail("Capítulo 2 não avançou para o anfitrião");
 if (final[final.length - 1].campaignFlags.length || guest.gains?.mission) fail("Jogador inelegível avançou a campanha");
 
+// 3ª sessão: incursão em grupo. Todos chegam ao mesmo sinal e apertam juntos; cada etapa só pode contar uma vez.
+await act(host, { type: "buy", item: "oran_berry", quantity: 1 });
+await act(host, { type: "carry", item: "oran_berry", quantity: 1 });
+const third = await session(clients, { world: "memorial", mode: "expedition", contract: "research" });
+if (third.end.venture?.stage !== 2 || third.end.opened?.filter((id) => id === "gate-1").length !== 1) fail("Etapas da incursão divergentes: " + JSON.stringify(third.end.venture));
+if (third.start.belts?.[1]?.oran_berry !== 1 || third.start.belts?.[2]) fail("Item de campo no jogador errado");
+const explorers = await Promise.all(clients.map(profileOf));
+explorers.forEach((p, i) => {
+  if (!p.campaignFlags.includes("memorial_cleared") || p.clears.memorial !== 1) fail("Incursão não contou para " + i);
+  if ((p.inventory.veil_essence || 0) < 2 || p.stats.coopWins !== (i < size - 1 ? 3 : 2)) fail("Recompensa única ou contagem errada: " + JSON.stringify([p.inventory, p.stats]));
+  if (!Object.values(p.dex as Record<string, { seen: number }>).some((e) => e.seen > 0)) fail("Nenhum avistamento gravado");
+});
+// Resgate concorrente da mesma conquista: um só paga.
+const purse = (await profileOf(host)).credits,
+  claims = await Promise.allSettled(Array.from({ length: 5 }, () => act(host, { type: "claim", achievement: "first_expedition" })));
+if (claims.filter((r) => r.status === "fulfilled").length !== 1 || (await profileOf(host)).credits !== purse + 10) fail("Conquista resgatada mais de uma vez");
+
 const brief = (s: Awaited<ReturnType<typeof session>>) => ({ seed: s.start.world.seed, seconds: s.seconds, ticks: s.ticks, balls: s.start.balls, ...(s === first ? { reconnected: s.reconnected } : {}), concurrentCapture: s.concurrent, picks: s.picks, upgrades: s.upgrades });
-const report = { date: new Date().toISOString(), clients: size, maxSnapshotBytes: host.bytes, first: brief(first), second: brief(second), refusedInvalidRequests: refused.length, ineligibleGuest: { flags: final[final.length - 1].campaignFlags, credits: final[final.length - 1].credits } };
+const report = { date: new Date().toISOString(), clients: size, maxSnapshotBytes: host.bytes, first: brief(first), second: brief(second), venture: { seconds: third.seconds, order: third.end.venture!.order, opened: third.end.opened, seen: explorers.map((p) => Object.values(p.dex as Record<string, { seen: number }>).filter((e) => e.seen > 0).length) }, concurrentClaims: claims.length, refusedInvalidRequests: refused.length, ineligibleGuest: { flags: final[final.length - 1].campaignFlags, credits: final[final.length - 1].credits } };
 console.log(JSON.stringify(report));
 writeFileSync(new URL(`../docs/qa/coop-protocol-${size}.json`, import.meta.url), JSON.stringify(report, null, 2));
 process.exit(0);

@@ -5,46 +5,6 @@ export type CombatArchetype = "striker" | "ranged" | "tank" | "support" | "mobil
 
 const archetypes: Record<number, CombatArchetype> = { 906: "mobility", 909: "ranged", 912: "striker", 900: "tank", 930: "support" };
 
-export type AchievementDefinition = {
-  id: string;
-  title: string;
-  description: string;
-  rewardLabel: string;
-};
-
-export const achievementsCatalog: AchievementDefinition[] = [
-  {
-    id: "first_expedition",
-    title: "Primeira Extração",
-    description: "Conclua uma expedição válida com retorno ao círculo.",
-    rewardLabel: "Marco de Campo",
-  },
-  {
-    id: "first_capture",
-    title: "Registro Vivo",
-    description: "Capture seu primeiro Pokémon selvagem e consolide na extração.",
-    rewardLabel: "Selo de Pesquisa",
-  },
-  {
-    id: "collector_5",
-    title: "Atlas em Expansão",
-    description: "Acumule 5 ou mais espécies consolidadas na coleção.",
-    rewardLabel: "Selo do Atlas",
-  },
-  {
-    id: "campaign_ch1",
-    title: "Guardião da Clareira",
-    description: "Conclua o Capítulo 1 da campanha na Floresta de Âmbar.",
-    rewardLabel: "Selo da Clareira",
-  },
-  {
-    id: "campaign_complete",
-    title: "Mestre do Observatório",
-    description: "Conclua os 5 capítulos do arco inicial.",
-    rewardLabel: "Desafios liberados",
-  },
-];
-
 export const dodgeProfile = {
   durationTicks: 12,
   durationSeconds: 0.2,
@@ -73,8 +33,19 @@ const archetypeProfiles: Record<CombatArchetype, Omit<AttackProfile, "archetype"
   tank: { basicRange: 3.2, autoRange: 3.8, basicCooldown: 0.52, basicPower: 15, basicWindup: 6 },
 };
 
+/** Papel em combate: escrito à mão nas linhas iniciais; nas demais, lido dos atributos da forma inicial. */
+function roleOf(id: number): CombatArchetype {
+  const root = familyOf(id),
+    s = species(root)?.stats;
+  if (archetypes[root] || !s) return archetypes[root] || "striker";
+  const bulk = s.hp + s.defense + s["special-defense"],
+    offense = Math.max(s.attack, s["special-attack"]);
+  if (bulk > offense * 3.6 && s.speed < 60) return "tank";
+  if (s["special-attack"] > s.attack) return s.hp >= 60 && s.speed < 60 ? "support" : "ranged";
+  return s.speed >= 65 ? "mobility" : "striker";
+}
 export function getAttackProfile(id: number): AttackProfile {
-  const archetype = archetypes[familyOf(id)] || "striker";
+  const archetype = roleOf(id);
   return { archetype, ...archetypeProfiles[archetype] };
 }
 

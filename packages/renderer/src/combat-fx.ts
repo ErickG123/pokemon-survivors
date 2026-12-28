@@ -128,7 +128,7 @@ export class CombatFx {
     else if (e.type === "grass")
       this.burst(p, y, 7, (a) => ({ x: p.x, y, z: p.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 2.2, vy: rand(1, 3), gravity: 7, life: 0.5, size: 0.2, rot: a, spin: 10, color, shape: Shape.leaf }));
     else
-      this.burst(p, y, 5, (a) => ({ x: p.x, y, z: p.z, vx: Math.cos(a) * 4, vy: Math.sin(a) * 3.4, life: 0.2, size: 0.08, stretch: 3, rot: a - Math.PI / 2, color: [1, 0.95, 0.8], shape: Shape.streak, add: 0.4 }));
+      this.burst(p, y, 5, (a) => ({ x: p.x, y, z: p.z, vx: Math.cos(a) * 4, vy: Math.sin(a) * 3.4, life: 0.2, size: 0.08, stretch: 3, rot: a - Math.PI / 2, color: e.type === "normal" ? [1, 0.95, 0.8] : color, shape: Shape.streak, add: 0.4 }));
   }
 
   /** Projétil em voo, na posição que a simulação usa para o acerto. */
@@ -158,7 +158,21 @@ export class CombatFx {
       this.fx.spawn({ x: p.x, y: y + 2.1, z: p.z, life: 0.35, size: 0.3, grow: 1.6, color: [1, 0.8, 0.4], shape: Shape.ring, param: 0.14 });
     } else if (e.kind === "fizzle" || e.kind === "spit")
       this.burst(p, y, 6, (a) => ({ x: p.x, y: y + 0.8, z: p.z, vx: Math.cos(a) * 2, vz: Math.sin(a) * 1.6, vy: rand(0.4, 1.6), drag: 3, life: 0.35, size: 0.16, grow: 0.9, color: tone(e.type), shape: Shape.smoke, param: rand(0, 1) }));
-    else if (e.kind === "sample" || e.kind === "cache")
+    else if (e.kind === "blast") {
+      const c = tone(e.type), size = e.amount || 1.4;
+      this.fx.spawn({ x: p.x, y: y + 0.06, z: p.z, life: 0.4, size: size * 0.5, grow: size * 1.6, color: c, shape: Shape.ring, param: 0.14, flat: true, add: 0.5 });
+      this.burst(p, y, 14, (a) => ({ x: p.x + Math.cos(a) * 0.4, y: y + 0.2, z: p.z + Math.sin(a) * 0.3, vx: Math.cos(a) * 3, vz: Math.sin(a) * 2.4, vy: rand(1, 3.6), gravity: 8, life: 0.55, size: 0.24, grow: 0.6, color: c, shape: Shape.smoke, param: rand(0, 1) }));
+    } else if (e.kind === "gate" || e.kind === "boss" || e.kind === "rally" || e.kind === "stage")
+      this.burst(p, y, 26, (a, i) => ({ x: p.x + Math.cos(a) * 1.4, y: y + 0.2, z: p.z + Math.sin(a) * 0.8, vy: rand(1.6, 4), life: rand(0.7, 1.2), delay: i * 0.012, size: 0.22, color: e.kind === "boss" ? [0.72, 0.6, 1] : [1, 0.86, 0.5], shape: Shape.star, add: 0.6 }));
+    else if (e.kind === "mislit" || e.kind === "line_lost" || e.kind === "use_reject")
+      this.fx.spawn({ x: p.x, y: y + 0.9, z: p.z, life: 0.45, size: 0.8, grow: -0.3, color: [1, 0.46, 0.38], shape: Shape.ring, param: 0.1 });
+    else if (e.kind === "evade")
+      this.fx.spawn({ x: p.x, y: y + 0.85, z: p.z, life: 0.35, size: 0.7, grow: 1.4, color: [0.75, 0.94, 1], shape: Shape.ring, param: 0.08, add: 0.5 });
+    else if (e.kind === "use" || e.kind === "cleanse")
+      this.burst(p, y, 12, (a, i) => ({ x: p.x + Math.cos(a) * 0.5, y: y + 0.2, z: p.z + Math.sin(a) * 0.4, vy: rand(1.4, 3), delay: i * 0.015, life: 0.65, size: 0.17, color: [0.72, 1, 0.66], to: [1, 0.95, 0.6], shape: Shape.star, add: 0.6 }));
+    else if (e.kind === "rustle")
+      this.burst(p, y, 9, (a) => ({ x: p.x, y: y + 0.4, z: p.z, vx: Math.cos(a) * 2, vz: Math.sin(a) * 1.6, vy: rand(1, 2.6), gravity: 6, life: 0.6, size: 0.18, rot: a, spin: 8, color: [0.6, 0.8, 0.36], shape: Shape.leaf }));
+    else if (e.kind === "sample" || e.kind === "cache" || e.kind === "harvest" || e.kind === "sign" || e.kind === "lit")
       this.burst(p, y, 18, (a, i) => ({ x: p.x + Math.cos(a) * 0.4, y: y + 0.4, z: p.z + Math.sin(a) * 0.35, vx: Math.cos(a) * 0.8, vz: Math.sin(a) * 0.6, vy: rand(1.6, 3.6), gravity: 3, delay: i * 0.012, life: rand(0.6, 1), size: 0.17, color: e.kind === "cache" ? [1, 0.84, 0.4] : [0.66, 1, 0.8], shape: Shape.star, add: 0.6 }));
     else if (e.kind === "dodge")
       this.burst(p, y, 4, (a) => ({ x: p.x + Math.cos(a) * 0.25, y: y + 0.12, z: p.z + Math.sin(a) * 0.2, vx: Math.cos(a) * 0.9, vz: Math.sin(a) * 0.7, vy: 0.7, life: 0.38, size: 0.22, grow: 1.1, color: [0.93, 0.89, 0.78], alpha: 0.7, shape: Shape.smoke, param: rand(0, 1) }));
@@ -185,7 +199,14 @@ export class CombatFx {
         z = p.z + Math.sin(a) * 0.3 + 0.1;
       if (kind === "burn") this.fx.draw(x, y + 0.3 + t * 1.2, z, 0.2 * (1 - t * 0.6), 0.26 * (1 - t * 0.5), Shape.smoke, [1, 0.72 - t * 0.4, 0.2], 0.9 * (1 - t), { param: i });
       else if (kind === "slow") this.fx.draw(x, y + 1.3 - t * 1.0, z, 0.09, 0.17, Shape.streak, [0.5, 0.85, 1], 1 - t, { rot: Math.PI });
-      else this.fx.draw(x, y + 0.4 + t * 1.1, z, 0.13, 0.13, Shape.ring, [0.82, 0.5, 0.9], 1 - t, { param: 0.16 });
+      else if (kind === "poison") this.fx.draw(x, y + 0.4 + t * 1.1, z, 0.13, 0.13, Shape.ring, [0.82, 0.5, 0.9], 1 - t, { param: 0.16 });
+      else if (kind === "stun") this.fx.draw(p.x + Math.cos(clock * 5 + i * 2.1) * 0.45, y + 1.75, p.z + Math.sin(clock * 5 + i * 2.1) * 0.25, 0.14, 0.14, Shape.star, [1, 0.9, 0.4], 1, { rot: clock * 4 });
+      else if (kind === "frail") this.fx.draw(x, y + 1.5 - t * 0.9, z, 0.12, 0.12, Shape.pointer, [1, 0.5, 0.42], 1 - t);
+      else {
+        const c: RGB = kind === "haste" ? [0.62, 0.95, 0.5] : kind === "ward" ? [0.72, 0.6, 1] : kind === "regen" ? [0.55, 0.95, 0.62] : [1, 0.66, 0.34];
+        if (!i) this.fx.draw(p.x, y + 0.05, p.z, 0.72, 0.72, Shape.ring, c, 0.55, { flat: true, param: 0.08 });
+        this.fx.draw(x, y + 0.3 + t * 1.2, z, 0.1, 0.1, Shape.star, c, 1 - t, { add: 0.5 });
+      }
     }
   }
 }

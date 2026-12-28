@@ -15,15 +15,16 @@ test("P64A/P65/P66/P54A — preparação responsiva, HUD, manual, serviços e en
     [1024, 768],
   ]) {
     await page.setViewportSize({ width, height });
-    const cta = page.getByRole("button", { name: /Entrar na floresta/ });
+    const cta = page.getByRole("button", { name: /Partir para a Floresta/ });
     await expect(cta).toBeVisible();
     const box = await cta.boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(height);
   }
 
   // Base & Serviços tab
-  await page.getByRole("tab", { name: "Base & Serviços" }).click();
-  await expect(page.getByText(/Clínica de Campo/)).toBeVisible();
+  await page.getByRole("tab", { name: "Serviços" }).click();
+  await page.getByRole("button", { name: "Enfermeiro Caio" }).click();
+  await expect(page.getByRole("button", { name: /Fazer preparo/ })).toBeVisible();
 
   // Manual de Campo + 12 lessons + spoiler filter
   await page.getByRole("button", { name: "Manual" }).click();
@@ -43,7 +44,7 @@ test("P64A/P65/P66/P54A — preparação responsiva, HUD, manual, serviços e en
 
   // Enter game and toggle minimap
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.getByRole("button", { name: /Entrar na floresta/ }).click();
+  await page.getByRole("button", { name: /Partir para a Floresta/ }).click();
   await expect(page.getByLabel("Barra de ações")).toBeVisible();
   await page.getByRole("button", { name: "Recolher minimapa" }).click();
   await expect(

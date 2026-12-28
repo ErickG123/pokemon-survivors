@@ -17,7 +17,7 @@ from blender_mesh import make, material  # noqa: E402
 from biomes import EXIT, SPAWN, WORLDS, World  # noqa: E402
 from meshkit import Kit  # noqa: E402
 from pack_glb import pack  # noqa: E402
-from pois import place  # noqa: E402
+from pois import grass_zones, place  # noqa: E402
 from terrain import HALF, WATER_Y  # noqa: E402
 
 p = argparse.ArgumentParser()
@@ -36,10 +36,20 @@ BOUNDS = [-39, 21, -39, 39]
 
 world = World(Kit, args.seed)
 world.finish = lambda: None
+world.biome = cfg["biome"]
 WORLDS[layout](world)
 pixels = world.finish_paint(args.texture)
 world.finish()  # grama usa a cor já pintada do chão
 t, kit = world.t, world.k
+grass = grass_zones(world, SPAWN, world.exit, BOUNDS)
+for g in grass:
+    n, rng = int(g["r"] ** 2 * 11), kit.rng
+    for _ in range(n):
+        a, d = rng.uniform(0, 6.283), g["r"] * rng.random() ** .5
+        x, z = g["x"] + np.cos(a) * d, g["z"] + np.sin(a) * d
+        if world.t.height(x, z) > -.1:
+            c = t.sample(x, z)
+            kit.tuft(x, z, rng.uniform(1.9, 2.6) * (1.1 - .35 * d / g["r"]), tuple(v * .72 for v in c), tuple(min(1, v * 1.35 + .1) for v in c), 6)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -100,18 +110,20 @@ chart.save(filepath=str((out / "map.jpg").resolve()), quality=82)
 ox, oz = world.objective
 # A base da relíquia é sólida. Entra por último para não alterar o sorteio da vegetação.
 world.hit(ox, oz, world.pedestal * .55, "relic")
-pois = place(world, SPAWN, EXIT, BOUNDS)
+pois = place(world, SPAWN, world.exit, BOUNDS, grass)
 manifest = {
-    "schemaVersion": 1, "worldVersion": 5, "id": cfg["id"], "seed": args.seed, "generator": "field-atlas-v3",
+    "schemaVersion": 1, "worldVersion": 6, "id": cfg["id"], "seed": args.seed, "generator": "field-atlas-v3",
     "biome": cfg["biome"], "layout": layout, "category": args.category, "blender": bpy.app.version_string,
     "units": "meters", "axes": "glTF Y-up; world x=Blender x, world z=-Blender y",
     "license": "Original procedural geometry", "visualStatus": "reviewed-in-browser",
     "colliders": world.colliders, "bounds": BOUNDS,
-    "spawn": {"x": SPAWN[0], "z": SPAWN[1]}, "objective": {"x": ox, "z": oz}, "exit": {"x": EXIT[0], "z": EXIT[1]},
+    "spawn": {"x": SPAWN[0], "z": SPAWN[1]}, "objective": {"x": ox, "z": oz}, "exit": {"x": world.exit[0], "z": world.exit[1]},
     "terrain": t.export_field(BOUNDS), "decks": world.decks,
     "liquid": "lava" if layout == "caldera" else "water",
     "paths": [{"width": w, "points": [{"x": round(float(q[0]), 1), "z": round(float(q[1]), 1)} for q in pts[::4]] + [{"x": round(float(pts[-1][0]), 1), "z": round(float(pts[-1][1]), 1)}]} for pts, w in t.paths],
     "landmarks": world.landmarks, "pois": pois,
+    **({"grass": grass} if grass else {}), **({"gates": world.gates} if world.gates else {}), **({"anchors": world.anchors} if world.anchors else {}),
+    **({"hazards": world.hazards} if world.hazards else {}), **({"indoor": True} if world.indoor else {}),
 }
 manifest["sha256"] = hashlib.sha256((out / "forest.glb").read_bytes()).hexdigest()
 (out / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")), encoding="utf8")

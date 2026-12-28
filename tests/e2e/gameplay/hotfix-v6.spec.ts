@@ -24,25 +24,21 @@ test("P90A/P90B/P90C — auto-ataque ON/OFF, captura contextual e esquiva respon
   expect(pDodge.z).toBeLessThan(p0.z - 1);
   expect(pDodge.dodgeCd).toBeGreaterThan(0);
 
-  // Walk north toward wild Pokémon near ruin with Auto: ON (default) and NO attack input
+  // Anda até os selvagens da ruína com Auto: ON e sem nenhuma tecla de ataque; o elenco varia por saída,
+  // então a caminhada só para quando o golpe automático acontece ou o prazo acaba.
   await expect(page.getByRole("button", { name: "Auto: ON" })).toBeVisible();
-  await page.keyboard.down("KeyW");
-  for (let i = 0; i < 25; i++) {
-    await page.waitForTimeout(300);
-    const cur = await getDebugState(page);
-    const p = cur!.actors[0];
-    if (cur!.actors.some((a) => a.team === "wild" && a.hp > 0 && Math.hypot(a.x - p.x, a.z - p.z) < 5.2)) {
-      break;
-    }
+  const hurt = async () => (await getDebugState(page))!.actors.some((a) => a.team === "wild" && a.hp < a.maxHp);
+  let damagedWild = false;
+  for (let i = 0; i < 60 && !damagedWild; i++) {
+    const cur = (await getDebugState(page))!,
+      p = cur.actors[cur.active],
+      near = cur.actors.some((a) => a.team === "wild" && a.hp > 0 && Math.hypot(a.x - p.x, a.z - p.z) < 3);
+    if (!near) await page.keyboard.down("KeyW");
+    else await page.keyboard.up("KeyW");
+    await page.waitForTimeout(250);
+    damagedWild = await hurt();
   }
   await page.keyboard.up("KeyW");
-
-  // Wait briefly for auto-attack to hit a wild Pokémon without pressing mouse/attack
-  await page.waitForTimeout(1000);
-  const sAuto = await getDebugState(page);
-  const damagedWild = sAuto!.actors.some(
-    (a) => a.team === "wild" && a.hp < a.maxHp,
-  );
   expect(damagedWild).toBe(true);
 
   // Toggle Auto: OFF and verify HUD updates

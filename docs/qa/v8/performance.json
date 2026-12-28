@@ -1,0 +1,74 @@
+{
+ "url": "http://127.0.0.1:5173",
+ "viewport": "1280x720",
+ "renderer": "SwiftShader (software, sem GPU física)",
+ "forest": {
+  "frames": 48,
+  "p50": 133.3,
+  "p95": 149.9,
+  "p99": 150,
+  "drawCallsPerFrame": 20
+ },
+ "coast": {
+  "frames": 61,
+  "p50": 100,
+  "p95": 116.7,
+  "p99": 116.7,
+  "drawCallsPerFrame": 18
+ },
+ "base": {
+  "frames": 55,
+  "p50": 116.6,
+  "p95": 133.2,
+  "p99": 133.4,
+  "drawCallsPerFrame": 10
+ },
+ "caldera": {
+  "frames": 62,
+  "p50": 100,
+  "p95": 116.7,
+  "p99": 116.8,
+  "drawCallsPerFrame": 19
+ },
+ "observatory": {
+  "frames": 55,
+  "p50": 116.6,
+  "p95": 116.8,
+  "p99": 133.4,
+  "drawCallsPerFrame": 20.9
+ },
+ "memorial": {
+  "frames": 55,
+  "p50": 116.6,
+  "p95": 116.7,
+  "p99": 133.4,
+  "drawCallsPerFrame": 15.9
+ },
+ "veil": {
+  "frames": 70,
+  "p50": 83.3,
+  "p95": 100,
+  "p99": 100.1,
+  "drawCallsPerFrame": 18
+ },
+ "echo": {
+  "frames": 53,
+  "p50": 116.7,
+  "p95": 133.3,
+  "p99": 149.9,
+  "drawCallsPerFrame": 17
+ },
+ "leak": {
+  "heapMBBefore": 54,
+  "heapMBAfter8Transitions": 56.2,
+  "scene": {
+   "drawCalls": 6,
+   "activeMeshes": 7,
+   "triangles": 144783,
+   "textures": 29,
+   "materials": 14,
+   "meshes": 17,
+   "particles": 0
+  }
+ }
+}

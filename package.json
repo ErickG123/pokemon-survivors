@@ -23,7 +23,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "api:dev": "pnpm --filter @expeditions/api dev",
     "db:migrate": "pnpm --filter @expeditions/api migrate",
-    "catalog:import": "node tools/import-catalog.mjs",
+    "reference:import": "node tools/import-reference.mjs",
     "sprites:import": "node tools/import-sprites.mjs",
     "qa:grounding": "vitest run tests/grounding.test.ts",
     "qa:sprites": "node tools/validate-sprites.mjs",

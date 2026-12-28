@@ -19,7 +19,7 @@ export type RegionPoi = {
 export type RegionDefinition = {
   id: string;
   name: string;
-  biome: "forest" | "coast" | "caldera" | "observatory";
+  biome: "forest" | "coast" | "caldera" | "observatory" | "memorial" | "veil" | "echo";
   kind: RegionKind;
   chapter: number;
   seed: number;
@@ -27,11 +27,13 @@ export type RegionDefinition = {
   difficulty: 1 | 2 | 3 | 4 | 5;
   description: string;
   unlockFlag?: string;
+  /** Marcos exigidos além do capítulo. */
+  alsoRequires?: string[];
   portals: RegionPortal[];
   pois: RegionPoi[];
 };
 
-export const WORLD_CONTENT_VERSION = 2;
+export const WORLD_CONTENT_VERSION = 3;
 
 export const regions: RegionDefinition[] = [
   {
@@ -66,6 +68,7 @@ export const regions: RegionDefinition[] = [
     portals: [
       { id: "to-base", targetRegionId: "base-ambar", label: "Retornar à Base Âmbar", at: { x: -3, z: 30 } },
       { id: "to-coast", targetRegionId: "coast-01", label: "Rota do Porto", at: { x: 16, z: -12 }, requiresFlag: "ch2_cleared" },
+      { id: "to-memorial", targetRegionId: "memorial-01", label: "Trilha das Lanternas", at: { x: -22, z: -28 }, requiresFlag: "ch1_cleared" },
     ],
     pois: [
       { id: "forest-ruin", name: "Ruína do Sudoeste", kind: "ruin", at: { x: 2, z: -15 } },
@@ -103,6 +106,7 @@ export const regions: RegionDefinition[] = [
     portals: [
       { id: "to-forest-from-coast", targetRegionId: "forest-01", label: "Voltar ao Bosque", at: { x: -3, z: 30 } },
       { id: "to-caldera", targetRegionId: "caldera-01", label: "Trilha da Caldeira", at: { x: -3, z: -30 }, requiresFlag: "ch3_cleared" },
+      { id: "to-echo", targetRegionId: "echo-01", label: "Boca da Gruta", at: { x: -25, z: 1 }, requiresFlag: "ch3_cleared" },
     ],
     pois: [
       { id: "tide-shrine", name: "Marco da Enseada", kind: "research", at: { x: 2, z: -15 } },
@@ -145,10 +149,31 @@ export const regions: RegionDefinition[] = [
       { id: "observatory-altar", name: "Altar do Observatório", kind: "boss", at: { x: 2, z: -15 } },
     ],
   },
+  {
+    id: "memorial-01", name: "Memorial das Lanternas", biome: "memorial", kind: "special", chapter: 2, seed: 20001, worldFile: "memorial", difficulty: 2,
+    description: "Jardim de pedra e luz baixa, cuidado por quem ficou.", unlockFlag: "ch1_cleared",
+    portals: [
+      { id: "to-forest-from-memorial", targetRegionId: "forest-01", label: "Voltar à floresta", at: { x: -3, z: 30 } },
+      { id: "to-veil", targetRegionId: "veil-01", label: "Porta da Torre", at: { x: -3, z: -30 }, requiresFlag: "ch2_cleared" },
+    ],
+    pois: [{ id: "memorial-tomb", name: "Mausoléu", kind: "research", at: { x: -3, z: -24 } }],
+  },
+  {
+    id: "veil-01", name: "Torre do Véu", biome: "veil", kind: "interior", chapter: 3, seed: 30001, worldFile: "veil", difficulty: 3,
+    description: "Três salas, vitrais e um candelabro que nunca se apaga.", unlockFlag: "ch2_cleared", alsoRequires: ["memorial_cleared"],
+    portals: [{ id: "to-memorial-from-veil", targetRegionId: "memorial-01", label: "Sair para o Memorial", at: { x: -3, z: 30 } }],
+    pois: [{ id: "veil-throne", name: "Sala do Candelabro", kind: "boss", at: { x: -3, z: -24 } }],
+  },
+  {
+    id: "echo-01", name: "Gruta dos Ecos", biome: "echo", kind: "interior", chapter: 4, seed: 40001, worldFile: "echo", difficulty: 4,
+    description: "Túneis em anel, cristais que cantam e teto instável.", unlockFlag: "ch3_cleared",
+    portals: [{ id: "to-coast-from-echo", targetRegionId: "coast-01", label: "Voltar ao Porto", at: { x: -3, z: 30 } }],
+    pois: [{ id: "echo-heart", name: "Coração da Gruta", kind: "boss", at: { x: -3, z: -24 } }],
+  },
 ];
 
 export function isRegionUnlocked(region: RegionDefinition, flags: string[]): boolean {
-  return !region.unlockFlag || flags.includes(region.unlockFlag);
+  return [region.unlockFlag, ...(region.alsoRequires || [])].every((f) => !f || flags.includes(f));
 }
 
 export function validateWorldGraph(list = regions): string[] {

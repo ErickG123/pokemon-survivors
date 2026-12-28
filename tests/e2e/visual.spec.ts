@@ -59,7 +59,7 @@ test("apresentação, acessibilidade e pista de apoio", async ({ page }) => {
   await page.getByRole("button", { name: "Mostrar painel" }).click();
   await page.getByRole("button", { name: "Voltar à base" }).click();
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByRole("button", { name: "Entrar na floresta" }).click();
+  await page.getByRole("button", { name: /Partir para a Floresta/ }).click();
   await expect(page.getByText("Pesquisa na floresta")).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(

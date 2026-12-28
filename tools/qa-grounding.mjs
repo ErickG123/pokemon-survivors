@@ -53,7 +53,7 @@ try {
   await page.getByRole("button", { name: "Iniciar expedição" }).click();
   await page.getByRole("button", { name: "Fuecoco" }).click();
   await page.getByRole("button", { name: "Quaxly" }).click();
-  await page.getByRole("button", { name: "Entrar na floresta" }).click();
+  await page.getByRole("button", { name: /Partir para a Floresta/ }).click();
   await page.getByText("Pesquisa na floresta").waitFor();
   await record("idle");
   await page.keyboard.down("KeyW");

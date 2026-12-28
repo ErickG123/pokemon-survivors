@@ -1,11 +1,16 @@
 import React, { useEffect, useRef } from "react";
-import { upgradeLabels, type Run, type Upgrade } from "../../../../packages/game-core/src/index";
-import { evolution, moves, names, playable } from "../../../../packages/game-content/src/index";
-import { campaignMissions, endgameChallenges, supply } from "../../../../packages/game-content/src/campaign";
+import { FIELD_EVOLUTION, takeHome, upgradeLabels, type Run, type Upgrade } from "../../../../packages/game-core/src/index";
+import { evolution, moves, names } from "../../../../packages/game-content/src/index";
+import { achievement } from "../../../../packages/game-content/src/achievements";
+import { campaignMissions, endgameChallenges } from "../../../../packages/game-content/src/campaign";
+import { item } from "../../../../packages/game-content/src/items";
+import { venture } from "../../../../packages/game-content/src/ventures";
 import { applyAction, type Action, type Gains, type Profile } from "../../../../packages/contracts/src/index";
-import { MovePicker, refusal, ResearchDesk, SupplyShop } from "./Preparation";
+import { ItemIcon } from "./ItemIcon";
+import { Shop } from "./Market";
+import { ClinicDesk, MovePicker, refusal, ResearchDesk } from "./Preparation";
 import { FieldMap } from "../FieldMap";
-import { clockText, placeOf } from "../ui-text";
+import { clockText, placeOf, places, rewardText } from "../ui-text";
 import { Icon, type IconName } from "./Icon";
 import { Portrait } from "./Portrait";
 
@@ -42,7 +47,7 @@ const upgradeInfo: Record<Upgrade, { icon: IconName; title: string; text: string
 };
 
 export function UpgradeDialog({ run: r, onChoose, onReroll }: { run: Run; onChoose: (i: number) => void; onReroll: () => void }) {
-  const evolves = r.level === 2 ? r.actors.filter((a) => a.team === "party" && a.hp > 0 && evolution[a.species]) : [];
+  const evolves = FIELD_EVOLUTION.includes(r.level + 1) ? r.actors.filter((a) => a.team === "party" && a.hp > 0 && evolution[a.species]) : [];
   return (
     <Dialog label="Escolha uma melhoria" wide>
       <div className="eyebrow">Nível {r.level + 1} desta saída</div>
@@ -84,7 +89,7 @@ export function PauseDialog({ remote, onResume, onLeave }: { remote: boolean; on
         <button className="primary" onClick={onResume}>Retomar</button>
         <button onClick={onLeave}>{remote ? "Desconectar da sessão" : "Abandonar e ver resultado"}</button>
       </div>
-      {!remote && <p className="fine">Abandonar mantém um quarto da pesquisa. Capturas e itens da saída são perdidos, e o que saiu na mochila já foi gasto.</p>}
+      {!remote && <p className="fine">Abandonar mantém um quarto da pesquisa. Capturas, coletas e o que saiu na mochila são perdidos. Avistamentos continuam na Pokédex.</p>}
     </Dialog>
   );
 }
@@ -125,7 +130,7 @@ export function ServiceDialog({ kind, profile, updateProfile, onClose }: { kind:
   const act = (a: Action) => {
     if (!refusal(profile, a)) updateProfile(applyAction(profile, a));
   };
-  const roster = profile.collection.filter((id) => playable.includes(id));
+  const roster = profile.collection.filter((id) => names[id]);
   return (
     <Dialog label={title} wide>
       <div className="eyebrow">Base Âmbar</div>
@@ -133,7 +138,7 @@ export function ServiceDialog({ kind, profile, updateProfile, onClose }: { kind:
       <p>{text} O que mudar aqui vale a partir da próxima saída.</p>
       <div className="stack serviceBody">
         {kind === "lab" && <ResearchDesk p={profile} act={act} species={roster} />}
-        {(kind === "clinic" || kind === "supply") && <><p>Créditos disponíveis: <strong>{profile.credits}</strong></p><SupplyShop p={profile} act={act} only={kind} /></>}
+        {(kind === "clinic" || kind === "supply") && <><p>Créditos disponíveis: <strong>{profile.credits}</strong></p>{kind === "clinic" ? <ClinicDesk p={profile} act={act} /> : <Shop p={profile} act={act} />}</>}
         {kind === "training" && roster.map((id) => <div key={id}><h3>{names[id]}</h3><MovePicker p={profile} act={act} id={id} /></div>)}
       </div>
       <button className="primary" onClick={onClose}>Voltar à praça</button>
@@ -141,7 +146,6 @@ export function ServiceDialog({ kind, profile, updateProfile, onClose }: { kind:
   );
 }
 
-const itemName = (id: string) => supply(id)?.name || id;
 export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known: number[]; gains?: Gains; onBack: () => void }) {
   const res = r.result!,
     won = res.outcome === "success";
@@ -150,8 +154,13 @@ export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known
     mission = campaignMissions.find((m) => m.id === gains?.mission),
     challenge = endgameChallenges.find((c) => c.id === gains?.challenge),
     missed = r.coop && won && res.missionId && !gains?.mission ? "capítulo já concluído ou ainda bloqueado para você" : "";
-  const loot = won ? Object.entries(r.lootSatchel || {}) : [];
-  const lost = !won && (r.pending.length > 0 || Object.keys(r.lootSatchel || {}).length > 0);
+  // No coop o servidor já manda só o que é deste jogador; no jogo local, coletas e sobras da mochila.
+  const bag = r.coop ? r.lootSatchel || {} : takeHome(r),
+    loot = won ? Object.entries(bag) : [];
+  const lost = !won && (r.pending.length > 0 || Object.values(bag).some((n) => n > 0));
+  const done = venture(gains?.cleared),
+    debut = gains?.debut ? done : undefined,
+    fresh = gains?.registered.filter((id) => !res.captured.includes(id)) || [];
   return (
     <section className="panel paper resultPanel">
       <div className="eyebrow">Relatório de campo · {placeOf(r.world).name}</div>
@@ -170,6 +179,9 @@ export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known
       {missed && <p className="fine">Você ajudou na missão do grupo, mas ela não conta no seu progresso: {missed}.</p>}
       {!!gains?.levels.length && <p>Experiência: {gains.levels.map((l) => `${names[l.species]} +${l.xp}${l.to > l.from ? `, subiu ao nível ${l.to}` : ""}`).join(" · ")}</p>}
       {gains?.learned.map((l) => <p key={l.move} className="serviceNotice">{names[l.species]} aprendeu {moves[l.move].name}. Equipe na Coleção.</p>)}
+      {done && <p className="serviceNotice">{done.kind === "event" ? "Evento resolvido" : "Incursão concluída"}: {done.title}{debut ? ` · ${rewardText(debut.first)}` : ""}</p>}
+      {!!gains?.opened.length && <p className="serviceNotice">Novo lugar no atlas: {gains.opened.map((f) => places.find((p) => p.file === f)?.name).join(", ")}</p>}
+      {!!gains?.achievements.length && <p className="serviceNotice">Conquista: {gains.achievements.map((a) => achievement(a)?.title).join(", ")}. Resgate na aba Conquistas.</p>}
       <h3>Registrados na coleção</h3>
       {res.captured.length ? (
         <div className="capturedRow">
@@ -178,7 +190,9 @@ export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known
           ))}
         </div>
       ) : <p>Nenhuma criatura registrada nesta saída.</p>}
-      {loot.length > 0 && <p>Para a bolsa: {loot.map(([id, n]) => `${itemName(id)} ×${n}`).join(", ")}</p>}
+      {fresh.length > 0 && <p>Novas formas na Pokédex: {fresh.map((id) => names[id]).join(", ")}</p>}
+      {!!gains?.sighted.length && <p>Avistadas pela primeira vez: {gains.sighted.map((id) => names[id]).join(", ")}</p>}
+      {loot.length > 0 && <><h3>Para a bolsa</h3><div className="lootRow">{loot.map(([id, n]) => <span key={id}><ItemIcon id={id} size={34} />{item(id)?.name || id} ×{n}</span>)}</div></>}
       {lost && <p className="fine">Capturas e itens só são confirmados quando a equipe extrai pelo círculo.</p>}
       <button className="primary" onClick={onBack} autoFocus>Voltar à base →</button>
     </section>

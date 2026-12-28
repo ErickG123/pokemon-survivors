@@ -1,0 +1,10 @@
+{
+  "id": "memorial-01",
+  "biome": "memorial",
+  "seed": 20001,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "venture"
+}

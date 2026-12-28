@@ -66,12 +66,10 @@ describe("P54A — Política de encontros, raridade e exclusivos", () => {
     expect(normalRejection({ ...baseEntry, species: 9999 }, flags)).toBe(
       "classificação desconhecida",
     );
-    expect(normalRejection({ ...baseEntry, species: 900 }, flags)).toBe(
-      "espécie especial",
-    );
-    expect(normalRejection({ ...baseEntry, species: 902 }, flags)).toBe(
-      "espécie especial",
-    );
+    // Guardiões, ultracriaturas e paradoxos não têm marca de lendário na fonte e mesmo assim ficam fora.
+    for (const species of [900, 609, 526, 793, 984]) expect(normalRejection({ ...baseEntry, species }), String(species)).toBe("espécie especial");
+    // Pelo elenco real, sem marcas de teste.
+    for (const species of [150, 641, 802]) expect(normalRejection({ ...baseEntry, species })).toBe("espécie canônica restrita");
   });
 
   it("mantém zero lendários/míticos/restritos em >= 200 seeds por conjunto de condições", () => {
@@ -105,7 +103,7 @@ describe("P54A — Política de encontros, raridade e exclusivos", () => {
       authorizeExclusive({
         id: "ruin-guardian",
         species: 900,
-        biome: "forest",
+        layout: "forest",
         mode: "expedition",
         location: "objective",
         gate: "objective",
@@ -119,7 +117,7 @@ describe("P54A — Política de encontros, raridade e exclusivos", () => {
       authorizeExclusive({
         id: "ruin-guardian",
         species: 900,
-        biome: "forest",
+        layout: "forest",
         mode: "endless",
         location: "objective",
         gate: "objective",
@@ -133,7 +131,7 @@ describe("P54A — Política de encontros, raridade e exclusivos", () => {
       authorizeExclusive({
         id: "ruin-guardian",
         species: 900,
-        biome: "forest",
+        layout: "forest",
         mode: "expedition",
         location: "objective",
         gate: "objective",
@@ -147,7 +145,7 @@ describe("P54A — Política de encontros, raridade e exclusivos", () => {
       authorizeExclusive({
         id: "ruin-guardian",
         species: 900,
-        biome: "forest",
+        layout: "forest",
         mode: "expedition",
         location: "trail",
         gate: "objective",

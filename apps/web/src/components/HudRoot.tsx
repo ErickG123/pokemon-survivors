@@ -1,6 +1,8 @@
 import React, { useState } from "react";
-import { captureChance, captureCheck, poiNear, sealed, techniqueOf, upgradeLabels, type Actor, type Event, type Run } from "../../../../packages/game-core/src/index";
-import { supply } from "../../../../packages/game-content/src/campaign";
+import { beltOf, captureChance, captureCheck, poiNear, sealed, stageOf, techniqueOf, upgradeLabels, useProblem, ventureOf, type Actor, type Event, type Run } from "../../../../packages/game-core/src/index";
+import { effects, type EffectId } from "../../../../packages/game-content/src/effects";
+import { item } from "../../../../packages/game-content/src/items";
+import { symbolOf } from "../../../../packages/game-content/src/ventures";
 import { elements, names } from "../../../../packages/game-content/src/index";
 import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
 import { getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
@@ -9,9 +11,10 @@ import { FieldMap } from "../FieldMap";
 import { keyLabel, placeOf, typeNames } from "../ui-text";
 import { onboarding } from "../onboarding";
 import { Icon, typeIcon, type IconName } from "./Icon";
+import { ItemIcon } from "./ItemIcon";
 import { Portrait } from "./Portrait";
 
-export type HudAction = "attack" | "skill" | "dodge" | "interact" | "capture" | "swap";
+export type HudAction = "attack" | "skill" | "dodge" | "interact" | "capture" | "swap" | "item1" | "item2" | "item3" | "item4";
 const rejections: Record<string, string> = {
   sem_esferas: "Sem esferas de captura",
   sem_alvo: "Nenhum selvagem ao alcance",
@@ -19,10 +22,13 @@ const rejections: Record<string, string> = {
   hp_alto: "Enfraqueça mais o alvo: 70% de vida ou menos",
   longe: "Chegue mais perto: até 5,5 m",
   obstruido: "Há um obstáculo no caminho",
+  chefe_forte: "Ainda forte demais: um quarto da vida ou menos",
 };
 const poiPrompts: Record<string, string> = {
   sample: "Coletar amostra", cache: "Abrir baú de campo", lab: "Entrar no laboratório", clinic: "Entrar na clínica", supply: "Falar com o posto de suprimentos", training: "Usar o pátio de treino",
+  berry: "Colher frutas", herb: "Colher ervas", ore: "Extrair minério", fishing: "Lançar a linha", sign: "Ler a inscrição", lantern: "Acender a lanterna", crystal: "Fazer o cristal ressoar",
 };
+const useReasons: Record<string, string> = { vida_cheia: "A vida já está cheia", sem_efeito: "Nada para curar agora", recarga: "Item em recarga", sem_item: "Item indisponível" };
 
 /** Avisos curtos. Captura só anuncia o desfecho quando a esfera termina de se mover. */
 function notice(r: Run, me?: number): { text: string; tone: string; key: string } | undefined {
@@ -32,13 +38,30 @@ function notice(r: Run, me?: number): { text: string; tone: string; key: string 
     if (e.kind === "escape") return ["O selvagem escapou e a esfera se perdeu", "bad"];
     if (e.kind === "sealed") return ["O guardião sela a relíquia: derrote-o primeiro", "bad"];
     if (e.kind === "sample") return [`Amostra registrada · +${e.amount} de pesquisa`, "good"];
-    if (e.kind === "cache") return [`Baú de campo: ${supply(e.type || "")?.name || "suprimento"}`, "good"];
+    const named = `${item(e.type || "")?.name || "Item"}${(e.amount || 1) > 1 ? ` ×${e.amount}` : ""}`,
+      mine = e.to === me || e.from === me;
+    if (e.kind === "cache") return [`Baú: ${named}`, "good"];
+    if (e.kind === "harvest") return [`Colhido: ${named}`, "good"];
+    if (e.kind === "line" && mine) return ["Linha na água. Espere a boia afundar", "calm"];
+    if (e.kind === "bite" && mine) return ["Fisgou! Puxe agora", "good"];
+    if (e.kind === "line_lost" && mine) return ["A linha voltou vazia", "bad"];
+    if (e.kind === "use" && mine) return [`${item(e.type || "")?.name}${e.amount ? `: +${e.amount} de vida` : ""}`, "good"];
+    if (e.kind === "use_reject" && mine) return [useReasons[e.type || ""] || "Item indisponível", "bad"];
+    if (e.kind === "status" && e.to === me) return [`${effects[e.type as EffectId].name}: ${effects[e.type as EffectId].text}`, effects[e.type as EffectId].good ? "good" : "bad"];
+    if (e.kind === "sign") return ["Registro anotado", "good"];
+    if (e.kind === "lit") return ["Luz acesa", "good"];
+    if (e.kind === "mislit") return ["Ordem errada: as luzes se apagaram", "bad"];
+    if (e.kind === "dormant") return ["Nada responde ainda", "bad"];
+    if (e.kind === "hushed") return ["O eco morreu. Tente de novo", "bad"];
+    if (e.kind === "gate") return ["Um portão se abriu", "good"];
+    if (e.kind === "boss") return [`${stageOf(r)?.boss?.title || "O guardião"} despertou`, "bad"];
+    if (e.kind === "rally") return ["A equipe se reergueu no último portão. Não há outra chance", "bad"];
     if (e.kind === "capture_reject") return [rejections[e.type || ""] || "Captura indisponível", "bad"];
     if (e.kind === "objective") return ["Relíquia registrada · volte ao círculo", "good"];
     if (e.kind === "evolve") return [`Evoluiu para ${names[e.amount || 0] || "nova forma"} nesta expedição`, "good"];
     if (e.kind === "revive") return ["Preparo clínico: a criatura se levantou", "good"];
     if (e.kind === "upgrade" && e.to === me) return [`${e.amount ? "Melhoria" : "Tempo esgotado"}: ${upgradeLabels[e.type as keyof typeof upgradeLabels]}`, "good"];
-    if (e.kind === "pickup") return [e.type === "field_kit" ? "Kit de Primeiros Socorros coletado" : "Esfera de Campo+ coletada", "good"];
+    if (e.kind === "pickup") return [`Coletado: ${named}`, "good"];
   };
   for (let i = r.events.length - 1; i >= 0; i--) {
     const e = r.events[i],
@@ -78,6 +101,19 @@ function Slot({ icon, name, hotkey, cd = 0, max = 1, count, tone, state, title, 
   );
 }
 
+/** Efeitos ativos com nome e tempo restante; a cor só reforça. */
+function Effects({ a, tick }: { a: Actor; tick: number }) {
+  if (!a.effects?.length) return null;
+  return (
+    <ul className="effectRow" aria-label="Efeitos ativos">
+      {a.effects.map((e) => {
+        const d = effects[e.id];
+        return <li key={e.id} className={d.good ? "good" : "bad"} title={d.text}><b>{d.good ? "▲" : "▼"}</b> {d.name}{e.stacks > 1 ? ` ×${e.stacks}` : ""} <i>{Math.max(0, Math.ceil((e.until - tick) / 60))} s</i></li>;
+      })}
+    </ul>
+  );
+}
+
 export function HudRoot({
   run: r, party, active, profile, paused, blocked, remote, tutorialStep, mapOpen, setMapOpen, onPause, onDismissTutorial, onToggleAutoAttack, onTriggerAction, onChooseOffer,
 }: {
@@ -102,6 +138,11 @@ export function HudRoot({
     capturable = !!target && !reason,
     poi = active ? poiNear(r, active) : undefined,
     samples = r.world.pois?.filter((p) => p.kind === "sample") || [];
+  const quest = ventureOf(r),
+    stage = stageOf(r),
+    belt = active ? beltOf(r, active) : [],
+    line = active && r.lines?.[active.id],
+    lanterns = quest?.stages.some((s) => s.kind === "sequence") ? r.venture!.order : [];
   const passive = passiveOf(active?.species || 906),
     offer = remote ? active?.offers?.[0] : undefined,
     tech = techniqueOf(active || { species: 906 }),
@@ -132,6 +173,7 @@ export function HudRoot({
               <div className="xpBar" title={`${r.xp} de ${r.level * 30} XP`}>
                 <i style={{ width: xp + "%" }} />
               </div>
+              <Effects a={active} tick={r.tick} />
               <small className="passiveTag" title={passiveText(passive)}>{passive.title}</small>
             </div>
           </div>
@@ -155,10 +197,11 @@ export function HudRoot({
         {boss && (
           <div className="bossbar" role="status">
             <div className="bossHead">
-              <strong>{names[boss.species] || "Guardião"}</strong>
-              <span>{boss.hp < boss.maxHp / 2 ? "ELITE · em fúria" : "ELITE"}</span>
+              <strong>{boss.encounterId === "venture-boss" && stage?.boss ? stage.boss.title : names[boss.species] || "Guardião"}</strong>
+              <span>{boss.hp < boss.maxHp / 2 ? "Guardião · em fúria" : "Guardião"}</span>
             </div>
-            <div className="bar bossHpTrack"><i style={{ width: Math.max(0, (boss.hp / boss.maxHp) * 100) + "%" }} /></div>
+            <div className="bar bossHpTrack"><i style={{ width: Math.max(0, (boss.hp / boss.maxHp) * 100) + "%" }} />{boss.conquest && <u style={{ left: boss.conquest.maxHp * 100 + "%" }} />}</div>
+            <Effects a={boss} tick={r.tick} />
           </div>
         )}
         {!profile.tutorial && !remote && !r.mode && !paused && !r.choices && hint && (
@@ -180,9 +223,16 @@ export function HudRoot({
         </div>
         <div className="hud goalCard">
           <strong>{!expedition ? ({ training: "Treino livre", survivors: "Defesa de 3 minutos", endless: "Sem fim", bossrush: "Prova dos guardiões" } as Record<string, string>)[r.mode || ""] : research ? place.research : "Controle de selvagens"}</strong>
-          {expedition ? (
+          {stage ? (
+            <div className="stageCard">
+              <p><b>{stage.title}</b></p>
+              {stage.targets && <p>{r.venture!.lit.length} de {stage.targets.length}{r.venture!.deadline ? ` · ${Math.max(0, Math.ceil((r.venture!.deadline - r.tick) / 60))} s` : ""}</p>}
+              {lanterns.length > 0 && stage.kind !== "boss" && <p className="order">Ordem: {lanterns.map((l, i) => (r.venture!.read.includes(`sign-${i + 1}`) ? symbolOf(l) : "?")).join(" → ")}</p>}
+              <p className="fine">{stage.hint}</p>
+            </div>
+          ) : expedition ? (
             <p>
-              {ready ? "Volte ao círculo e extraia" : research ? sealed(r) ? "Derrote o guardião que sela a relíquia" : place.hint : `Derrotados ${Math.min(5, r.defeated)} de 5`}
+              {ready ? "Volte ao círculo e extraia" : research ? sealed(r) && !r.venture ? "Derrote o guardião que sela a relíquia" : place.hint : `Derrotados ${Math.min(5, r.defeated)} de 5`}
               {(ready || research) && (
                 <span className="compass">
                   <i style={{ transform: `rotate(${(Math.atan2(goal.x - (active?.x || 0), -(goal.z - (active?.z || 0))) * 180) / Math.PI}deg)` }}>▲</i>
@@ -193,7 +243,7 @@ export function HudRoot({
           ) : (
             <p>{r.mode === "survivors" ? `${Math.max(0, 180 - Math.floor(r.tick / 60))} s restantes` : r.mode === "bossrush" ? `Onda ${r.wave || 1} de 3` : `Derrotados ${r.defeated}`}</p>
           )}
-          {expedition && samples.length > 0 && <p>Amostras {samples.filter((p) => r.opened?.includes(p.id)).length} de {samples.length} · baú {r.opened?.includes("cache") ? "aberto" : "não achado"}</p>}
+          {expedition && !quest && samples.length > 0 && <p>Amostras {samples.filter((p) => r.opened?.includes(p.id)).length} de {samples.length} · baú {r.opened?.includes("cache") ? "aberto" : "não achado"}</p>}
           {r.pending.length > 0 && <p className="pendingLine"><Icon name="orb" size={14} /> {r.pending.length} a registrar na extração</p>}
         </div>
       </aside>
@@ -211,14 +261,14 @@ export function HudRoot({
       )}
 
       {(poi || atRelic || atExit) && (
-        <div className="prompt"><kbd>{keyLabel(bind.interact)}</kbd>{poi ? poiPrompts[poi.kind] : atRelic ? "Investigar relíquia" : "Iniciar extração"}</div>
+        <div className="prompt"><kbd>{keyLabel(bind.interact)}</kbd>{poi ? (line ? (r.tick >= line.bite ? "Puxar agora!" : "Espere a boia afundar") : poi.kind === "lantern" ? `Acender a lanterna · ${symbolOf(poi.id)}` : poiPrompts[poi.kind]) : atRelic ? "Investigar relíquia" : "Iniciar extração"}</div>
       )}
-      {target && r.mode !== "training" && !target.boss && (target.hp < target.maxHp || capturable) && (
+      {target && r.mode !== "training" && (!target.boss || target.conquest) && (target.hp < target.maxHp || capturable) && (
         <div className={"hud captureCard " + (capturable ? "ready" : "")} aria-label="Captura">
           <Portrait id={target.species} size={34} />
           <div>
             <strong>{names[target.species]}</strong>
-            <div className="bar"><i style={{ width: (target.hp / target.maxHp) * 100 + "%" }} /><u /></div>
+            <div className="bar"><i style={{ width: (target.hp / target.maxHp) * 100 + "%" }} /><u style={{ left: (target.conquest?.maxHp ?? 0.7) * 100 + "%" }} /></div>
             <small>{capturable ? <><kbd>{keyLabel(bind.capture)}</kbd> {captureChance(target) === 1 ? "Captura garantida" : `Chance de ${Math.round(captureChance(target) * 100)}%`}</> : rejections[reason || ""]}</small>
           </div>
         </div>
@@ -234,6 +284,19 @@ export function HudRoot({
         <span className="barSplit" />
         <Slot icon="interact" name="Interagir" hotkey={keyLabel(bind.interact)} state={poi || atRelic || atExit ? "highlight" : "muted"} title="Coletar, abrir, investigar ou extrair" onUse={() => onTriggerAction("interact")} />
         <Slot icon="orb" name="Capturar" hotkey={keyLabel(bind.capture)} count={r.balls} state={capturable ? "highlight" : "muted"} title="Selvagem a até 5,5 m com 70% de vida ou menos" onUse={() => onTriggerAction("capture")} />
+        {belt.length > 0 && <span className="barSplit" />}
+        {belt.map((slot, i) => {
+          const d = item(slot.item)!,
+            why = active && useProblem(r, active, slot.item),
+            action = `item${i + 1}` as HudAction & keyof typeof bind;
+          return (
+            <button key={slot.item} type="button" className={"actionSlot itemSlot " + (why ? "muted" : "")} title={`${d.name}: ${d.description}`} aria-label={`${d.name} · ${keyLabel(bind[action])} · ${slot.quantity} restantes`} onClick={(e) => { e.currentTarget.blur(); onTriggerAction(action); }}>
+              <span className="slotFace"><ItemIcon id={slot.item} size={44} /><i className="slotCount">{slot.quantity}</i></span>
+              <kbd>{keyLabel(bind[action])}</kbd>
+              <strong>{d.name.replace(/^(Fruta|Tônico de|Tônico|Infusão de) /, "")}</strong>
+            </button>
+          );
+        })}
         <div className="actionUtils">
           <button type="button" className={"utilBtn " + (profile.settings.autoAttack ? "on" : "")} aria-pressed={profile.settings.autoAttack} onClick={(e) => { e.currentTarget.blur(); onToggleAutoAttack(); }}>
             {profile.settings.autoAttack ? "Auto: ON" : "Auto: OFF"}

@@ -131,6 +131,20 @@ describe("API e PostgreSQL real", () => {
       expect((await act(bad)).statusCode).toBe(400);
     expect((await act({ type: "carry", item: "field_kit", quantity: 2 })).statusCode).toBe(200);
 
+    // Compra e venda disputadas: ninguém vende o que já saiu, e o resgate paga uma vez.
+    const stock = await read(),
+      sales = await Promise.all(Array.from({ length: 4 }, () => act({ type: "sell", item: "field_kit", quantity: 2 })));
+    expect(sales.filter((r) => r.statusCode === 200)).toHaveLength(1);
+    expect((await read()).credits).toBe(stock.credits + 24);
+    const claims = await Promise.all(Array.from({ length: 4 }, () => act({ type: "claim", achievement: "first_expedition" })));
+    expect(claims.filter((r) => r.statusCode === 200)).toHaveLength(1);
+    expect((await read()).credits).toBe(stock.credits + 34);
+    expect((await act({ type: "buy", item: "sitrus_berry", quantity: 1 })).statusCode).toBe(200);
+    expect((await act({ type: "buy", item: "lum_berry" })).json().error).toContain("Capítulo 2");
+    expect((await read()).dex[930]).toMatchObject({ caught: 2, registered: true });
+    expect((await act({ type: "buy", item: "field_kit", quantity: 1 })).statusCode).toBe((await read()).inventory.field_kit ? 200 : 400);
+    await pool.query("UPDATE profiles SET progress=jsonb_set(progress,'{inventory}','{\"field_kit\":2}') WHERE user_id=$1", [user]);
+
     // Partida em grupo: debita uma vez por sessão e devolve só o que não foi concluído.
     const run = randomUUID();
     await Promise.all([1, 2, 3].map(() => progressRepo.departAll(run, [user], "expedition")));

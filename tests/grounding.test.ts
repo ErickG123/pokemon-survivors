@@ -41,18 +41,14 @@ describe("apoio dos sprites", () => {
   });
   it("valida todas as âncoras por direção e quadro", () => {
     for (const s of Object.values(sprites.species))
-      for (const a of Object.values(s.animations)) {
+      for (const a of Object.values(s.animations) as { frames: number; width: number; height: number; durations: number[]; anchors: number[][][] }[]) {
         expect(a.anchors).toHaveLength(8);
         expect(a.durations).toHaveLength(a.frames);
         for (const row of a.anchors) {
           expect(row).toHaveLength(a.frames);
           for (const p of row) {
-            expect(p.x).toBeGreaterThanOrEqual(0);
-            expect(p.x).toBeLessThanOrEqual(a.width);
-            expect(p.y).toBeGreaterThanOrEqual(0);
-            expect(p.y).toBeLessThanOrEqual(a.height);
-            expect(p.width).toBeGreaterThan(0);
-            expect(p.height).toBeGreaterThan(0);
+            const [x, y, width, height] = p;
+            expect(x >= 0 && x <= a.width && y >= 0 && y <= a.height && width > 0 && height > 0).toBe(true);
           }
         }
       }

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { venture } from "../../packages/game-content/src/ventures";
 
 /** Multiplicador de prazos para máquinas sem GPU: QA_SLOW=4 pnpm test:e2e. Não altera nenhuma asserção. */
 export const slow = Math.max(1, Number(process.env.QA_SLOW || 1));
@@ -17,6 +18,10 @@ export type DebugState = {
   contract: "research" | "defense";
   guarded?: boolean;
   opened?: string[];
+  cast?: number[];
+  belts?: Record<number, Record<string, number>>;
+  venture?: { id: string; stage: number; lit: string[]; order: string[]; read: string[] };
+  blasts?: { x: number; z: number; r: number }[];
   attempts?: { target: number }[];
   pending: number[];
   shots?: { team: string; x: number; z: number }[];
@@ -27,6 +32,7 @@ export type DebugState = {
     spawn: { x: number; z: number };
     objective: { x: number; z: number };
     exit: { x: number; z: number };
+    anchors?: Record<string, { x: number; z: number }>;
     colliders: { x: number; z: number; r: number; kind: string }[];
     paths?: { points: { x: number; z: number }[]; width: number }[];
   };
@@ -45,6 +51,7 @@ export type DebugState = {
     windup: number;
     containedUntil?: number;
     capturable?: boolean;
+    conquest?: { maxHp: number };
   }[];
   result?: {
     id: string;
@@ -120,7 +127,7 @@ export async function startExpedition(
   if (options?.addMember) {
     await page.getByRole("button", { name: options.addMember }).click();
   }
-  await page.getByRole("button", { name: /Entrar na floresta|Partir para/ }).click();
+  await page.getByRole("button", { name: /Partir para|Ir à praça|Entrar no|Subir a|Descer à/ }).click();
   await expect(page.getByLabel("Barra de ações")).toBeVisible();
 }
 
@@ -148,6 +155,20 @@ export const waypoint = (page: Page, to: { x: number; z: number }) =>
 export async function abandon(page: Page) {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Abandonar e ver resultado" }).click();
+  await page.getByRole("button", { name: /Voltar à base/ }).click();
+}
+
+/** Entra no jogo com um save importado pela própria tela de configurações, como qualquer jogador faria. */
+export async function importSave(page: Page, patch: Record<string, unknown>) {
+  const save = {
+    version: 1, credits: 0, research: 0, collection: [906, 909, 912], team: [906, 909, 912], history: [], trained: [], tutorial: true, campaignFlags: [], completedMissions: [],
+    discoveries: [], lessonsCompleted: [], inventory: {}, achievements: [], rosterMeta: {}, settings: { volume: 0, quality: "low" }, ...patch,
+  };
+  await page.goto("/");
+  await page.locator('canvas[data-world-ready="forest"]').waitFor();
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.locator('input[type="file"]').setInputFiles({ name: "qa.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(save)) });
+  await page.waitForTimeout(300);
   await page.getByRole("button", { name: /Voltar à base/ }).click();
 }
 
@@ -194,8 +215,14 @@ export async function play(page: Page, plan: Plan = {}): Promise<DebugState | nu
       stop = r.world.pois?.find((p) => plan.visit?.includes(p.id) && !r.opened?.includes(p.id));
     const done = r.contract === "research" ? r.progress > 0 : r.defeated >= 5;
     const prey = plan.capture && !r.attempts?.length && !r.pending.length ? foes.find((a) => !a.boss && a.capturable !== false && a.hp <= a.maxHp * 0.7) : undefined;
-    const goal = stop || prey || (done ? r.world.exit : r.contract === "defense" ? foe || r.world.objective : r.guarded && boss ? boss : r.world.objective);
-    const near = goal === foe || goal === boss ? 3 : goal === prey ? 4 : 1.7,
+    // Incursão: a etapa em curso decide o próximo passo. O roteiro vem do conteúdo, como o texto do HUD.
+    const stage = venture(r.venture?.id)?.stages[r.venture!.stage],
+      wanted = stage?.kind === "sequence" ? r.venture!.order[r.venture!.lit.length] : stage?.targets?.find((t) => !r.venture!.lit.includes(t)),
+      mark = r.world.pois?.find((p) => p.id === wanted),
+      lair = stage?.boss && (stage.boss.at === "objective" ? r.world.objective : r.world.anchors![stage.boss.at]),
+      special = plan.capture ? foes.find((a) => a.conquest && a.hp <= a.maxHp * a.conquest.maxHp) : undefined;
+    const goal = stop || special || mark || (stage && boss) || lair || prey || (done ? r.world.exit : r.contract === "defense" ? foe || r.world.objective : r.guarded && boss ? boss : r.world.objective);
+    const near = goal === foe || goal === boss ? 3 : goal === prey || goal === special ? 4 : goal === mark ? 2 : 1.7,
       to = await waypoint(page, goal),
       next = new Set<string>();
     if (r.phase !== "extracting" && gap(me, goal) > near) {
@@ -210,13 +237,15 @@ export async function play(page: Page, plan: Plan = {}): Promise<DebugState | nu
       await page.waitForTimeout(Math.max(50, (gap(me, to) / 5) * 700));
       await move(new Set());
     }
-    if (prey && gap(me, prey) < 5) await page.keyboard.press("KeyR");
+    if ((prey && gap(me, prey) < 5) || (special && !r.attempts?.length && gap(me, special) < 5)) await page.keyboard.press("KeyR");
     else if (foe && gap(foe, me) < 7) {
       const at = await projectPoint(page, foe.x, foe.z),
         size = page.viewportSize()!;
       if (at.x > 0 && at.x < size.width && at.y > 0 && at.y < size.height) await page.mouse.move(at.x, at.y);
       if (me.skillCd === 0 && !(plan.capture && !r.pending.length && foe.hp < foe.maxHp)) await page.keyboard.press("Digit1");
-      if (foes.some((a) => a.windup > 0 && gap(a, me) < 5) || r.shots?.some((s) => s.team === "wild" && gap(s, me) < 4)) await page.keyboard.press("Space");
+      if (foes.some((a) => a.windup > 0 && gap(a, me) < 5) || r.shots?.some((s) => s.team === "wild" && gap(s, me) < 4) || r.blasts?.some((b) => gap(b, me) < b.r + 0.4)) await page.keyboard.press("Space");
+      const berry = Object.keys(r.belts?.[1] || {}).indexOf("oran_berry");
+      if (berry >= 0 && me.hp < me.maxHp * 0.5) await page.keyboard.press(["KeyZ", "KeyX", "KeyC", "KeyV"][berry]);
       if (me.hp < me.maxHp * 0.35 && r.swapCd === 0) await page.keyboard.press("KeyE");
     }
     if (gap(me, goal) < 2.6 && goal !== foe && goal !== prey && r.phase !== "extracting" && Date.now() - lastInteract > 500) {

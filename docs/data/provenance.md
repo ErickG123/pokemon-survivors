@@ -1,7 +1,13 @@
 # Dados e proveniência
 
-O catálogo local em packages/game-content/data/catalog.json é uma fotografia da PokéAPI. tools/import-catalog.mjs registra a importação. Dados de referência e balanceamento próprio ficam separados em packages/game-content/src/index.ts.
+| Arquivo | Origem | Ferramenta |
+|---|---|---|
+| `packages/game-content/data/sprites.json`, `sprite-index.json`, `credits.json`, `sprite-coverage.json` | PMD SpriteCollab, revisão fixa | `pnpm sprites:import` |
+| `packages/game-content/data/reference.json`, `reference-manifest.json` | PokéAPI, pelo espelho oficial `PokeAPI/api-data`, revisão fixa | `pnpm reference:import` |
+| `packages/game-content/data/types.json` | PokéAPI, relações de dano por tipo | herdado do catálogo da V1 |
 
-O importador tools/import-sprites.mjs usa a revisão fixada do PMD SpriteCollab. Ele verifica créditos de cada animação, preserva os PNG e grava hashes, dimensões e âncoras extraídas das sombras de origem. Os créditos exibidos na ajuda vêm de credits.json. A licença das contribuições não transfere direitos sobre Pokémon.
+Rode os sprites antes dos dados: o elenco é definido pelos sprites. As duas ferramentas usam cache em `.cache/` e repetem o mesmo resultado. O relatório de cobertura está em [Dados importados da V8](../qa/v8/import.md).
 
-Não há consulta externa durante gameplay. Atualizações de catálogo e sprites são operações explícitas de desenvolvimento e exigem revisão de direitos e testes qa:sprites.
+O importador de sprites confere o crédito de cada animação, recusa o que não tem licença comunitária, preserva os PNG e grava hashes, dimensões e âncoras tiradas da sombra de origem. A licença das contribuições não transfere direitos sobre Pokémon.
+
+Não há consulta externa durante o jogo. Atualizar é operação de desenvolvimento e exige revisão de direitos, `pnpm qa:sprites` e os testes.

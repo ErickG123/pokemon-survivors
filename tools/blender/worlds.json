@@ -40,5 +40,23 @@
     "seed": 45678,
     "public": "observatory",
     "manifest": "observatory"
+  },
+  {
+    "biome": "memorial",
+    "seed": 20001,
+    "public": "memorial",
+    "manifest": "memorial"
+  },
+  {
+    "biome": "veil",
+    "seed": 30001,
+    "public": "veil",
+    "manifest": "veil"
+  },
+  {
+    "biome": "echo",
+    "seed": 40001,
+    "public": "echo",
+    "manifest": "echo"
   }
 ]

@@ -16,15 +16,22 @@ test("P139 — campanha completa, do Cap. 1 ao Cap. 5, em sequência e no mesmo 
       expect(++tries, `${chapter}: tentativas`).toBeLessThanOrEqual(5);
       await page.getByRole("button", { name: new RegExp(chapter.replace(".", "\\.")) }).click();
       // O que sobrou de créditos vira preparo, como faria quem acabou de perder.
-      await page.getByRole("tab", { name: "Base & Serviços" }).click();
+      await page.getByRole("tab", { name: "Serviços" }).click();
+      await page.getByRole("button", { name: "Enfermeiro Caio" }).click();
       const prep = page.getByRole("button", { name: /Fazer preparo/ });
       if (await prep.isEnabled()) await prep.click();
-      const kit = page.getByRole("button", { name: "25 créd." });
-      for (let n = 0; n < 3 && (await kit.isEnabled()); n++) await kit.click();
+      await page.getByRole("button", { name: "Marta" }).click();
+      for (const [item, times] of [["Fruta Oran", 4], ["Kit de Primeiros Socorros", 3]] as const) {
+        await page.getByRole("option", { name: new RegExp(item) }).click();
+        const buy = page.getByRole("button", { name: `Comprar ${item}` });
+        for (let n = 0; n < times && (await buy.isEnabled()); n++) await buy.click();
+      }
       await page.getByRole("tab", { name: "Expedição" }).click();
-      const more = page.getByRole("button", { name: "Levar mais: Kit de Primeiros Socorros" });
-      while ((await more.count()) && (await more.isEnabled())) await more.click();
-      await page.getByRole("button", { name: /Entrar na floresta|Partir para/ }).click();
+      for (const item of ["Kit de Primeiros Socorros", "Fruta Oran"]) {
+        const more = page.getByRole("button", { name: `Levar mais: ${item}` });
+        while ((await more.count()) && (await more.isEnabled())) await more.click();
+      }
+      await page.getByRole("button", { name: /Partir para|Ir à praça|Entrar no|Subir a|Descer à/ }).click();
       await expect(page.getByLabel("Barra de ações")).toBeVisible();
       expect((await getDebugState(page))!.world.seed).toBe(seed);
       await play(page);

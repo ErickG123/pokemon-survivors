@@ -21,17 +21,18 @@ test("FULL CAMPAIGN PLAYTHROUGH — perfil novo, base, Cap. 1 completo, extraç�
   await page.locator('canvas[data-world-ready="forest"]').waitFor();
   await page.getByRole("button", { name: "Iniciar expedição" }).click();
 
-  await page.getByRole("tab", { name: "Base & Serviços" }).click();
+  await page.getByRole("tab", { name: "Serviços" }).click();
   await page.getByRole("button", { name: "Dra. Helena" }).click();
   await expect(page.getByText(/Coordenadora da Base Âmbar/)).toBeVisible();
   // Sem créditos, a clínica recusa e diz por quê.
+  await page.getByRole("button", { name: "Enfermeiro Caio" }).click();
   await expect(page.getByRole("button", { name: /Fazer preparo/ })).toBeDisabled();
 
   // 2. Selecionar Missão Cap. 1 + Equipe + Entrar
   await page.getByRole("tab", { name: "Expedição" }).click();
   await page.getByRole("button", { name: /Cap\. 1 · Sinal na Clareira/ }).click();
   await page.getByRole("button", { name: "Fuecoco" }).click();
-  await page.getByRole("button", { name: /Entrar na floresta/ }).click();
+  await page.getByRole("button", { name: /Partir para a Floresta/ }).click();
   await expect(page.getByLabel("Barra de ações")).toBeVisible();
 
   // 3. Playthrough real até objetivo -> extração (sem manipulação de estado)

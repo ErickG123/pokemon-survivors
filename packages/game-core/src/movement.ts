@@ -1,6 +1,29 @@
 import { submerged } from "./grounding";
 import { distance, type Point, type World } from "./types";
 
+/** Sólidos por quadrado de 2 m, guardados pela própria lista: abrir um portão troca a lista e refaz o índice. */
+const CELL = 2,
+  REACH = 0.6;
+type Index = { size: number; cells: Map<number, World["colliders"]> };
+const indexes = new WeakMap<World["colliders"], Index>();
+const cellOf = (i: number, j: number) => (i + 512) * 1024 + j + 512;
+const NONE: World["colliders"] = [];
+function around(list: World["colliders"], p: Point) {
+  let index = indexes.get(list);
+  if (!index || index.size !== list.length) {
+    index = { size: list.length, cells: new Map() };
+    for (const c of list)
+      for (let i = Math.floor((c.x - c.r - REACH) / CELL); i <= Math.floor((c.x + c.r + REACH) / CELL); i++)
+        for (let j = Math.floor((c.z - c.r - REACH) / CELL); j <= Math.floor((c.z + c.r + REACH) / CELL); j++) {
+          const at = index.cells.get(cellOf(i, j));
+          if (at) at.push(c);
+          else index.cells.set(cellOf(i, j), [c]);
+        }
+    indexes.set(list, index);
+  }
+  return index.cells.get(cellOf(Math.floor(p.x / CELL), Math.floor(p.z / CELL))) || NONE;
+}
+
 export function walkable(w: World, p: Point, r = 0.45) {
   const [a, b, c, d] = w.bounds;
   return (
@@ -10,7 +33,7 @@ export function walkable(w: World, p: Point, r = 0.45) {
     p.x <= b - r &&
     p.z >= c + r &&
     p.z <= d - r &&
-    !w.colliders.some((o) => distance(o, p) < o.r + r) &&
+    !(r <= REACH ? around(w.colliders, p) : w.colliders).some((o) => distance(o, p) < o.r + r) &&
     !submerged(w, p, r)
   );
 }
@@ -64,7 +87,7 @@ export function moveActor(w: World, a: Point, v: Point, dt: number, r = 0.45) {
 }
 
 /** Sólidos altos o bastante para barrar visão e projétil. A base da relíquia e cercas baixas não barram. */
-export const blocks = (c: World["colliders"][number]) => c.r >= 0.5 && c.kind !== "relic";
+export const blocks = (c: World["colliders"][number]) => c.r >= 0.5 && c.kind !== "relic" && c.kind !== "low";
 
 /** Linha de visão entre dois pontos; o sólido em que um deles encosta não conta. */
 export function sees(w: World, a: Point, b: Point) {

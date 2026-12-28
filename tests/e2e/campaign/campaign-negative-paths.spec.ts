@@ -11,7 +11,7 @@ test("P121 — abandonar expedição de campanha não desbloqueia Cap. 2 nem con
   await expect(page.getByRole("button", { name: /Cap\. 2/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: /Cap\. 1 · Sinal na Clareira/ }).click();
-  await page.getByRole("button", { name: /Entrar/ }).click();
+  await page.getByRole("button", { name: /Partir para a Floresta/ }).click();
   await expect(page.getByLabel("Barra de ações")).toBeVisible();
 
   // Pausar e abandonar sem completar objetivo

@@ -87,7 +87,7 @@ try {
   await page.locator('input[type="file"]').setInputFiles({ name: "qa.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(save)) });
   await page.getByRole("button", { name: /Voltar à base/ }).click();
   await shot("00-prep");
-  for (const t of ["Base & Serviços", "Bolsa & Conquistas", "Desafios"]) { await page.getByRole("tab", { name: t }).click(); await shot("00-prep-" + t.split(" ")[0]); }
+  for (const t of ["Serviços", "Bolsa", "Desafios"]) { await page.getByRole("tab", { name: t }).click(); await shot("00-prep-" + t.split(" ")[0]); }
   for (const b of ["Coleção", "Manual"]) { await page.getByRole("button", { name: b, exact: true }).click(); await shot("00-" + b); await page.getByRole("button", { name: /Voltar à base/ }).click(); }
   for (const name of wanted) {
     current = name;

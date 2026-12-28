@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import credits from "../../../../packages/game-content/data/credits.json";
-import { names } from "../../../../packages/game-content/src/index";
 import { lessons } from "../../../../packages/game-content/src/lessons";
 import {
   searchManual,
@@ -136,14 +135,12 @@ export function FieldManual({
             Protótipo experimental não oficial, para estudo não comercial. Dados
             de referência da PokéAPI.
           </p>
-          {Object.entries(credits).map(([id, c]) => (
-            <p key={id}>
-              {names[Number(id)]} · {c.authors.join(", ")} ·{" "}
-              <a href={c.source}>Fonte</a>
-            </p>
-          ))}
           <p>
-            Contribuições sob{" "}
+            Sprites e retratos: comunidade do <a href={credits.source}>SpriteCollab</a>, na revisão indicada no link. Cada autor e o número de espécies em que trabalhou:
+          </p>
+          <p>{Object.entries(credits.authors as Record<string, number[]>).map(([name, ids]) => `${name} (${ids.length})`).join(" · ")}</p>
+          <p>
+            Contribuições sob termos do PMDCollab (crédito e uso sem fins lucrativos) ou{" "}
             <a href="https://creativecommons.org/licenses/by-nc/4.0/">
               CC BY-NC 4.0
             </a>

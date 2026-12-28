@@ -46,9 +46,16 @@ class World:
         self.seed = seed
         self.colliders, self.decks, self.landmarks, self.decals = [], [], [], []
         self.spec = {}
+        self.pois, self.gates, self.anchors, self.hazards = [], [], {}, []
+        self.exit, self.indoor = EXIT, False
         self.objective = (3.5, -16)
         self.pedestal = 1.5  # lado da base da relíquia; define também o colisor
         self.make_kit = k_factory
+
+    lake = staticmethod(lambda *a: blob_lake(*a))
+
+    def vegetate(self, *a):
+        vegetate(self, *a)
 
     # -- registro ------------------------------------------------------------
     def begin(self, **spec):
@@ -163,7 +170,7 @@ class World:
 
     def plinths(self, color, moss=None):
         """Marcos do círculo de extração; o anel ativo é desenhado pelo renderer conforme o estado."""
-        ex, ez = EXIT
+        ex, ez = self.exit
         for k in range(6):
             a = k * math.tau / 6 + math.pi / 6
             x, z = ex + math.cos(a) * 2.75, ez + math.sin(a) * 2.35
@@ -861,4 +868,6 @@ def armillary(w, x, z):
     w.mark(x, z, "armillary")
 
 
-WORLDS = {"forest": forest, "canopy": canopy, "autumn": autumn, "coast": coast, "base": base, "caldera": caldera, "observatory": observatory}
+from dungeons import echo, memorial, veil  # noqa: E402
+
+WORLDS = {"forest": forest, "canopy": canopy, "autumn": autumn, "coast": coast, "base": base, "caldera": caldera, "observatory": observatory, "memorial": memorial, "veil": veil, "echo": echo}

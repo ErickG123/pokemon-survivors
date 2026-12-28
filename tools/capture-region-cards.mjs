@@ -10,10 +10,13 @@ const shots = [
   ["base-ambar", /Base Âmbar \(Segura\)/, -3, -2.5, 0.66],
   ["caldera", /Vila da Caldeira/, 1.5, -10.5, 0.72],
   ["observatory", /Observatório Esquecido/, 0, -16.5, 0.72],
+  ["memorial", /Memorial das Lanternas/, -3, -20.5, 0.6],
+  ["veil", /Torre do Véu/, -3, -21, 0.66],
+  ["echo", /Gruta dos Ecos/, -3, 1, 0.56],
 ];
 const save = {
   version: 1, credits: 0, research: 0, collection: [906], team: [906], history: [], trained: [], tutorial: true,
-  campaignFlags: ["ch1_cleared", "ch2_cleared", "ch3_cleared", "ch4_cleared"], completedMissions: [], discoveries: [], lessonsCompleted: [],
+  campaignFlags: ["ch1_cleared", "ch2_cleared", "ch3_cleared", "ch4_cleared", "ch5_cleared", "memorial_cleared", "veil_cleared"], completedMissions: [], discoveries: [], lessonsCompleted: [],
   inventory: {}, achievements: [], rosterMeta: {}, settings: { volume: 0 },
 };
 await mkdir("apps/web/public/regions", { recursive: true });
@@ -26,7 +29,7 @@ await page.locator('input[type="file"]').setInputFiles({ name: "qa.json", mimeTy
 await page.getByRole("button", { name: /Voltar à base/ }).click();
 for (const [file, name, x, z, zoom] of shots) {
   await page.getByRole("button", { name }).first().click();
-  await page.getByRole("button", { name: /Entrar na|Partir/ }).click();
+  await page.getByRole("button", { name: /Entrar n|Partir|Ir à|Subir|Descer/ }).click();
   await page.getByLabel("Barra de ações").waitFor({ state: "attached" });
   await page.evaluate((at) => window.__expeditionsDebug.inspect(at), { x, z, zoom });
   const hide = await page.addStyleTag({ content: ".hudRoot,.hitLayer{visibility:hidden}" });

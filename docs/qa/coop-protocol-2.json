@@ -1,15 +1,15 @@
 {
-  "date": "2026-12-28T01:42:40.829Z",
+  "date": "2026-12-28T03:26:24.026Z",
   "clients": 2,
-  "maxSnapshotBytes": 27827,
+  "maxSnapshotBytes": 10416,
   "first": {
     "seed": 12345,
-    "seconds": 22,
-    "ticks": 1320,
+    "seconds": 21,
+    "ticks": 1308,
     "balls": 5,
     "reconnected": true,
     "concurrentCapture": {
-      "target": 6,
+      "target": 5,
       "attempts": 2,
       "captures": 1,
       "throws": 1,
@@ -18,25 +18,28 @@
     },
     "picks": [
       [
-        "power"
+        "power",
+        "speed"
       ],
       [
-        "power"
+        "range",
+        "range"
       ]
     ],
     "upgrades": [
       {
-        "power": 1
+        "power": 1,
+        "speed": 1
       },
       {
-        "power": 1
+        "range": 2
       }
     ]
   },
   "second": {
     "seed": 12346,
-    "seconds": 34,
-    "ticks": 2076,
+    "seconds": 28,
+    "ticks": 1728,
     "balls": 7,
     "picks": [
       [
@@ -59,9 +62,25 @@
       }
     ]
   },
+  "venture": {
+    "seconds": 37,
+    "order": [
+      "lantern-3",
+      "lantern-1",
+      "lantern-2"
+    ],
+    "opened": [
+      "gate-1"
+    ],
+    "seen": [
+      17,
+      9
+    ]
+  },
+  "concurrentClaims": 5,
   "refusedInvalidRequests": 4,
   "ineligibleGuest": {
     "flags": [],
-    "credits": 34
+    "credits": 32
   }
 }

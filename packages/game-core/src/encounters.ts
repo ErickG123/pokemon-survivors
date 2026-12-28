@@ -1,22 +1,27 @@
 import {
   authorizeExclusive,
-  normalEncounters,
+  entriesOf,
+  exclusiveSpecies,
   selectNormal,
   type EncounterContext,
   type Rarity,
+  type Zone,
 } from "../../game-content/src/encounters";
+import { riskOf } from "../../game-content/src/foes";
 import { toughen } from "./foes";
-import { walkable } from "./movement";
+import { openSpot, walkable } from "./movement";
 import {
   distance,
   emit,
   makeActor,
   random,
+  type Actor,
   type Point,
   type Run,
 } from "./types";
 
 export function environment(r: Run) {
+  if (r.world.indoor) return { night: 0.62, rain: false };
   const phase = (r.tick % 21600) / 21600;
   return {
     night: Math.max(0, Math.sin((phase - 0.25) * Math.PI * 2)),
@@ -24,17 +29,18 @@ export function environment(r: Run) {
   };
 }
 
-export function encounterContext(r: Run, p: Point): EncounterContext {
+export function encounterContext(r: Run, p: Point, zone?: Zone): EncounterContext {
   const env = environment(r);
   const biome = r.world.biome || "unknown";
   return {
     biome,
-    zone:
-      biome === "coast" && p.x >= 8
+    risk: riskOf(r.world.layout),
+    zone: zone ||
+      (biome === "coast" && p.x >= 8
         ? "shore"
         : p.z < 0 && biome === "forest"
           ? "grove"
-          : "trail",
+          : "trail"),
     weather: env.rain ? "rain" : "clear",
     time: env.night > 0.5 ? "night" : "day",
     mode: r.mode || "expedition",
@@ -57,7 +63,7 @@ function addEncounter(
   rarity: Rarity,
   capturable: boolean,
   boss = false,
-) {
+): Actor {
   const next = Math.max(...r.actors.map((a) => a.id)) + 1;
   const a = makeActor(next, species, "wild", p, boss);
   Object.assign(a, { encounterId: id, spawnReason: id, rarity, capturable });
@@ -69,13 +75,13 @@ function addEncounter(
     tick: r.tick,
   };
   emit(r, { kind: "spawn", from: next, at: { ...p }, type: id });
-  return true;
+  return a;
 }
 
-export function spawnNormal(r: Run, p: Point) {
+export function spawnNormal(r: Run, p: Point, zone?: Zone) {
   if (!spawnSpace(r, p)) return false;
-  const ctx = encounterContext(r, p);
-  const eligible = normalEncounters.filter((e) => {
+  const ctx = encounterContext(r, p, zone);
+  const open = entriesOf(r.cast).filter((e) => {
     const history = r.encounterHistory?.["fauna-" + e.species];
     return (
       r.actors.filter(
@@ -84,17 +90,28 @@ export function spawnNormal(r: Run, p: Point) {
       (!history || r.tick - history.tick >= e.cooldown * 60)
     );
   });
-  const entry = selectNormal(ctx, random(r), eligible);
-  return entry
-    ? addEncounter(
-        r,
-        entry.species,
-        p,
-        "fauna-" + entry.species,
-        entry.rarity,
-        entry.capturable,
-      )
-    : false;
+  const entry = selectNormal(ctx, random(r), open);
+  if (!entry) return false;
+  addEncounter(r, entry.species, p, "fauna-" + entry.species, entry.rarity, entry.capturable);
+  return true;
+}
+
+/** Grupo fixo de uma sala. São criaturas comuns: podem ser capturadas como qualquer outra. */
+export function spawnPack(r: Run, species: number, at: Point, n: number) {
+  for (let i = 0; i < n; i++) {
+    const t = i * 2.4,
+      p = openSpot(r.world, { x: at.x + Math.cos(t) * i * 2.6, z: at.z + Math.sin(t) * i * 2.6 });
+    addEncounter(r, species, p, "pack-" + species, "uncommon", true);
+  }
+}
+/** Chefe de incursão: espécie e lugar vêm da etapa em curso, nunca de um sorteio. */
+export function spawnBoss(r: Run, species: number, at: Point, conquest?: Actor["conquest"]): Actor | undefined {
+  const p = openSpot(r.world, at),
+    ok = authorizeExclusive({ id: "venture-boss", species, boss: species, mode: r.mode || "expedition", location: "anchor", gate: "stage", gateSatisfied: !!r.venture, appearances: r.encounterHistory?.["venture-boss"]?.count || 0, elapsed: 0 });
+  if (!ok) return;
+  const a = addEncounter(r, species, p, "venture-boss", "exclusive", !!conquest, true);
+  if (conquest) a.conquest = conquest;
+  return a;
 }
 
 export function spawnExclusive(
@@ -105,7 +122,8 @@ export function spawnExclusive(
   gate: string,
   gateSatisfied: boolean,
 ) {
-  const species = id === "training-target" ? 930 : 900;
+  const species = exclusiveSpecies(id, r.world.layout || "forest");
+  if (!species) return false;
   const history = r.encounterHistory?.[id];
   const validLocation =
     location === "objective"
@@ -120,7 +138,7 @@ export function spawnExclusive(
   const definition = authorizeExclusive({
     id,
     species,
-    biome: r.world.biome || "unknown",
+    layout: r.world.layout || "forest",
     mode: r.mode || "expedition",
     location,
     gate,
@@ -129,7 +147,7 @@ export function spawnExclusive(
     elapsed: history ? (r.tick - history.tick) / 60 : 0,
   });
   if (!definition || !spawnSpace(r, p)) return false;
-  return addEncounter(
+  return !!addEncounter(
     r,
     species,
     p,

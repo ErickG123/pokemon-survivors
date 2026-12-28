@@ -1,3 +1,4 @@
+import { species } from "../../game-content/src/index";
 import { newProgress, repairProgress, settle, type Progress, type RunResult } from "./progress";
 export * from "./progress";
 export const defaultBindings = {
@@ -11,6 +12,10 @@ export const defaultBindings = {
   capture: "KeyR",
   next: "KeyE",
   previous: "KeyQ",
+  item1: "KeyZ",
+  item2: "KeyX",
+  item3: "KeyC",
+  item4: "KeyV",
 };
 export type Settings = {
   bindings: typeof defaultBindings;
@@ -49,6 +54,17 @@ export function newProfile(): Profile {
     lessonsCompleted: [],
   };
 }
+/** Ação nova em save antigo: se a tecla padrão já estiver em uso, recebe a primeira livre em vez de invalidar o perfil. */
+function mergeBindings(saved: Partial<typeof defaultBindings> = {}) {
+  const used = new Set(Object.values(saved)),
+    out = { ...defaultBindings, ...saved };
+  for (const k of Object.keys(defaultBindings) as (keyof typeof defaultBindings)[]) {
+    if (saved[k]) continue;
+    if (used.has(out[k])) out[k] = ["KeyB", "KeyN", "KeyM", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL"].find((c) => !used.has(c)) || out[k];
+    used.add(out[k]);
+  }
+  return out;
+}
 const validNumber = (n: unknown): n is number =>
   typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
 export function validateProfile(value: unknown): Profile {
@@ -69,7 +85,7 @@ export function validateProfile(value: unknown): Profile {
     throw new Error("Versão ou dados inválidos");
   if (
     p.collection.some((x) => !validNumber(x)) ||
-    p.trained.some((x) => ![906, 909, 912].includes(x))
+    p.trained.some((x) => !species(x))
   )
     throw new Error("Coleção inválida");
   if (
@@ -78,7 +94,7 @@ export function validateProfile(value: unknown): Profile {
     new Set(p.team).size !== p.team.length ||
     p.team.some(
       (x) =>
-        ![906, 909, 912, 900, 902, 930].includes(x) ||
+        !species(x) ||
         !p.collection!.includes(x),
     )
   )
@@ -99,7 +115,7 @@ export function validateProfile(value: unknown): Profile {
   const settings = {
     ...defaults,
     ...p.settings,
-    bindings: { ...defaultBindings, ...p.settings.bindings },
+    bindings: mergeBindings(p.settings.bindings),
   };
   const keys = Object.values(settings.bindings);
   if (

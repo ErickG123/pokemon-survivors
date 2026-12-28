@@ -21,7 +21,7 @@ test("Modos alternativos — Treino, Defesa (Survivors), Sem fim (Endless) e Gua
     const state = await getDebugState(page);
     expect(state?.mode).toBe(modeId);
     if (modeId === "bossrush") {
-      await expect(page.getByText(/ELITE/)).toBeVisible();
+      await expect(page.locator(".bossbar").getByText("Guardião")).toBeVisible();
     }
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Abandonar e ver resultado" }).click();

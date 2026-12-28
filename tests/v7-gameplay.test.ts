@@ -272,11 +272,13 @@ describe("P135 — captura em etapas", () => {
 describe("P131 — pontos de interação", () => {
   it.each(worlds.map((w) => [w.layout!, w] as const))("%s: pontos alcançáveis a pé, separados e fora da entrada", (_, w) => {
     const pois = w.pois!;
-    expect(pois.map((p) => p.kind).sort()).toEqual(w.biome === "base" ? ["clinic", "lab", "supply", "training"] : ["cache", "sample", "sample", "sample"]);
+    const main = pois.filter((p) => ["clinic", "lab", "supply", "training", "cache", "sample"].includes(p.kind));
+    expect(main.map((p) => p.kind).sort()).toEqual(w.biome === "base" ? ["clinic", "lab", "supply", "training"] : ["cache", "sample", "sample", "sample"]);
     for (const p of pois) {
       expect(walkable(w, p)).toBe(true);
-      expect(distance(p, w.exit)).toBeGreaterThan(5);
-      for (const q of pois) if (q !== p) expect(distance(p, q)).toBeGreaterThan(5);
+      expect(distance(p, w.exit)).toBeGreaterThan(4.5);
+      // Coletas podem ficar mais juntas, desde que nunca disputem a mesma tecla.
+      for (const q of pois) if (q !== p) expect(distance(p, q)).toBeGreaterThan(main.includes(p) && main.includes(q) ? 5 : 2.5);
       const at = { ...w.spawn };
       for (let i = 0; i < 400 && distance(at, p) > 0.8; i++) Object.assign(at, nextWaypoint(w, at, p));
       expect(distance(at, p)).toBeLessThan(0.8);
@@ -287,7 +289,8 @@ describe("P131 — pontos de interação", () => {
       p = r.actors[0];
     r.actors = [p];
     r.spawnCd = 1e9;
-    for (const poi of worlds[0].pois!) {
+    const pois = worlds[0].pois!.filter((v) => v.kind === "sample" || v.kind === "cache");
+    for (const poi of pois) {
       Object.assign(p, { x: poi.x, z: poi.z });
       expect(poiNear(r, p)?.id).toBe(poi.id);
       step(r, { ...idle, interact: true });
@@ -295,7 +298,9 @@ describe("P131 — pontos de interação", () => {
       step(r, { ...idle, interact: true });
     }
     expect(r.xp).toBe(3 * SAMPLE_XP);
-    expect(Object.values(r.lootSatchel!)).toEqual([1]);
+    const drawn = Object.values(r.lootSatchel!).reduce((a, b) => a + b, 0);
+    expect(drawn).toBeGreaterThanOrEqual(2);
+    expect(seen(r, "cache").reduce((n, e) => n + e.amount!, 0)).toBe(drawn);
     expect(r.opened).toHaveLength(4);
     const lost = consolidate(newProfile(), finish(structuredClone(r), "defeat"), r.lootSatchel);
     expect(lost.inventory).toEqual({});

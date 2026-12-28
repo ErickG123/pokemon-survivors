@@ -3,8 +3,8 @@
 import { chromium } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 const url = process.argv[2] || "http://127.0.0.1:5173";
-const save = { version: 1, credits: 0, research: 0, collection: [906, 909, 912], team: [906, 909, 912], history: [], trained: [], tutorial: true, campaignFlags: ["ch1_cleared", "ch2_cleared", "ch3_cleared", "ch4_cleared"], completedMissions: [], discoveries: [], lessonsCompleted: [], inventory: {}, achievements: [], rosterMeta: {}, settings: { volume: 0, quality: "medium" } };
-const regions = [["forest", /Floresta de Âmbar/], ["coast", /Porto das Marés/], ["base", /Base Âmbar \(Segura\)/], ["caldera", /Vila da Caldeira/], ["observatory", /Observatório Esquecido/]];
+const save = { version: 1, credits: 0, research: 0, collection: [906, 909, 912], team: [906, 909, 912], history: [], trained: [], tutorial: true, campaignFlags: ["ch1_cleared", "ch2_cleared", "ch3_cleared", "ch4_cleared", "memorial_cleared"], completedMissions: [], discoveries: [], lessonsCompleted: [], inventory: {}, achievements: [], rosterMeta: {}, settings: { volume: 0, quality: "medium" } };
+const regions = [["forest", /Floresta de Âmbar/], ["coast", /Porto das Marés/], ["base", /Base Âmbar \(Segura\)/], ["caldera", /Vila da Caldeira/], ["observatory", /Observatório Esquecido/], ...(process.argv[4] === "v8" ? [["memorial", /Memorial das Lanternas/], ["veil", /Torre do Véu/], ["echo", /Gruta dos Ecos/]] : [])];
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--js-flags=--expose-gc"] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 // Conta draw calls na própria API WebGL: não depende da engine nem da versão do jogo.
@@ -23,7 +23,7 @@ await page.getByRole("button", { name: /Voltar à base/ }).click();
 const heap = () => page.evaluate(() => { window.gc?.(); return Math.round(performance.memory.usedJSHeapSize / 1e5) / 10; });
 const enter = async (name) => {
   await page.getByRole("button", { name }).first().click();
-  await page.getByRole("button", { name: /Entrar na|Partir/ }).click();
+  await page.getByRole("button", { name: /Partir para|Ir à praça|Entrar no|Subir a|Descer à/ }).click();
   await page.getByLabel("Barra de ações").waitFor();
 };
 const leave = async () => { await page.keyboard.press("Escape"); await page.getByRole("button", { name: /Abandonar/ }).click(); await page.getByRole("button", { name: /Voltar à base/ }).click(); };

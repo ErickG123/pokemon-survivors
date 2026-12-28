@@ -1,0 +1,10 @@
+{
+  "id": "echo-01",
+  "biome": "echo",
+  "seed": 40001,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "venture"
+}

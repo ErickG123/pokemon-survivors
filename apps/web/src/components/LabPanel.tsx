@@ -1,12 +1,36 @@
 import React, { useMemo, useState } from "react";
-import { names } from "../../../../packages/game-content/src/index";
+import { names, speciesIds } from "../../../../packages/game-content/src/index";
 import {
   inspectEncounters,
   type EncounterContext,
   type EncounterMode,
 } from "../../../../packages/game-content/src/encounters";
+import { items, tiers } from "../../../../packages/game-content/src/items";
+import { lootTables, oddsOf, type LootSource } from "../../../../packages/game-content/src/loot";
 import { random } from "../../../../packages/game-core/src/index";
 import { estimateSpeciesBalance } from "../../../../packages/game-content/src/progression-v6";
+
+/** Chances reais por fonte e habitat, com o valor médio por sorteio. Só consulta: aqui nada é concedido. */
+function LootOdds() {
+  const [source, setSource] = useState<LootSource>("cache"),
+    [biome, setBiome] = useState("forest");
+  const table = lootTables[source],
+    odds = oddsOf(source, biome),
+    worth = odds.reduce((n, o) => n + o.chance * ((o.min + o.max) / 2) * (items[o.item].sell || 0), 0) * table.rolls;
+  return (
+    <div className="stack">
+      <div className="row">
+        <select aria-label="Fonte" value={source} onChange={(e) => setSource(e.target.value as LootSource)}>{Object.entries(lootTables).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}</select>
+        <select aria-label="Habitat" value={biome} onChange={(e) => setBiome(e.target.value)}>{["forest", "coast", "caldera", "observatory", "memorial", "veil", "echo"].map((b) => <option key={b}>{b}</option>)}</select>
+      </div>
+      <p>Tabela r{table.revision} · {table.rolls} sorteio(s) · {table.drop / 100}% de render algo em cada · valor médio de venda {worth.toFixed(1)} créditos</p>
+      <table className="compare">
+        <thead><tr><th>Item</th><th>Raridade</th><th>Dentro da raridade</th><th>Por sorteio</th><th>Qtd.</th></tr></thead>
+        <tbody>{odds.map((o) => <tr key={o.item}><td>{items[o.item].name}</td><td>{tiers[o.tier].name}</td><td>{(o.within * 100).toFixed(1)}%</td><td>{(o.chance * 100).toFixed(2)}%</td><td>{o.min}–{o.max}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
 
 export function LabPanel({
   labSpecies,
@@ -51,7 +75,7 @@ export function LabPanel({
   setLabCount: (v: number) => void;
   metrics: string;
 }) {
-  const [tab, setTab] = useState<"grounding" | "encounters" | "balance">(
+  const [tab, setTab] = useState<"grounding" | "encounters" | "balance" | "loot">(
     "grounding",
   );
   const [biome, setBiome] = useState("forest");
@@ -90,6 +114,7 @@ export function LabPanel({
         >
           Balance Lab
         </button>
+        <button className={tab === "loot" ? "selected" : ""} onClick={() => setTab("loot")}>Drops</button>
       </div>
 
       {tab === "grounding" && (
@@ -100,7 +125,7 @@ export function LabPanel({
               value={labSpecies}
               onChange={(e) => setLabSpecies(Number(e.target.value))}
             >
-              {[906, 909, 912, 900, 902, 930].map((id) => (
+              {speciesIds.map((id) => (
                 <option key={id} value={id}>
                   {names[id]}
                 </option>
@@ -292,6 +317,7 @@ export function LabPanel({
           </small>
         </div>
       )}
+      {tab === "loot" && <LootOdds />}
       {tab === "balance" && (
         <div className="stack">
           <p>

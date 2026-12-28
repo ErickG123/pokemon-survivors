@@ -1,7 +1,8 @@
-import { catalog, evolution, names } from "./index";
-import { learnsets, moves } from "./moves";
+import { names, speciesIds, starters } from "./index";
+import { effects } from "./effects";
+import { itemList, tiers } from "./items";
+import { learnsetOf, moves } from "./moves";
 import { passiveOf, passiveText } from "./passives";
-import { shopCatalog } from "./campaign";
 import { regions } from "./world-graph";
 
 export type ManualCategory =
@@ -23,20 +24,16 @@ export type ManualPage = {
   requiresDiscoveredSpecies?: number;
 };
 
-export const manualContentVersion = 2;
+export const manualContentVersion = 3;
 
 export function buildManualPages(): ManualPage[] {
-  const techLines = Object.entries(learnsets)
-    .map(([id, set]) => `${names[Number(id)]}: ${set.map(({ level, move }) => `${moves[move].name} (nível ${level}, poder ${moves[move].power}, alcance ${moves[move].range} m, recarga ${moves[move].cooldown} s). ${moves[move].text}`).join(" ")}`)
+  // Com quase quinhentas espécies, o manual explica a regra e detalha só as iniciais; a Pokédex traz cada uma.
+  const techLines = starters
+    .map((id) => `${names[id]}: ${learnsetOf(id).map(({ level, move }) => `${moves[move].name} (nível ${level}, poder ${moves[move].power}, alcance ${moves[move].range} m, recarga ${moves[move].cooldown} s). ${moves[move].text}`).join(" ")}`)
     .join(" | ");
-  const passiveLines = Object.keys(learnsets)
-    .map((id) => `${names[Number(id)]}: ${passiveOf(Number(id)).title}. ${passiveText(passiveOf(Number(id)))}`)
-    .join(" | ");
-  const itemLines = shopCatalog.map((i) => `${i.name}: ${i.description} Até ${i.carryMax} por saída.`).join(" ");
-
-  const evoLines = Object.entries(evolution)
-    .map(([from, to]) => `${names[Number(from)]} → ${names[Number(to)]}`)
-    .join(" | ");
+  const passiveLines = starters.map((id) => `${names[id]}: ${passiveOf(id).title}. ${passiveText(passiveOf(id))}`).join(" | ");
+  const itemLines = itemList.filter((i) => i.carryMax).map((i) => `${i.name}: ${i.description} Até ${i.carryMax} por saída.`).join(" ");
+  const effectLines = Object.values(effects).map((e) => `${e.name}: ${e.text}`).join(" ");
 
   return [
     {
@@ -65,7 +62,7 @@ export function buildManualPages(): ManualPage[] {
       sections: [
         {
           heading: "Técnicas das Espécies",
-          body: techLines,
+          body: `${techLines} As demais linhas aprendem duas técnicas do tipo principal, nos níveis 1 e 3, e uma do segundo tipo no nível 5.`,
         },
         {
           heading: "Aprender e equipar",
@@ -90,7 +87,11 @@ export function buildManualPages(): ManualPage[] {
       sections: [
         {
           heading: "Vantagens Elementais",
-          body: "Cada tipo do alvo com fraqueza dobra o dano, cada resistência corta pela metade e a imunidade anula. Queimadura (fogo) e veneno (planta) ferem a cada segundo; lentidão (água e pólen) reduz a velocidade.",
+          body: "Cada tipo do alvo com fraqueza dobra o dano, cada resistência corta pela metade e a imunidade do selvagem anula a técnica. O golpe básico sempre causa ao menos metade.",
+        },
+        {
+          heading: "Efeitos",
+          body: effectLines,
         },
       ],
     },
@@ -106,8 +107,8 @@ export function buildManualPages(): ManualPage[] {
           body: "Espécies capturáveis podem ser capturadas quando seu HP está reduzido. Espécies exclusivas de guardiões não são capturáveis em combate comum.",
         },
         {
-          heading: "Cadeias de Evolução",
-          body: evoLines,
+          heading: "Três contadores, três usos",
+          body: "O nível da saída (Nv, no canto da tela) zera a cada expedição: nos níveis 3 e 6 a equipe evolui até o fim daquela saída. O nível de técnica é permanente e libera golpes. Treinar uma linha na Coleção faz ela sair já na segunda forma; com um Cristal de Linhagem e técnica nível 5, na última.",
         },
       ],
     },
@@ -135,6 +136,14 @@ export function buildManualPages(): ManualPage[] {
           heading: "Modos Disponíveis",
           body: "Expedição: objetivo + extração. Treino: prática sem risco ou perda. Defesa (3 min): sobreviva às hordas. Sem Fim: desafio contínuo. Sequência de Guardiões: 3 ondas de guardiões em arena.",
         },
+        {
+          heading: "Incursões e eventos",
+          body: "Memorial, Torre do Véu e Gruta dos Ecos têm etapas, portões e chefe. Se a equipe cair depois do primeiro portão, recomeça dele uma vez. Eventos são encontros raros: aparecem como pista na aba Desafios e pedem um material para começar.",
+        },
+        {
+          heading: "Coletas",
+          body: "Fruteiras, ervas e veios minerais rendem uma vez por saída. No cais, lance a linha e puxe quando a boia afundar. No capim alto, algo pode saltar.",
+        },
       ],
     },
     {
@@ -160,8 +169,12 @@ export function buildManualPages(): ManualPage[] {
           body: "O total de pesquisa é o seu histórico e nunca diminui. O saldo é o que ainda pode ser usado no laboratório da base: relatórios de habitat mostram quem aparece, quando e onde; o estudo de técnica dá experiência a uma espécie.",
         },
         {
+          heading: "Raridade",
+          body: `${Object.values(tiers).map((t) => t.name).join(", ")}: a borda e o nome mostram a raridade do item. Materiais podem ser vendidos no posto ou entregues ao laboratório por pesquisa.`,
+        },
+        {
           heading: "Suprimentos e clínica",
-          body: `${itemLines} O que você leva é gasto na partida, com ou sem sucesso; o que fica no estoque não faz efeito. Treino livre não gasta nada.`,
+          body: `${itemLines} Frutas e tônicos são usados em campo pelas teclas da barra de itens; os que sobrarem voltam com a equipe na extração. O resto é gasto na partida. Treino livre não gasta nada.`,
         },
       ],
     },
@@ -188,7 +201,7 @@ export function buildManualPages(): ManualPage[] {
       sections: [
         {
           heading: "Atalhos Padrão",
-          body: "WASD move, Clique ataca, 1 usa Técnica, Espaço esquiva, F interage/extrai, R captura, Q/E troca de membro, Tab abre o mapa, Esc pausa.",
+          body: "WASD move, Clique ataca, 1 usa Técnica, Espaço esquiva, F interage/extrai, R captura, Q/E troca de membro, Z, X, C e V usam os itens da barra, Tab abre o mapa, Esc pausa.",
         },
       ],
     },
@@ -196,7 +209,7 @@ export function buildManualPages(): ManualPage[] {
       id: "catalogo-referencia",
       category: "colecao",
       title: "Referência do Catálogo",
-      summary: `Espécies registradas no pacote atual (${catalog.species.length} formas normalizadas).`,
+      summary: `Espécies registradas no pacote atual (${speciesIds.length} formas normalizadas).`,
       keywords: ["catalogo", "pokeapi", "especies", "dados"],
       sections: [
         {

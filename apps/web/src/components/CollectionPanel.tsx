@@ -2,19 +2,25 @@ import React, { useState } from "react";
 import { elements, evolution, names, species } from "../../../../packages/game-content/src/index";
 import { getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
 import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
-import { applyAction, researchBalance, TRAIN_COST, type Profile } from "../../../../packages/contracts/src/index";
+import { applyAction, MASTER_LEVEL, memberMeta, researchBalance, startForm, trainCost, type Profile } from "../../../../packages/contracts/src/index";
 import { archetypes, clockText, decimal, typeNames } from "../ui-text";
 import { Portrait } from "./Portrait";
-import { MovePicker, refusal, type Act } from "./Preparation";
+import { ActionButton, MovePicker, refusal, type Act } from "./Preparation";
+import { TypeTags } from "./TypeTags";
 
 const outcomes: Record<string, string> = { success: "Extração", defeat: "Derrota", abandon: "Abandono" };
 const statNames: [string, string][] = [["hp", "Vida"], ["attack", "Ataque"], ["defense", "Defesa"], ["special-attack", "Atq. esp."], ["special-defense", "Def. esp."], ["speed", "Velocidade"]];
 
 export function CollectionPanel({ profile, updateProfile }: { profile: Profile; updateProfile: (p: Profile) => void }) {
-  const [id, setId] = useState(profile.collection[0]);
+  const [picked, setId] = useState(profile.collection[0]),
+    [query, setQuery] = useState(""),
+    [type, setType] = useState("");
+  const list = profile.collection.filter((n) => species(n) && (!type || species(n)!.types.includes(type)) && names[n].toLowerCase().includes(query.trim().toLowerCase())),
+    id = list.includes(picked) || !list.length ? picked : list[0];
   const next = evolution[id],
-    trainable = !!next && [906, 909, 912].includes(id),
-    trained = profile.trained.includes(id);
+    last = next ? evolution[next] : undefined,
+    trained = profile.trained.includes(id),
+    mastered = profile.mastered.includes(id);
   const a = species(id)?.stats as Record<string, number> | undefined,
     b = next ? (species(next)?.stats as Record<string, number> | undefined) : undefined;
   const passive = passiveOf(id),
@@ -23,25 +29,29 @@ export function CollectionPanel({ profile, updateProfile }: { profile: Profile; 
   return (
     <>
       <h2>Coleção</h2>
-      <p>{profile.collection.length} espécies registradas · {profile.credits} créditos · {researchBalance(profile)} de pesquisa disponível</p>
+      <p>{profile.collection.length} criaturas com você · {profile.credits} créditos · {researchBalance(profile)} de pesquisa disponível</p>
       <div className="dex">
+        <div>
+        {profile.collection.length > 6 && <div className="filterRow">
+          <input type="search" aria-label="Buscar criatura" placeholder="Buscar" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select aria-label="Tipo" value={type} onChange={(e) => setType(e.target.value)}><option value="">Todos os tipos</option>{Object.keys(elements).map((t) => <option key={t} value={t}>{typeNames[t]}</option>)}</select>
+        </div>}
         <div className="dexGrid" role="listbox" aria-label="Espécies">
-          {profile.collection.map((n) => (
+          {list.map((n) => (
             <button key={n} role="option" aria-selected={n === id} className={n === id ? "selected" : ""} onClick={() => setId(n)}>
               <Portrait id={n} size={44} />
               <strong>{names[n] || n}</strong>
-              {profile.trained.includes(n) && <small>Treinado</small>}
+              {profile.mastered.includes(n) ? <small>Dominado</small> : profile.trained.includes(n) && <small>Treinado</small>}
             </button>
           ))}
+        </div>
         </div>
         <article className="dexSheet">
           <header>
             <Portrait id={id} animated size={84} />
             <div>
               <h3>{names[id]}</h3>
-              <div className="tags">
-                {species(id)?.types.map((t) => <span key={t} style={{ "--tone": elements[t] || "#b9ae98" } as React.CSSProperties}>{typeNames[t] || t}</span>)}
-              </div>
+              <TypeTags id={id} />
               <small>{archetypes[getAttackProfile(id).archetype]} · {passive.title}</small>
             </div>
           </header>
@@ -61,13 +71,22 @@ export function CollectionPanel({ profile, updateProfile }: { profile: Profile; 
               </tbody>
             </table>
           )}
-          {trainable && (
-            <div className="trainRow">
-              <span>{trained ? `Começa as expedições como ${names[next]}.` : `Treinar faz ${names[id]} iniciar cada expedição já como ${names[next]}.`}</span>
-              <button disabled={profile.credits < TRAIN_COST || trained} onClick={() => act({ type: "train", species: id })}>
-                {trained ? "Treinado" : "Treinar · 10 créditos"}
-              </button>
-            </div>
+          {next && (
+            <section className="lineCard">
+              <h4>Evolução</h4>
+              <div className="lineage">{[id, next, last].filter((n): n is number => !!n).map((n, i) => <React.Fragment key={n}>{i > 0 && <b aria-hidden="true">→</b>}<span className={n === startForm(profile, id) ? "here" : ""}><Portrait id={n} size={36} />{names[n]}</span></React.Fragment>)}</div>
+              <p>Hoje sai como <b>{names[startForm(profile, id)]}</b>. Em campo, evolui nos níveis 3 e 6 <b>da saída</b>, que é outro contador: o nível de técnica acima só libera golpes.</p>
+              <div className="trainRow">
+                <span><b>Treinar</b><small>Sai sempre já como {names[next]}.</small></span>
+                {trained ? <span className="done">Treinado</span> : <ActionButton p={profile} act={act} a={{ type: "train", species: id }}>Treinar · {trainCost(id)} créditos</ActionButton>}
+              </div>
+              {last && (
+                <div className="trainRow">
+                  <span><b>Dominar</b><small>Sai já como {names[last]}. Exige treino, técnica nível {MASTER_LEVEL} (está em {memberMeta(profile, id).level}) e 1 Cristal de Linhagem (tem {profile.inventory.lineage_crystal || 0}).</small></span>
+                  {mastered ? <span className="done">Dominado</span> : <ActionButton p={profile} act={act} a={{ type: "master", species: id }}>Usar cristal</ActionButton>}
+                </div>
+              )}
+            </section>
           )}
         </article>
       </div>

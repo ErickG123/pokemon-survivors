@@ -1,5 +1,7 @@
-import { foeOf, foeScale, riskOf } from "../../game-content/src/foes";
-import { contained, hit } from "./combat";
+import { bulkOf, foeOf, foeScale, riskOf } from "../../game-content/src/foes";
+import { species } from "../../game-content/src/index";
+import { afflict, contained, hit } from "./combat";
+import { modOf, stunned } from "./effects";
 import { moveActor, sees, stepToward } from "./movement";
 import { distance, emit, nextId, random, unit, type Actor, type Mind, type Point, type Run } from "./types";
 
@@ -33,7 +35,7 @@ function walk(r: Run, a: Actor, to: Point, speed: number, dt: number) {
   if (!v.x && !v.z) return;
   a.facing = v;
   a.state = "move";
-  const pace = speed * (a.statusKind === "slow" ? 0.6 : 1);
+  const pace = speed * modOf(a, "speed");
   moveActor(r.world, a, { x: v.x * pace, z: v.z * pace }, dt);
 }
 
@@ -44,7 +46,7 @@ function rouse(r: Run, a: Actor) {
   emit(r, { kind: "alert", from: a.id, at: { x: a.x, z: a.z } });
 }
 
-function telegraph(r: Run, a: Actor, kind: "slam" | "shot" | "charge", target: Point, reach: number, full: number) {
+function telegraph(r: Run, a: Actor, kind: "slam" | "shot" | "charge" | "fan", target: Point, reach: number, full: number) {
   const dir = unit({ x: target.x - a.x, z: target.z - a.z });
   a.attack = { kind, dir, reach, full };
   a.windup = full;
@@ -59,23 +61,42 @@ function telegraph(r: Run, a: Actor, kind: "slam" | "shot" | "charge", target: P
   });
 }
 
+/** Abertura do leque de um chefe que luta à distância. */
+export const FAN = [-0.42, 0, 0.42];
+function smite(r: Run, a: Actor, t: Actor, power: number, type: string) {
+  const before = t.hp;
+  hit(r, a, t, power, type);
+  if (t.hp > 0 && t.hp < before) afflict(r, a, t);
+}
+
 function unleash(r: Run, a: Actor, party: Actor[], power: number) {
   const p = foeOf(a.species, a.boss),
     { kind, dir, reach } = a.attack || { kind: "slam" as const, dir: a.facing, reach: p.reach };
   delete a.attack;
   a.attackCd = p.cooldown;
-  if (kind === "slam") for (const t of party) if (t.hp > 0 && distance(a, t) <= reach + 0.15) hit(r, a, t, power, p.type);
+  if (kind === "slam") for (const t of party) if (t.hp > 0 && distance(a, t) <= reach + 0.15) smite(r, a, t, power, p.type);
   if (kind === "charge") a.charge = { dir, left: reach, hit: [] };
-  if (kind === "shot") {
+  if (kind === "shot" || kind === "fan") {
     const cast = nextId(r);
     emit(r, { kind: "spit", from: a.id, at: { x: a.x, z: a.z }, type: p.type, cast });
-    (r.shots ??= []).push({ id: nextId(r), from: a.id, team: "wild", x: a.x, z: a.z, dir, speed: 8.5, left: reach + 3, type: p.type, power, category: "special", skill: false, cast });
+    for (const turn of kind === "fan" ? FAN : [0]) {
+      const c = Math.cos(turn),
+        s = Math.sin(turn);
+      (r.shots ??= []).push({ id: nextId(r), from: a.id, team: "wild", x: a.x, z: a.z, dir: { x: dir.x * c - dir.z * s, z: dir.x * s + dir.z * c }, speed: 8.5, left: reach + 3, type: p.type, power: kind === "fan" ? power * 0.8 : power, category: "special", skill: false, cast });
+    }
   }
 }
 
 /** Um selvagem por tick: percebe, avisa, persegue contornando obstáculos, ataca com aviso e desiste longe de casa. */
 export function foeStep(r: Run, a: Actor, party: Actor[], dt: number) {
   if (contained(r, a)) return;
+  if (stunned(a)) {
+    // Atordoar interrompe o golpe em preparação.
+    a.windup = 0;
+    delete a.attack;
+    delete a.charge;
+    return;
+  }
   const p = foeOf(a.species, a.boss),
     power = p.damage * foeScale(riskOf(r.world.layout)).damage;
   if (a.charge) {
@@ -88,7 +109,7 @@ export function foeStep(r: Run, a: Actor, party: Actor[], dt: number) {
     for (const t of party)
       if (t.hp > 0 && !c.hit.includes(t.id) && distance(a, t) < (a.boss ? 1.5 : 1.1)) {
         c.hit.push(t.id);
-        hit(r, a, t, power, p.type);
+        smite(r, a, t, power, p.type);
       }
     if (c.left <= 0.01 || distance(a, before) < len * 0.4) delete a.charge;
     return;
@@ -143,7 +164,9 @@ export function foeStep(r: Run, a: Actor, party: Actor[], dt: number) {
     if (r.tick >= mind.until) mind.mode = "hunt";
     return;
   }
-  if (!relentless(r) && (d > 17 || distance(a, mind.home) > (a.boss ? 15 : 27))) {
+  // Chefe de incursão não volta para casa com a equipe por perto: sem vai e vem na porta, sem cura de graça.
+  const roams = a.encounterId === "venture-boss" ? d > 26 : d > 17 || distance(a, mind.home) > (a.boss ? 15 : 27);
+  if (!relentless(r) && roams) {
     Object.assign(mind, { mode: "return", way: undefined });
     return;
   }
@@ -154,6 +177,18 @@ export function foeStep(r: Run, a: Actor, party: Actor[], dt: number) {
     const reach = rage ? 3.5 : p.reach;
     if (d < reach) {
       if (ready) telegraph(r, a, "slam", target, reach, rage ? 0.45 : p.windup);
+      return;
+    }
+    // Em fúria, chefes de incursão também marcam o chão sob a equipe.
+    if (rage && a.encounterId === "venture-boss" && r.tick >= (a.blastAt || 0)) {
+      a.blastAt = r.tick + 210;
+      for (const t of party) if (t.hp > 0 && distance(a, t) < 14) (r.blasts ??= []).push({ id: nextId(r), x: t.x, z: t.z, r: 1.7, start: r.tick, at: r.tick + 66, power: power * 0.9, type: p.type, from: a.id });
+    }
+    const st = species(a.species)?.stats,
+      caster = a.encounterId === "venture-boss" && !!st && st["special-attack"] > st.attack;
+    if (caster && clear && ready && a.skillCd === 0 && d > 3) {
+      a.skillCd = rage ? 2.8 : 4;
+      telegraph(r, a, "fan", target, 8, 0.8);
       return;
     }
     // Longe, investe: ficar rodando fora do alcance deixa de ser seguro.
@@ -188,6 +223,6 @@ export function foeStep(r: Run, a: Actor, party: Actor[], dt: number) {
 /** Vida conforme o risco da região; guardiões crescem com o tamanho do grupo. */
 export function toughen(r: Run, a: Actor) {
   const crew = r.coop ? r.actors.filter((v) => v.team === "party").length : 1;
-  a.maxHp = Math.round(a.maxHp * foeScale(riskOf(r.world.layout)).hp * (a.boss ? 1 + 0.6 * (crew - 1) : 1));
+  a.maxHp = Math.round(a.maxHp * foeScale(riskOf(r.world.layout)).hp * (a.boss ? 1 : bulkOf(a.species)) * (a.boss ? 1 + 0.6 * (crew - 1) : 1));
   a.hp = a.maxHp;
 }

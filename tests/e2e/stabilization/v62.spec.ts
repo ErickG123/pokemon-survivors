@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { abandon, attachErrorCollector, getDebugState, openPreparation, slow } from "../../drivers/game-driver";
 
 const enter = async (page: Page) => {
-  await page.getByRole("button", { name: /Entrar na floresta|Partir para/ }).click();
+  await page.getByRole("button", { name: /Partir para|Ir à praça|Entrar no|Subir a|Descer à/ }).click();
   await expect(page.getByLabel("Barra de ações")).toBeVisible();
 };
 
@@ -12,7 +12,7 @@ test("ST02 — trocar região, modo ou contrato tira a missão da seleção e da
   await openPreparation(page);
   const mission = page.getByRole("button", { name: /Cap\. 1 · Sinal na Clareira/ }),
     free = page.getByRole("button", { name: "Contrato livre" });
-  for (const change of ["Defesa 3m", "Combate · 5 alvos", "Porto das Marés"]) {
+  for (const change of ["Defesa 3m", "Combate · 5 alvos", "Trilha Sul"]) {
     await mission.click();
     await expect(mission).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: new RegExp(change) }).click();

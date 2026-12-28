@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-28T01:47:10.580Z",
+  "date": "2026-12-28T05:01:48.174Z",
   "clients": 4,
-  "maxSnapshotBytes": 11302,
+  "maxSnapshotBytes": 11948,
   "first": {
     "seed": 12345,
     "seconds": 22,
@@ -9,11 +9,11 @@
     "balls": 5,
     "reconnected": true,
     "concurrentCapture": {
-      "target": 8,
+      "target": 7,
       "attempts": 4,
       "captures": 1,
-      "throws": 1,
-      "balls": 1,
+      "throws": 2,
+      "balls": 2,
       "pending": 1
     },
     "picks": [
@@ -21,10 +21,10 @@
         "power"
       ],
       [
-        "speed"
+        "heal"
       ],
       [
-        "range"
+        "power"
       ],
       [
         "range"
@@ -35,10 +35,10 @@
         "power": 1
       },
       {
-        "speed": 1
+        "heal": 1
       },
       {
-        "range": 1
+        "power": 1
       },
       {
         "range": 1
@@ -47,46 +47,64 @@
   },
   "second": {
     "seed": 12346,
-    "seconds": 33,
-    "ticks": 1998,
+    "seconds": 26,
+    "ticks": 1596,
     "balls": 7,
     "picks": [
       [
         "heal",
+        "speed"
+      ],
+      [
+        "power",
+        "speed"
+      ],
+      [
+        "speed",
         "range"
       ],
       [
-        "range",
+        "speed",
         "heal"
-      ],
-      [
-        "speed",
-        "range"
-      ],
-      [
-        "speed",
-        "power"
       ]
     ],
     "upgrades": [
       {
         "heal": 1,
+        "speed": 1
+      },
+      {
+        "power": 1,
+        "speed": 1
+      },
+      {
+        "speed": 1,
         "range": 1
       },
       {
-        "range": 1,
+        "speed": 1,
         "heal": 1
-      },
-      {
-        "speed": 1,
-        "range": 1
-      },
-      {
-        "speed": 1,
-        "power": 1
       }
     ]
   },
+  "venture": {
+    "seconds": 35,
+    "order": [
+      "lantern-3",
+      "lantern-2",
+      "lantern-1"
+    ],
+    "opened": [
+      "gate-1"
+    ],
+    "seen": [
+      13,
+      14,
+      14,
+      8
+    ]
+  },
+  "concurrentClaims": 5,
   "refusedInvalidRequests": 4,
   "ineligibleGuest": {
     "flags": [],

@@ -1,0 +1,10 @@
+{
+  "id": "veil-01",
+  "biome": "veil",
+  "seed": 30001,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "venture"
+}

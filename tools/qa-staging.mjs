@@ -16,7 +16,7 @@ try {
   await page.goto(base);
   await page.locator('canvas[data-world-ready="forest"]').waitFor();
   await page.getByRole("button", { name: "Iniciar expedição" }).click();
-  await page.getByRole("button", { name: "Entrar na floresta" }).click();
+  await page.getByRole("button", { name: /Partir para a Floresta/ }).click();
   await page.getByText("Pesquisa na floresta").waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("heading", { name: "Pausa" }).waitFor();

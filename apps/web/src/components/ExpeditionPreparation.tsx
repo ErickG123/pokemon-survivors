@@ -1,16 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { Mode } from "../../../../packages/game-core/src/index";
-import { elements, evolution, names, playable, species, moves } from "../../../../packages/game-content/src/index";
+import { evolution, names, moves } from "../../../../packages/game-content/src/index";
 import { normalEncounters } from "../../../../packages/game-content/src/encounters";
 import { missionProblem, modeProblem, playableWorlds, worldOfRegion } from "../../../../packages/game-content/src/worlds";
 import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
-import { availableMissions, endgameChallenges, npcs, shopCatalog } from "../../../../packages/game-content/src/campaign";
-import { applyAction, equippedMove, refundOf, researchBalance, Rejected, type Action, type Profile } from "../../../../packages/contracts/src/index";
-import { achievementsCatalog, getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
-import { archetypes, chapterOf, places, typeNames } from "../ui-text";
+import { availableMissions, endgameChallenges, npcs } from "../../../../packages/game-content/src/campaign";
+import { item } from "../../../../packages/game-content/src/items";
+import { placeVenture, requirementText, ventures } from "../../../../packages/game-content/src/ventures";
+import { applyAction, equippedMove, researchBalance, Rejected, startForm, type Action, type Profile } from "../../../../packages/contracts/src/index";
+import { getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
+import { archetypes, chapterOf, lockOf, places, rewardText } from "../ui-text";
+import { AchievementsPanel, claimable } from "./AchievementsPanel";
 import { Icon, type IconName } from "./Icon";
+import { ItemIcon } from "./ItemIcon";
+import { Bag, Shop } from "./Market";
 import { Portrait } from "./Portrait";
-import { HabitatReport, ResearchDesk, SupplyPicker, SupplyShop } from "./Preparation";
+import { ClinicDesk, HabitatReport, ResearchDesk, SupplyPicker } from "./Preparation";
+import { TypeTags } from "./TypeTags";
 
 const modes: [Mode, string, string][] = [
   ["expedition", "Expedição", "Cumpra o contrato e extraia"],
@@ -21,14 +27,15 @@ const modes: [Mode, string, string][] = [
 ];
 const tabs = [
   ["expedition", "Expedição", "flag"],
-  ["services", "Base & Serviços", "people"],
+  ["services", "Serviços", "people"],
+  ["bag", "Bolsa", "bag"],
   ["research", "Pesquisa", "book"],
-  ["bag", "Bolsa & Conquistas", "bag"],
-  ["endgame", "Desafios", "trophy"],
+  ["achievements", "Conquistas", "trophy"],
+  ["endgame", "Desafios", "map"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
 export function ExpeditionPreparation({
-  profile, updateProfile, region, setRegion, mode, setMode, contract, setContract, selectedMissionId, setSelectedMissionId, inspected, setInspected, toggleMember, onStart, onNavigate,
+  profile, updateProfile, region, setRegion, mode, setMode, contract, setContract, selectedMissionId, setSelectedMissionId, inspected, setInspected, toggleMember, onStart, onNavigate, eventId, setEventId,
 }: {
   profile: Profile;
   updateProfile: (p: Profile) => void;
@@ -44,10 +51,13 @@ export function ExpeditionPreparation({
   setInspected: (id: number) => void;
   toggleMember: (id: number) => void;
   onStart: () => void;
-  onNavigate: (s: "title" | "collection" | "settings" | "lab" | "online" | "help") => void;
+  eventId: string | undefined;
+  setEventId: (id: string | undefined) => void;
+  onNavigate: (s: "title" | "dex" | "collection" | "settings" | "lab" | "online" | "help") => void;
 }) {
   const [hubTab, setHubTab] = useState<(typeof tabs)[number][0]>("expedition");
   const [serviceMsg, setServiceMsg] = useState("");
+  const [search, setSearch] = useState("");
   const [activeNpc, setActiveNpc] = useState(npcs[0].id);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -57,8 +67,14 @@ export function ExpeditionPreparation({
   const act = (a: Action) => {
     try {
       updateProfile(applyAction(profile, a));
-      const bought = a.type === "buy" && shopCatalog.find((i) => i.id === a.item);
-      setServiceMsg(bought ? (bought.service ? "Preparo clínico pronto para a próxima saída" : `Adquirido: ${bought.name}`) : "");
+      const n = "quantity" in a && a.quantity && a.quantity > 1 ? ` ×${a.quantity}` : "",
+        named = "item" in a ? item(a.item)?.name : "";
+      setServiceMsg(
+        a.type === "buy" ? (a.item === "clinic_prep" ? "Preparo clínico pronto para a próxima saída" : `Adquirido: ${named}${n}`)
+        : a.type === "sell" ? `Vendido: ${named}${n}`
+        : a.type === "deliver" ? `Entregue ao laboratório: ${named}${n}`
+        : a.type === "claim" ? "Recompensa resgatada" : "",
+      );
     } catch (e) {
       if (!(e instanceof Rejected)) throw e;
       setServiceMsg(e.message);
@@ -73,6 +89,7 @@ export function ExpeditionPreparation({
     setRegion(next.region);
     setMode(next.mode);
     setContract(next.contract);
+    setEventId(undefined);
     const problem = selectedMissionId && missionProblem(selectedMissionId, { seed: playableWorlds[next.region].seed, mode: next.mode, contract: next.contract }, profile.campaignFlags);
     if (problem) {
       setDropped(`${openMissions.find((m) => m.id === selectedMissionId)?.title} saiu da seleção. ${problem}. Esta saída é um contrato livre.`);
@@ -83,12 +100,18 @@ export function ExpeditionPreparation({
   const hasEndgame = profile.campaignFlags.includes("ch5_cleared");
   const npc = npcs.find((n) => n.id === activeNpc) || npcs[0];
   const place = places[region] || places[0];
-  const isLocked = (i: number) => !!places[i].flag && !profile.campaignFlags.includes(places[i].flag!);
+  const isLocked = (i: number) => !!lockOf(places[i], profile.campaignFlags);
+  const event = ventures.find((v) => v.id === eventId),
+    incursion = event || placeVenture(place.file);
   const biome = playableWorlds[region].biome;
-  const fauna = [...new Set(normalEncounters.filter((e) => (e.biomes as string[]).includes(biome)).map((e) => e.species))];
+  const fauna = normalEncounters.filter((e) => (e.biomes as string[]).includes(biome)).map((e) => e.species),
+    sighted = fauna.filter((id) => profile.dex[id]?.seen);
   const tech = moves[equippedMove(profile, inspected)],
     passive = passiveOf(inspected);
-  const roster = profile.collection.filter((id) => playable.includes(id));
+  const roster = profile.collection.filter((id) => names[id]),
+    wanted = search.trim().toLowerCase(),
+    shown = roster.filter((id) => !wanted || names[id].toLowerCase().includes(wanted)),
+    ready = claimable(profile).length;
 
   return (
     <section className="panel hub prepShell paper">
@@ -100,7 +123,7 @@ export function ExpeditionPreparation({
         <div className="prepTabs" role="tablist" aria-label="Seções da base">
           {tabs.map(([id, label, icon]) => (
             <button key={id} role="tab" aria-selected={hubTab === id} className={hubTab === id ? "selected" : ""} onClick={() => setHubTab(id)}>
-              <Icon name={icon} size={18} /> {label}
+              <Icon name={icon} size={18} /> {label}{id === "achievements" && ready > 0 && <i className="badge" aria-label={`${ready} para resgatar`}>{ready}</i>}
             </button>
           ))}
         </div>
@@ -114,13 +137,17 @@ export function ExpeditionPreparation({
           <div className="prepSpread">
             <div className="regionList" aria-label="Regiões">
               {places.map((p, i) => (
-                <button key={p.file} type="button" disabled={isLocked(i)} className={"regionCard " + (region === i ? "selected" : "")} aria-pressed={region === i} onClick={() => choose({ region: i })}>
+                <React.Fragment key={p.file}>
+                {i === 0 && <div className="label">Regiões</div>}
+                {p.file === "memorial" && <div className="label">Incursões</div>}
+                <button type="button" disabled={isLocked(i)} className={"regionCard " + (region === i ? "selected" : "")} aria-pressed={region === i} onClick={() => choose({ region: i })}>
                   <img src={`/regions/${p.file}.jpg`} alt="" loading="lazy" />
                   <span>
                     <strong>{p.name}</strong>
-                    {isLocked(i) ? <small><Icon name="lock" size={12} /> {chapterOf(p.flag)}</small> : <small className="risk" title="Quanto maior o risco, mais vida e dano têm os selvagens" aria-label={`Risco ${p.diff} de 5`}>{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= p.diff ? "on" : ""} />)}</small>}
+                    {isLocked(i) ? <small><Icon name="lock" size={12} /> {lockOf(p, profile.campaignFlags)}</small> : <small className="risk" title="Quanto maior o risco, mais vida e dano têm os selvagens" aria-label={`Risco ${p.diff} de 5`}>{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= p.diff ? "on" : ""} />)}</small>}
                   </span>
                 </button>
+                </React.Fragment>
               ))}
             </div>
 
@@ -132,6 +159,15 @@ export function ExpeditionPreparation({
                   <span>{place.blurb}</span>
                 </figcaption>
               </figure>
+              {incursion && (
+                <div className={"briefRow ventureCard " + incursion.kind}>
+                  <div className="label">{event ? `Evento · ${event.title}` : incursion.title}{profile.clears[incursion.id] ? ` · concluída ${profile.clears[incursion.id]}×` : ""}</div>
+                  <p>{incursion.summary}</p>
+                  <ol>{incursion.stages.map((s) => <li key={s.id}>{s.title}</li>)}</ol>
+                  <p className="fine">{profile.clears[incursion.id] ? "Repetir rende o baú de incursão." : `Primeira conclusão: ${rewardText(incursion.first)}.`}{event?.cost ? ` Começar gasta ${event.cost.quantity} × ${item(event.cost.item)?.name}.` : ""}</p>
+                  {event && <button type="button" className="quiet" onClick={() => setEventId(undefined)}>Sair do evento</button>}
+                </div>
+              )}
               <div className="briefRow">
                 <div className="label">Contrato</div>
                 <div className="pillRow">
@@ -173,46 +209,46 @@ export function ExpeditionPreparation({
                 {dropped && !selectedMissionId && <p className="serviceNotice" role="status">{dropped}</p>}
               </div>
               {fauna.length > 0 && (
-                <div className="briefRow fauna">
-                  <div className="label">Avistamentos</div>
-                  <div>{fauna.map((id) => <span key={id} title={names[id]}><Portrait id={id} size={30} /></span>)}</div>
-                  {profile.reports.includes(biome) ? <HabitatReport biome={biome} /> : <p className="fine">Um relatório de habitat, na aba Pesquisa, mostra quando e onde cada um aparece.</p>}
+                <div className="briefRow">
+                  <div className="label">Fauna · você avistou {sighted.length} de {fauna.length} espécies do habitat</div>
+                  <div className="faces">{sighted.slice(0, 14).map((id) => <span key={id} title={names[id]}><Portrait id={id} size={30} /></span>)}{sighted.length > 14 && <small>+{sighted.length - 14}</small>}</div>
+                  {profile.reports.includes(biome) ? <details><summary>Relatório de habitat</summary><HabitatReport biome={biome} /></details> : <p className="fine">A cada saída, parte dessa fauna aparece. O relatório de habitat, na aba Pesquisa, diz quem é raro e quem só sai à noite.</p>}
                 </div>
               )}
             </div>
 
             <div className="teamColumn">
               <div className="label">Equipe · {profile.team.length}/3</div>
-              <div className="members">
-                {roster.map((id) => {
-                  const slot = profile.team.indexOf(id);
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      className={slot >= 0 ? "selected" : ""}
-                      aria-pressed={slot >= 0}
-                      disabled={slot < 0 && profile.team.length >= 3}
-                      onFocus={() => setInspected(id)}
-                      onMouseEnter={() => setInspected(id)}
-                      onClick={() => { setInspected(id); toggleMember(id); }}
-                    >
-                      <Portrait id={id} size={40} />
-                      <strong>{names[id]}</strong>
-                      <small>{slot === 0 ? "Líder" : slot > 0 ? "Na equipe" : "Adicionar"}</small>
+              <div className="teamSlots">
+                {[0, 1, 2].map((slot) => {
+                  const id = profile.team[slot];
+                  return id ? (
+                    <button key={slot} type="button" aria-label={`Tirar ${names[id]} da equipe`} title={profile.team.length > 1 ? "Clique para tirar da equipe" : "A equipe precisa de alguém"} onMouseEnter={() => setInspected(id)} onFocus={() => setInspected(id)} onClick={() => toggleMember(id)}>
+                      <Portrait id={startForm(profile, id)} size={44} /><strong>{names[id]}</strong><small>{slot === 0 ? "Líder" : "Na equipe"}</small>
                     </button>
-                  );
+                  ) : <span key={slot} className="empty">Vaga</span>;
                 })}
+              </div>
+              {roster.length > 9 && <input type="search" aria-label="Buscar na coleção" placeholder="Buscar na coleção" value={search} onChange={(e) => setSearch(e.target.value)} />}
+              <div className="members">
+                {shown.filter((id) => !profile.team.includes(id)).map((id) => (
+                  <button key={id} type="button" disabled={profile.team.length >= 3} onFocus={() => setInspected(id)} onMouseEnter={() => setInspected(id)} onClick={() => { setInspected(id); toggleMember(id); }}>
+                    <Portrait id={id} size={36} />
+                    <strong>{names[id]}</strong>
+                    <small>Adicionar</small>
+                  </button>
+                ))}
               </div>
               <SupplyPicker p={profile} act={act} training={mode === "training"} />
               <div className="inspectCard">
                 <Portrait id={inspected} animated size={64} />
                 <div>
                   <strong>{names[inspected]}</strong>
-                  <div className="tags">{species(inspected)?.types.map((t) => <span key={t} style={{ "--tone": elements[t] || "#b9ae98" } as React.CSSProperties}>{typeNames[t] || t}</span>)}</div>
+                  <TypeTags id={inspected} />
                   <span>{archetypes[getAttackProfile(inspected).archetype]} · {tech.name}, poder {tech.power}</span>
                   <small><b>{passive.title}:</b> {passiveText(passive)}</small>
-                  {evolution[inspected] && <small>Evolui para {names[evolution[inspected]]} no nível 3 da expedição</small>}
+                  {startForm(profile, inspected) !== inspected && <small>Sai como {names[startForm(profile, inspected)]}</small>}
+                  {evolution[startForm(profile, inspected)] && <small>Evolui para {names[evolution[startForm(profile, inspected)]]} no nível 3 da saída</small>}
                 </div>
               </div>
             </div>
@@ -221,11 +257,7 @@ export function ExpeditionPreparation({
 
         {hubTab === "services" && (
           <div className="stack">
-            <p>
-              Créditos disponíveis: <strong>{profile.credits}</strong> ·
-              Pesquisa: <strong>{researchBalance(profile)}</strong>
-            </p>
-            {serviceMsg && <p className="serviceNotice">{serviceMsg}</p>}
+            {serviceMsg && <p className="serviceNotice" role="status">{serviceMsg}</p>}
             <div className="pillRow">
               {npcs.map((n) => (
                 <button
@@ -255,7 +287,7 @@ export function ExpeditionPreparation({
                   ))}
               </div>
             </div>
-            <SupplyShop p={profile} act={act} />
+            {npc.service === "clinic" ? <ClinicDesk p={profile} act={act} /> : <Shop p={profile} act={act} />}
           </div>
         )}
 
@@ -268,61 +300,39 @@ export function ExpeditionPreparation({
 
         {hubTab === "bag" && (
           <div className="stack">
-            <div className="label">
-              Bolsa de Suprimentos (Créditos: {profile.credits})
-            </div>
-            {Object.keys(profile.inventory || {}).length === 0 ? (
-              <p>Bolsa vazia. Colete drops em expedições ou compre no Posto de Suprimentos.</p>
-            ) : (
-              shopCatalog
-                .filter((item) => !item.service && (profile.inventory[item.id] || 0) > 0)
-                .map((item) => {
-                  const qty = profile.inventory[item.id] || 0;
-                  const refund = refundOf(item.cost);
-                  return (
-                    <div className="row itemRow" key={item.id}>
-                      <div>
-                        <strong>
-                          {item.name} ×{qty}
-                        </strong>
-                        <div className="rowText">
-                          {item.description}
-                        </div>
-                      </div>
-                      <button type="button" onClick={() => act({ type: "sell", item: item.id })}>
-                        Vender (+{refund} créd.)
-                      </button>
-                    </div>
-                  );
-                })
-            )}
-            <div className="label">
-              Conquistas ({(profile.achievements || []).length}/
-              {achievementsCatalog.length})
-            </div>
-            {achievementsCatalog.map((ach) => {
-              const unlocked = (profile.achievements || []).includes(ach.id);
-              return (
-                <div className="row itemRow" key={ach.id}>
-                  <div>
-                    <strong>
-                      {ach.title} {unlocked ? "✓" : ""}
-                    </strong>
-                    <div className="rowText">
-                      {ach.description}
-                    </div>
-                  </div>
-                  <small className={unlocked ? "done" : "locked"}>
-                    {unlocked ? ach.rewardLabel : "Bloqueada"}
-                  </small>
-                </div>
-              );
-            })}
+            {serviceMsg && <p className="serviceNotice" role="status">{serviceMsg}</p>}
+            <Bag p={profile} act={act} />
+          </div>
+        )}
+
+        {hubTab === "achievements" && (
+          <div className="stack">
+            {serviceMsg && <p className="serviceNotice" role="status">{serviceMsg}</p>}
+            <AchievementsPanel p={profile} act={act} />
           </div>
         )}
 
         {hubTab === "endgame" && (
           <div className="stack">
+            <div className="label">Encontros especiais</div>
+            {ventures.filter((v) => v.kind === "event").map((v) => {
+              const missing = v.requires.find((f) => !profile.campaignFlags.includes(f)),
+                have = v.cost ? profile.inventory[v.cost.item] || 0 : 0,
+                short = v.cost && have < v.cost.quantity;
+              return (
+                <div className="row itemRow" key={v.id}>
+                  {v.cost && <ItemIcon id={v.cost.item} size={46} />}
+                  <div>
+                    <strong>{missing ? "Pista sem explicação" : v.title}{profile.clears[v.id] ? ` · resolvido ${profile.clears[v.id]}×` : ""}</strong>
+                    <div className="rowText">{missing ? v.clue : v.summary}{!missing && v.cost ? ` Tem ${have} de ${v.cost.quantity} ${item(v.cost.item)?.name}.` : ""} Encontro individual.</div>
+                  </div>
+                  <button type="button" disabled={!!missing || !!short} onClick={() => { choose({ mode: "expedition", contract: "research", region: places.findIndex((p) => p.file === v.world) }); setEventId(v.id); setHubTab("expedition"); }}>
+                    {missing ? requirementText(missing) : short ? "Faltam materiais" : "Preparar"}
+                  </button>
+                </div>
+              );
+            })}
+            <div className="label">Desafios</div>
             <p>
               {hasEndgame
                 ? "Desafios pós-campanha desbloqueados após concluir o Observatório Esquecido."
@@ -361,12 +371,13 @@ export function ExpeditionPreparation({
           <button onClick={() => onNavigate("title")}>Voltar</button>
           <button onClick={() => onNavigate("help")}>Manual</button>
           <button onClick={() => onNavigate("collection")}>Coleção</button>
+          <button onClick={() => onNavigate("dex")}>Pokédex</button>
           <button onClick={() => onNavigate("settings")}>Configurações</button>
           <button onClick={() => onNavigate("lab")}>Laboratório</button>
           <button onClick={() => onNavigate("online")}>Cooperação</button>
         </nav>
         <button className="primary" disabled={isLocked(region)} onClick={onStart}>
-          {place.enter} <b>→</b>
+          {isLocked(region) ? lockOf(place, profile.campaignFlags) : event ? `Começar ${event.title}` : place.enter} <b>→</b>
         </button>
       </footer>
     </section>

@@ -1,0 +1,16 @@
+{
+ "source": "https://github.com/PokeAPI/api-data",
+ "revision": "b8b5ba7f990ced20bdffdb902685a9ea69df1931",
+ "schemaVersion": 2,
+ "sha256": "fb6148c1517feea6f5b0e1336e1df7ff0f0fbe8bf6c3a99f0cd6b0cb9e192853",
+ "resources": [
+  "berry",
+  "item",
+  "pokemon-species",
+  "pokemon",
+  "pokemon/{id}/encounters",
+  "evolution-chain"
+ ],
+ "missing": [],
+ "usage": "Dados factuais de referência. Direitos de marca, arte, música e texto não são concedidos."
+}

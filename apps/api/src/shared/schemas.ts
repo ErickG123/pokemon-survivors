@@ -19,7 +19,8 @@ export const credentialsSchema = jsonObject({
 });
 
 export const roomCodeSchema = { type: "string", pattern: "^[A-F0-9]{10}$" };
-export const speciesSchema = { type: "integer", enum: [906, 909, 912, 930] };
+/** Só o formato: existir no elenco e estar na coleção são conferidos pelo domínio. */
+export const speciesSchema = { type: "integer", minimum: 1, maximum: 9999 };
 export const setupSchema = jsonObject(
   {
     world: { type: "string", maxLength: 40 },

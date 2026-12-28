@@ -8,6 +8,8 @@ import {
   FixedClock,
   nextWaypoint,
   finish,
+  beltOf,
+  takeHome,
   type Mode,
   reroll,
   type Run,
@@ -23,6 +25,8 @@ import {
   consolidate,
   completeLesson,
   depart,
+  startForm,
+  applyAction,
   equippedMove,
   gainsOf,
   validateProfile,
@@ -37,10 +41,15 @@ import forest3 from "./forest-12347.json";
 import baseData from "./base-ambar.json";
 import calderaData from "./caldera.json";
 import observatoryData from "./observatory.json";
+import memorialData from "./memorial.json";
+import veilData from "./veil.json";
+import echoData from "./echo.json";
 import "./style.css";
 import { useOnline } from "./online";
 import { OnlinePanel } from "./OnlinePanel";
-import { normalEncounters } from "../../../packages/game-content/src/encounters";
+import { ventureOf } from "../../../packages/game-core/src/index";
+import { refusal } from "./components/Preparation";
+import { Dex } from "./components/Dex";
 import { CombatOverlay } from "./combat-overlay";
 import { placeOf, places } from "./ui-text";
 import { onboarding } from "./onboarding";
@@ -61,6 +70,9 @@ const worlds = [
   baseData,
   calderaData,
   observatoryData,
+  memorialData,
+  veilData,
+  echoData,
 ] as unknown as World[];
 const files = places.map((p) => p.file);
 
@@ -69,18 +81,24 @@ type Screen =
   | "title"
   | "hub"
   | "collection"
+  | "dex"
   | "settings"
   | "help"
   | "game"
   | "result"
   | "lab";
-/** Espécies que podem aparecer na região: carregadas antes de a cena abrir. */
-const castOf = (index: number, team: number[]) => [
-  ...team.flatMap((id) => [id, evolution[id], evolution[evolution[id]]].filter(Boolean)),
-  ...normalEncounters.filter((e) => (e.biomes as string[]).includes(worlds[index].biome || "")).map((e) => e.species),
-  900,
-  930,
-];
+/** Quem pode aparecer nesta saída, com as formas que a equipe alcança: carregados antes de a cena abrir. */
+const castOf = (r: Run) => {
+  const line = (id: number): number[] => (evolution[id] ? [id, ...line(evolution[id])] : [id]);
+  const stages = ventureOf(r)?.stages || [];
+  return [...new Set([...r.actors.flatMap((a) => (a.team === "party" ? line(a.species) : [a.species])), ...(r.cast || []), ...stages.flatMap((s) => [...(s.packs || []).map((p) => p.species), ...(s.boss ? [s.boss.species] : []), ...(s.kind === "sequence" ? [607] : [])])])];
+};
+/** Item do espaço cuja tecla acabou de ser pressionada. */
+const itemPressed = (r: Run, pressed: Set<string>, bind: Profile["settings"]["bindings"]) => {
+  const slot = [bind.item1, bind.item2, bind.item3, bind.item4].findIndex((k) => pressed.has(k)),
+    me = r.actors.filter((a) => a.team === "party")[r.active];
+  return slot >= 0 && me ? beltOf(r, me)[slot]?.item : undefined;
+};
 const TABLEAU = [906, 909, 912];
 const initialAim: Point = { x: -3, z: 20 };
 function App() {
@@ -151,6 +169,7 @@ function App() {
     [selectedMissionId, setSelectedMissionId] = useState<string | undefined>(
       undefined,
     ),
+    [eventId, setEventId] = useState<string | undefined>(undefined),
     [labCount, setLabCount] = useState(0);
   const navigate = (s: Screen) => {
     const restoreTrack = screenRef.current === "lab" && track;
@@ -202,18 +221,21 @@ function App() {
     setReady(false);
     try {
       const p = profileRef.current;
-      const team = p.team.map((id) => (p.trained.includes(id) ? evolution[id] || id : id));
-      await renderer.current!.load(files[region], w, castOf(region, team));
-      const { progress, supplies } = depart(p, mode);
-      run.current = createExpedition(w, {
-        team,
+      const { progress, supplies } = depart(p, mode, eventId);
+      const next = createExpedition(w, {
+        team: p.team.map((id) => startForm(p, id)),
         mode,
         contract,
         missionId: selectedMissionId,
         flags: p.campaignFlags,
         moves: p.team.map((id) => equippedMove(p, id)),
         supplies: [supplies],
+        eventId,
+        salt: crypto.getRandomValues(new Uint32Array(1))[0],
       });
+      await renderer.current!.load(files[region], w, castOf(next));
+      run.current = next;
+      setEventId(undefined);
       // Só depois de a expedição existir: falha de carregamento não custa suprimento.
       updateProfile(progress);
       tutorialStep.current = 0;
@@ -233,7 +255,7 @@ function App() {
     knownBefore.current = before.collection;
     gains.current = undefined;
     if (r.mode !== "training") {
-      const after = consolidate(before, r.result!, r.lootSatchel);
+      const after = consolidate(before, r.result!, takeHome(r));
       gains.current = gainsOf(before, after);
       updateProfile(after);
     }
@@ -253,9 +275,8 @@ function App() {
       }
       setReady(false);
       audioTick.current = -1;
-      const crew = r.actors.filter((a) => a.team === "party").map((a) => a.species);
       renderer.current!
-        .load(place.file, r.world, castOf(index, crew))
+        .load(place.file, r.world, castOf(r))
         .then(() => {
           // A sessão pode ter terminado enquanto o cenário carregava.
           if (remoteScene.current !== r.id) return;
@@ -496,6 +517,7 @@ function App() {
               dodge: one.has(bind.dodge),
               interact: one.has(bind.interact),
               capture: one.has(bind.capture),
+              use: itemPressed(r, one, bind),
               ...offerPick.current,
             });
             offerPick.current = null;
@@ -516,6 +538,7 @@ function App() {
               dodge: one.has(bind.dodge),
               interact: one.has(bind.interact),
               capture: one.has(bind.capture),
+              use: itemPressed(r, one, bind),
               swap: one.has(bind.next)
                 ? 1
                 : one.has(bind.previous)
@@ -707,6 +730,7 @@ function App() {
           </button>
           <nav className="heroNav">
             <button onClick={() => navigate("collection")}>Coleção</button>
+            <button onClick={() => navigate("dex")}>Pokédex</button>
             <button onClick={() => navigate("settings")}>Configurações</button>
             <button onClick={() => navigate("help")}>Ajuda e créditos</button>
             <button onClick={() => navigate("online")}>Cooperação</button>
@@ -730,6 +754,8 @@ function App() {
           toggleMember={toggleMember}
           onStart={start}
           onNavigate={navigate}
+          eventId={eventId}
+          setEventId={setEventId}
         />
       )}
       {screen === "game" && r && (
@@ -815,10 +841,11 @@ function App() {
           {labOverlay ? "Ocultar painel" : "Mostrar painel"}
         </button>
       )}
-      {["collection", "settings", "help", "lab"].includes(screen) &&
+      {["collection", "dex", "settings", "help", "lab"].includes(screen) &&
         (screen !== "lab" || labOverlay) && (
           <section className={"panel paper " + (screen === "lab" ? "" : "widePanel")}>
             <div className="eyebrow">Centro de pesquisa</div>
+            {screen === "dex" && <Dex p={profile} act={(a) => refusal(profile, a) || updateProfile(applyAction(profile, a))} />}
             {screen === "collection" && <CollectionPanel profile={profile} updateProfile={updateProfile} />}
             {screen === "settings" && (
               <SettingsPanel

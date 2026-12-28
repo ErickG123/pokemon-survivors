@@ -23,6 +23,19 @@ export function sound(kind: string, volume: number) {
     cache: 660,
     mend: 760,
     revive: 900,
+    harvest: 800,
+    bite: 940,
+    line: 340,
+    use: 700,
+    use_reject: 170,
+    lit: 640,
+    sign: 600,
+    mislit: 150,
+    gate: 260,
+    boss: 120,
+    blast: 110,
+    evade: 880,
+    rustle: 280,
   };
   const pitch = pitches[kind];
   if (!pitch) return;

@@ -20,7 +20,7 @@ test("HUD e UI — revisão visual em 1280x720, 1366x768, 1920x1080 e 2560x1440"
     [2560, 1440],
   ]) {
     await page.setViewportSize({ width, height });
-    const cta = page.getByRole("button", { name: /Entrar na floresta/ });
+    const cta = page.getByRole("button", { name: /Partir para a Floresta/ });
     await expect(cta).toBeVisible();
     const box = await cta.boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(height);
@@ -28,7 +28,7 @@ test("HUD e UI — revisão visual em 1280x720, 1366x768, 1920x1080 e 2560x1440"
     await page.screenshot({ path: `${dir}/prep-${width}x${height}.png` });
   }
 
-  await page.getByRole("button", { name: /Entrar na floresta/ }).click();
+  await page.getByRole("button", { name: /Partir para a Floresta/ }).click();
   await expect(page.getByLabel("Barra de ações")).toBeVisible();
 
   for (const [width, height] of [

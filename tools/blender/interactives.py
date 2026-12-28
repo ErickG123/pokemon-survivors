@@ -69,8 +69,85 @@ def sample(k, kind, picked):
                    [.13, .11, .01], tone, 6, tipcolor=(1, .92, .75), smooth=False)
 
 
+def berry(k, picked):
+    k.bush(0, 0, 1.25, [(.26, .48, .24), (.34, .56, .28), (.42, .64, .32)])
+    for i in range(0 if picked else 11):
+        a, r_ = i * 2.4, .28 + .05 * (i % 4)
+        k.blob(math.cos(a) * r_ * 1.5, .38 + .07 * (i % 5), math.sin(a) * r_ + .28, .13, .14, .13, [(.34, .54, .88), (.95, .58, .70), (.96, .80, .34)][i % 3], 1, .02, .15, light=.25)
+
+
+def herb(k, picked):
+    k.blob(0, .02, 0, .55, .08, .42, (.30, .26, .20), 1, .1)
+    for i in range(7):
+        a = i * math.tau / 7
+        h = .22 if picked else .62
+        tip = (math.cos(a) * .3, h, math.sin(a) * .24)
+        k.tube([(math.cos(a) * .1, .04, math.sin(a) * .08), tip], [.04, .02], (.30, .50, .30), 5, sway=.25)
+        if not picked:
+            k.leaves(tip[0], tip[1], tip[2], .14, .16, 5, (.48, .74, .52), .16, .25)
+            if i % 2 == 0:
+                k.blob(tip[0], tip[1] + .12, tip[2], .08, .1, .08, (.82, .70, .98), 0, .05, .3, light=.35)
+
+
+def ore(k, picked):
+    for x, z, s_ in ((-.35, 0, .62), (.3, -.1, .75), (0, .28, .5)):
+        k.rock(x, z, s_, (.42, .42, .48))
+    if not picked:
+        for i, (x, y, z) in enumerate(((-.3, .4, .25), (.1, .62, .1), (.42, .42, .22), (.02, .3, .52), (-.1, .72, -.1))):
+            k.crystal(x, y - .1, z, .42, [(.62, .88, .94), (.94, .76, .40)][i % 2])
+
+
+def buoy(k):
+    k.blob(0, .0, 0, .2, .2, .2, (.92, .40, .30), 1, 0, light=.1)
+    k.blob(0, .1, 0, .17, .16, .17, (.98, .96, .90), 1, 0, light=.1)
+    k.tube([(0, .2, 0), (0, .5, 0)], [.03, .02], (.36, .26, .18), 5)
+
+
+def sign(k, read):
+    k.box(0, -.08, 0, 1.2, .24, .7, (.40, .41, .48), bevel=.08)
+    k.box(0, .12, 0, .92, 1.25, .26, (.56, .57, .64), tilt=-.08, bevel=.2)
+    glow = (.98, .86, .52) if read else (.42, .44, .54)
+    for i, (w_, y) in enumerate(((.5, 1.0), (.62, .78), (.42, .56))):
+        k.box(0, y, .17 - .02 * i, w_, .08, .06, glow, tilt=-.08, bevel=.02)
+
+
+def lantern(k, lit):
+    stone = (.50, .51, .58)
+    k.box(0, -.08, 0, .8, .3, .8, stone, bevel=.1)
+    k.column(0, .2, 0, .17, .13, .8, stone, 8)
+    k.box(0, .98, 0, .66, .12, .66, stone, bevel=.05)
+    for x in (-.25, .25):
+        for z in (-.25, .25):
+            k.box(x, 1.08, z, .09, .48, .09, (.24, .26, .30), bevel=.02)
+    k.blob(0, 1.3, 0, .19, .24, .19, (1, .84, .46) if lit else (.24, .26, .34), 1, .03, .1 if lit else 0, light=.55 if lit else 0)
+    k.box(0, 1.55, 0, .86, .16, .86, (.30, .32, .42), bevel=.12)
+    k.box(0, 1.7, 0, .46, .16, .46, (.34, .36, .46), bevel=.12)
+
+
+def crystal(k, lit):
+    c, tip = ((.40, .92, 1), (.95, 1, 1)) if lit else ((.30, .40, .54), (.46, .56, .68))
+    k.blob(0, .02, 0, .8, .16, .62, (.24, .26, .34), 1, .1)
+    for i in range(6):
+        a = i * math.tau / 6
+        r_, h = (0, 1.9) if i == 0 else (.4, 1.0 + .16 * (i % 3))
+        k.tube([(math.cos(a) * r_, .0, math.sin(a) * r_ * .8), (math.cos(a) * r_ * 1.25, h * .72, math.sin(a) * r_), (math.cos(a) * r_ * 1.35, h, math.sin(a) * r_ * 1.05)], [.24, .2, .02], c, 6, tip, smooth=False)
+
+
+def gate(k):
+    iron, gold = (.24, .26, .32), (.88, .70, .34)
+    for i in range(9):
+        x = -1.7 + i * .425
+        k.tube([(x, -.1, 0), (x, 2.0 + .35 * math.sin((i + .5) / 9 * math.pi), 0)], [.055, .05], iron, 6)
+        k.blob(x, 2.1 + .35 * math.sin((i + .5) / 9 * math.pi), 0, .07, .13, .07, gold, 0, 0)
+    for y in (.35, 1.25):
+        k.box(0, y, 0, 3.7, .13, .12, iron, bevel=.02)
+    k.blob(0, 1.3, .1, .26, .26, .1, gold, 1, 0)
+
+
 mat = material("Props")
-for name, build in [("Cache_Closed", lambda k: cache(k, False)), ("Cache_Open", lambda k: cache(k, True))] + [
+singles = [("Buoy_Ready", buoy), ("Gate_Closed", gate)]
+pairs = [("Berry", berry), ("Herb", herb), ("Ore", ore), ("Sign", sign), ("Lantern", lantern), ("Crystal", crystal)]
+for name, build in singles + [(f"{n}_{s}", lambda k, f=f, s=s: f(k, s == "Used")) for n, f in pairs for s in ("Ready", "Used")] + [("Cache_Closed", lambda k: cache(k, False)), ("Cache_Open", lambda k: cache(k, True))] + [
         (f"Sample_{b}_{s}", lambda k, b=b, s=s: sample(k, b, s == "Picked")) for b in ("forest", "coast", "caldera", "observatory") for s in ("Ready", "Picked")]:
     k = Kit(7, lambda x, z: 0)
     build(k)

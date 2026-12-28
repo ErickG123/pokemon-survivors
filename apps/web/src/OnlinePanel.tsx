@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { evolution, names, playable, starters } from "../../../packages/game-content/src/index";
+import { evolution, names } from "../../../packages/game-content/src/index";
 import { availableMissions } from "../../../packages/game-content/src/campaign";
 import { defaultSetup, missionProblem, modeProblem, playableWorlds, worldOfRegion, type SessionSetup } from "../../../packages/game-content/src/worlds";
-import { researchBalance, TRAIN_COST, type Progress } from "../../../packages/contracts/src/index";
+import { researchBalance, startForm, trainCost, type Progress } from "../../../packages/contracts/src/index";
 import type { useOnline } from "./online";
-import { chapterOf, places } from "./ui-text";
+import { lockOf, places } from "./ui-text";
+import { AchievementsPanel } from "./components/AchievementsPanel";
+import { Bag, Shop } from "./components/Market";
 import { Portrait } from "./components/Portrait";
-import { ActionButton, MovePicker, ResearchDesk, SupplyPicker, SupplyShop } from "./components/Preparation";
+import { ActionButton, MovePicker, ResearchDesk, SupplyPicker, ClinicDesk } from "./components/Preparation";
 
 const modeNames: Record<string, string> = { expedition: "Expedição", survivors: "Defesa de 3 minutos", bossrush: "Três guardiões" };
 
@@ -36,8 +38,8 @@ function SetupForm({ setup, flags, onChange }: { setup: SessionSetup; flags: str
         Região
         <select value={setup.world} onChange={(e) => change({ world: e.target.value })}>
           {places.map((p) => {
-            const locked = !!p.flag && !flags.includes(p.flag);
-            return <option key={p.file} value={p.file} disabled={locked}>{p.name}{locked ? ` · ${chapterOf(p.flag)}` : ""}</option>;
+            const locked = lockOf(p, flags);
+            return <option key={p.file} value={p.file} disabled={!!locked}>{p.name}{locked ? ` · ${locked}` : ""}</option>;
           })}
         </select>
       </label>
@@ -141,7 +143,7 @@ export function OnlinePanel({
                   <label>
                     Sua espécie{" "}
                     <select value={species} onChange={(e) => setSpecies(Number(e.target.value))}>
-                      {p.collection.filter((id) => playable.includes(id)).map((id) => <option key={id} value={id}>{names[id]}</option>)}
+                      {p.collection.filter((id) => names[id]).map((id) => <option key={id} value={id}>{names[id]}</option>)}
                     </select>
                   </label>
                   <label>
@@ -175,20 +177,29 @@ export function OnlinePanel({
           <details>
             <summary>Técnica de {names[chosen]}</summary>
             <MovePicker p={p} act={act} id={chosen} />
-            {starters.includes(chosen) && (
+            {evolution[chosen] && (
               <div className="trainRow">
-                <span>{p.trained.includes(chosen) ? `Começa as sessões como ${names[evolution[chosen]]}.` : `Treinar faz ${names[chosen]} iniciar cada sessão já como ${names[evolution[chosen]]}.`}</span>
-                {!p.trained.includes(chosen) && <ActionButton p={p} act={act} a={{ type: "train", species: chosen }}>Treinar · {TRAIN_COST} créditos</ActionButton>}
+                <span>Hoje sai como {names[startForm(p, chosen)]}.</span>
+                {!p.trained.includes(chosen) && <ActionButton p={p} act={act} a={{ type: "train", species: chosen }}>Treinar · {trainCost(chosen)} créditos</ActionButton>}
+                {p.trained.includes(chosen) && !p.mastered.includes(chosen) && evolution[evolution[chosen]] && <ActionButton p={p} act={act} a={{ type: "master", species: chosen }}>Usar Cristal de Linhagem</ActionButton>}
               </div>
             )}
           </details>
           <details>
             <summary>Clínica e suprimentos da conta</summary>
-            <div className="stack"><SupplyShop p={p} act={act} /></div>
+            <div className="stack"><ClinicDesk p={p} act={act} /><Shop p={p} act={act} /></div>
+          </details>
+          <details>
+            <summary>Bolsa da conta</summary>
+            <Bag p={p} act={act} />
+          </details>
+          <details>
+            <summary>Conquistas da conta</summary>
+            <AchievementsPanel p={p} act={act} />
           </details>
           <details>
             <summary>Pesquisa da conta</summary>
-            <div className="stack"><ResearchDesk p={p} act={act} species={p.collection.filter((id) => playable.includes(id))} /></div>
+            <div className="stack"><ResearchDesk p={p} act={act} species={p.collection.filter((id) => names[id])} /></div>
           </details>
           <details>
             <summary>Ranking e conta</summary>

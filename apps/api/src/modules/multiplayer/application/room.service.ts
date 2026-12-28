@@ -1,16 +1,18 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 import {
   createExpedition,
+  factsOf,
+  takeHome,
   finish,
   step,
   wire,
   type Command,
   type World,
 } from "../../../../../../packages/game-core/src/index";
-import { evolution, playable } from "../../../../../../packages/game-content/src/index";
+import { species as speciesOf } from "../../../../../../packages/game-content/src/index";
 import { defaultSetup, missionProblem, setupProblem, type SessionSetup } from "../../../../../../packages/game-content/src/worlds";
-import { equippedMove, newProgress, type Progress, type RunResult } from "../../../../../../packages/contracts/src/index";
+import { equippedMove, newProgress, startForm, type Progress, type RunResult } from "../../../../../../packages/contracts/src/index";
 import forest from "../../../../../../apps/web/src/world.json";
 import forestNorth from "../../../../../../apps/web/src/forest-12346.json";
 import forestSouth from "../../../../../../apps/web/src/forest-12347.json";
@@ -18,6 +20,9 @@ import coast from "../../../../../../apps/web/src/coast.json";
 import baseAmbar from "../../../../../../apps/web/src/base-ambar.json";
 import caldera from "../../../../../../apps/web/src/caldera.json";
 import observatory from "../../../../../../apps/web/src/observatory.json";
+import memorial from "../../../../../../apps/web/src/memorial.json";
+import veil from "../../../../../../apps/web/src/veil.json";
+import echo from "../../../../../../apps/web/src/echo.json";
 import { BadRequestError } from "../../../shared/errors";
 import { ProgressRepository } from "../../players/infrastructure/progress.repository";
 import { ExpeditionsRepository } from "../../expeditions/infrastructure/expeditions.repository";
@@ -36,6 +41,9 @@ const worlds = {
   "base-ambar": baseAmbar,
   caldera,
   observatory,
+  memorial,
+  veil,
+  echo,
 } as unknown as Record<string, World>;
 /** Sem conexão por este tempo, a criatura passa a seguir o grupo em vez de travar a extração. */
 const ABSENT_MS = 3000;
@@ -64,7 +72,7 @@ function toInfo(r: Room): RoomInfo {
 }
 
 function createMember(user: string, species: number, progress: Progress): RoomMember {
-  if (!playable.includes(species) || !progress.collection.includes(species)) {
+  if (!speciesOf(species) || !progress.collection.includes(species)) {
     throw new BadRequestError("Espécie inválida");
   }
   return {
@@ -239,12 +247,14 @@ export class RoomService {
         const world = r.daily ? { ...base, seed: Number(r.daily.replaceAll("-", "")) } : base;
         const run = createExpedition(world, {
           coop: true,
-          team: r.members.map((m) => (crew[m.user].progress.trained.includes(m.species) ? evolution[m.species] : m.species)),
+          team: r.members.map((m) => startForm(crew[m.user].progress, m.species)),
           moves: r.members.map((m) => equippedMove(crew[m.user].progress, m.species)),
           supplies: r.members.map((m) => m.supplies!),
           mode: r.setup.mode,
           contract: r.setup.contract,
           missionId: r.setup.missionId,
+          // No desafio diário todos recebem a mesma fauna; fora dele, cada sessão varia.
+          salt: r.daily ? 0 : randomInt(2 ** 32),
           flags: r.members.find((m) => m.user === user)!.flags,
         });
         run.id = id;
@@ -280,6 +290,7 @@ export class RoomService {
         dodge: false,
         interact: false,
         capture: false,
+        use: undefined,
       };
     });
     // Quem lidera a formação e atrai os encontros precisa estar presente.
@@ -315,10 +326,11 @@ export class RoomService {
           const own: RunResult = {
             ...result,
             team: [m.species],
+            facts: factsOf(run, i + 1),
             ...(m.supplies?.research_tonic ? { tonic: true } : {}),
-            ...(took ? {} : { outcome: "abandon", captured: [], credits: 0, research: 0 }),
+            ...(took ? {} : { outcome: "abandon", captured: [], credits: 0, research: 0, facts: undefined, venture: undefined }),
           };
-          const loot = run.lootBy?.[i + 1] || {};
+          const loot = takeHome(run, i + 1);
           const gains = await retry(() => this.expeditionsRepo.settleRun(m.user, own, loot, r.daily));
           if (m.socket?.readyState === 1) m.socket.send(JSON.stringify({ type: "result", result: own, gains, loot }));
         }),
@@ -372,6 +384,7 @@ export class RoomService {
           dodge?: unknown;
           interact?: unknown;
           capture?: unknown;
+          use?: unknown;
           offer?: unknown;
           upgrade?: unknown;
         };
@@ -409,6 +422,8 @@ export class RoomService {
           dodge: v.dodge === true || m.command.dodge,
           interact: v.interact === true || m.command.interact,
           capture: v.capture === true || m.command.capture,
+          // Só o nome do item: existência, posse e efeito são conferidos pelo núcleo.
+          use: typeof v.use === "string" && v.use.length <= 40 ? v.use : m.command.use,
         };
         if (Number.isSafeInteger(v.offer) && [0, 1, 2].includes(v.upgrade as number))
           m.choice = { offer: v.offer as number, index: v.upgrade as number };

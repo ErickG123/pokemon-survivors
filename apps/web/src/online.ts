@@ -4,7 +4,7 @@ import type {
   Command,
   RunResult,
 } from "../../../packages/game-core/src/index";
-import { mergeEvents } from "../../../packages/game-core/src/index";
+import { mergeEvents, openGates } from "../../../packages/game-core/src/index";
 import { newProgress, type Action, type Gains, type Progress } from "../../../packages/contracts/src/index";
 import type { SessionSetup } from "../../../packages/game-content/src/worlds";
 export type Room = {
@@ -109,6 +109,9 @@ export function useOnline(
             lastWorld.current = m.run.world;
             if (m.type === "snapshot") m.run.events = mergeEvents(seenEvents.current, m.run);
             seenEvents.current = m.run.events;
+            // Portões abertos no servidor também deixam de barrar a leitura de alcance desta tela.
+            openGates(m.run);
+            lastWorld.current = m.run.world;
             m.run.active = actor.current - 1;
             runCallback.current(m.run);
           }

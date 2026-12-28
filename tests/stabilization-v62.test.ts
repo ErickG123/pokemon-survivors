@@ -6,7 +6,8 @@ import {
   applyAction, auditCampaign, consolidate, depart, equippedMove, gainsOf, knownMoves, newProfile, refund, repairProgress, researchBalance, settle, validateProfile, type Profile, type RunResult,
 } from "../packages/contracts/src/index";
 import { campaignMissions, shopCatalog } from "../packages/game-content/src/campaign";
-import { learnsets, moves, xpForLevel } from "../packages/game-content/src/moves";
+import { learnsetOf, moves, xpForLevel } from "../packages/game-content/src/moves";
+import { speciesIds } from "../packages/game-content/src/index";
 import { passiveOf, passiveText } from "../packages/game-content/src/passives";
 import { coopModes, missionProblem, playableWorlds, setupProblem, worldOfRegion } from "../packages/game-content/src/worlds";
 import { RoomService } from "../apps/api/src/modules/multiplayer/application/room.service";
@@ -17,8 +18,11 @@ import coast from "../apps/web/src/coast.json";
 import base from "../apps/web/src/base-ambar.json";
 import caldera from "../apps/web/src/caldera.json";
 import observatory from "../apps/web/src/observatory.json";
+import memorial from "../apps/web/src/memorial.json";
+import veil from "../apps/web/src/veil.json";
+import echo from "../apps/web/src/echo.json";
 
-const worlds = [forest, north, south, coast, base, caldera, observatory] as unknown as World[];
+const worlds = [forest, north, south, coast, base, caldera, observatory, memorial, veil, echo] as unknown as World[];
 const world = worlds[0];
 const idle: Command = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 } };
 const m1 = campaignMissions[0];
@@ -31,7 +35,8 @@ function duel(species: number, move?: string, gap = 2.5) {
   const wild = r.actors.find((a) => a.team === "wild" && !a.boss)!,
     player = r.actors[0];
   r.actors = [player, wild];
-  Object.assign(wild, { x: player.x, z: player.z - gap, hp: 500, maxHp: 500, attackCd: 1e9 });
+  // Água pura não é imune a tipo nenhum.
+  Object.assign(wild, { species: 912, x: player.x, z: player.z - gap, hp: 500, maxHp: 500, attackCd: 1e9 });
   return { r, wild, player };
 }
 /** Técnica do início ao fim: preparação, golpe e voo do projétil. O selvagem fica imóvel. */
@@ -51,10 +56,11 @@ describe("ST02 — missão vinculada à expedição", () => {
   it("trocar qualquer parâmetro impede a partida com a missão", () => {
     const ok = { team: [906], contract: "research" as const, missionId: m1.id };
     expect(createExpedition(world, ok).missionId).toBe(m1.id);
-    expect(() => createExpedition(worlds[3], ok)).toThrow("outra região");
+    expect(() => createExpedition(worlds[2], ok)).toThrow("outra região");
+    expect(() => createExpedition(worlds[3], ok)).toThrow("Região bloqueada");
     expect(() => createExpedition(world, { ...ok, contract: "defense" })).toThrow("outro contrato");
     expect(() => createExpedition(world, { ...ok, mode: "survivors" })).toThrow("modo Expedição");
-    expect(() => createExpedition(worlds[1], { team: [906], contract: "defense", missionId: "m2-bosque-copas" })).toThrow("bloqueado");
+    expect(() => createExpedition(worlds[1], { team: [906], contract: "defense", missionId: "m2-bosque-copas" })).toThrow("bloqueada");
     expect(() => createExpedition(world, { ...ok, missionId: "inexistente" })).toThrow("desconhecida");
   });
   it("um resultado forjado ou divergente nunca concede capítulo nem bônus", () => {
@@ -165,8 +171,11 @@ describe("ST06 — aprender, equipar e usar golpes", () => {
     expect(b.r.events.find((e) => e.kind === "cast")?.move).toBe("garra-verde");
   });
   it("todo golpe do catálogo é aprendível e tem efeito observável no alcance declarado", () => {
-    const taught = Object.entries(learnsets).flatMap(([id, l]) => l.map((v) => [Number(id), v.move] as const));
-    expect(new Set(taught.map((v) => v[1]))).toEqual(new Set(Object.keys(moves)));
+    // Uma espécie que ensine cada golpe basta: o comportamento é do golpe, não de quem o usa.
+    const teacher = new Map<string, number>();
+    for (const id of speciesIds) for (const l of learnsetOf(id)) if (!teacher.has(l.move)) teacher.set(l.move, id);
+    expect(new Set(teacher.keys())).toEqual(new Set(Object.keys(moves)));
+    const taught = [...teacher].map(([move, id]) => [id, move] as const);
     for (const [id, move] of taught) {
       const { r, wild, player } = duel(id, move);
       cast(r, wild);
@@ -228,14 +237,14 @@ describe("ST07 — passivas", () => {
   it("Cadência Fluida reduz a recarga; Chama Persistente dobra a queimadura", () => {
     expect(techniqueOf({ species: 912 }).cooldown).toBeCloseTo(1.1 * 0.8);
     const { r, wild } = duel(909);
-    for (let i = 0; i < 3000 && !wild.status; i++) cast(r, wild);
-    expect(wild.statusKind).toBe("burn");
-    expect(wild.status).toBe(4);
+    for (let i = 0; i < 3000 && !wild.effects?.length; i++) cast(r, wild);
+    expect(wild.effects![0].id).toBe("burn");
+    expect(wild.effects![0].until - r.tick).toBe(240);
   });
   it("Carapaça reduz dano e enfurece só com metade da vida ou menos", () => {
     const taken = (id: number) => {
       const { r, wild, player } = duel(id, undefined, 1.5);
-      Object.assign(wild, { attackCd: 0, windup: 0.01 });
+      Object.assign(wild, { species: 930, attackCd: 0, windup: 0.01 });
       step(r, idle);
       return player.maxHp - player.hp;
     };
@@ -295,7 +304,8 @@ describe("ST08 — pesquisa", () => {
     p = applyAction(p, { type: "report", biome: "forest" });
     expect([p.research, researchBalance(p), p.reports]).toEqual([60, 30, ["forest"]]);
     expect(() => applyAction(p, { type: "report", biome: "forest" })).toThrow("já concluído");
-    expect(() => applyAction(p, { type: "report", biome: "coast" })).toThrow("Pesquisa insuficiente");
+    expect(() => applyAction(p, { type: "report", biome: "coast" })).toThrow("bloqueada");
+    expect(() => applyAction({ ...p, campaignFlags: ["ch1_cleared", "ch2_cleared"] }, { type: "report", biome: "coast" })).toThrow("Pesquisa insuficiente");
     expect(() => applyAction({ ...p, research: 999 }, { type: "report", biome: "caldera" })).toThrow("bloqueada");
     expect(() => applyAction(p, { type: "report", biome: "constructor" })).toThrow();
     p = applyAction(p, { type: "study", species: 906 });
@@ -330,7 +340,8 @@ describe("ST09 — preparo clínico", () => {
     r.spawnCd = 1e9;
     const strikeDown = () => {
       Object.assign(player, { hp: 1, invulnerable: 0 });
-      Object.assign(wild, { x: player.x, z: player.z - 1.5, attackCd: 0, windup: 0.01, hp: 36 });
+      // Água pura não é imune a tipo nenhum.
+  Object.assign(wild, { species: 912, x: player.x, z: player.z - 1.5, attackCd: 0, windup: 0.01, hp: 36 });
       step(r, idle);
     };
     strikeDown();
@@ -372,7 +383,8 @@ describe("ST10 — pedestal da relíquia", () => {
   });
   it.each(worlds.map((w) => [w.layout!, w] as const))("%s: o guardião nasce ao lado, em chão livre", (_, w) => {
     const boss = createRun(w, [906]).actors.find((a) => a.boss)!;
-    if (w.biome === "base") return expect(boss).toBeUndefined();
+    // Base segura e lugares de incursão não têm guardião solto: o chefe deles é uma etapa.
+    if (["base", "memorial", "veil", "echo"].includes(w.layout!)) return expect(boss).toBeUndefined();
     expect(walkable(w, boss)).toBe(true);
     expect(distance(boss, w.objective)).toBeLessThan(3);
     expect(walkable(w, openSpot(w, w.objective))).toBe(true);
@@ -444,7 +456,8 @@ describe("ST05 — cooperação no núcleo e na sala", () => {
     expect(setupProblem({ ...s, world: "caldera" }, [])).toMatch("bloqueada");
     expect(setupProblem({ ...s, world: "atlantida" }, [])).toMatch("desconhecida");
     expect(setupProblem({ ...s, mode: "endless" }, [])).toMatch("indisponível");
-    expect(setupProblem({ ...s, world: "coast", missionId: m1.id }, [])).toMatch("outra região");
+    expect(setupProblem({ ...s, world: "coast" }, ["ch1_cleared"])).toMatch("Conclua o Capítulo 2");
+    expect(setupProblem({ ...s, world: "forest-12347", missionId: m1.id }, [])).toMatch("outra região");
     expect(setupProblem({ ...s, missionId: m1.id }, [])).toBeUndefined();
     expect(coopModes).not.toContain("training");
     const m2 = campaignMissions[1],
@@ -460,7 +473,8 @@ describe("ST05 — cooperação no núcleo e na sala", () => {
     svc.readyRoom(code, "b", true);
     const coastSetup = { world: "coast", mode: "expedition" as const, contract: "defense" as const };
     expect(() => svc.setupRoom(code, "b", coastSetup, [])).toThrow("anfitrião");
-    const info = svc.setupRoom(code, "a", coastSetup, []);
+    expect(() => svc.setupRoom(code, "a", coastSetup, [])).toThrow("bloqueada");
+    const info = svc.setupRoom(code, "a", coastSetup, ["ch1_cleared", "ch2_cleared"]);
     expect(info.setup.world).toBe("coast");
     expect(info.members.map((m) => m.ready)).toEqual([false, false]);
     expect(() => svc.setupRoom(code, "a", { ...coastSetup, world: "observatory" }, [])).toThrow("bloqueada");

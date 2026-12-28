@@ -1,11 +1,14 @@
 import type { Deck, SupportSurface, TerrainField } from "./grounding";
 import type { RunResult, Supplies } from "../../contracts/src/progress";
 import type { Rarity } from "../../game-content/src/encounters";
+import type { EffectId } from "../../game-content/src/effects";
 
 export type { RunResult };
 
 export type Point = { x: number; z: number };
-export type Collider = Point & { r: number; kind: string };
+export type Collider = Point & { r: number; kind: string; /** Portão a que este sólido pertence. */ gate?: string };
+export type Gate = Point & { id: string; w: number; d: number };
+export type GrassZone = Point & { id: string; r: number };
 export type World = {
   seed: number;
   worldVersion?: number;
@@ -26,6 +29,15 @@ export type World = {
   liquid?: "water" | "lava";
   /** Pontos de interação gerados com o mundo. */
   pois?: Poi[];
+  /** Capim alto: quem atravessa agita o que se esconde ali. */
+  grass?: GrassZone[];
+  gates?: Gate[];
+  /** Lugares nomeados onde as incursões posicionam criaturas. */
+  anchors?: Record<string, Point>;
+  /** Teto instável: áreas em que blocos caem perto da equipe. */
+  hazards?: (Point & { r: number })[];
+  /** Interior: sem chuva e com luz própria. */
+  indoor?: boolean;
 };
 /** Golpe em preparação: vira dano só no tick `at`. */
 export type Action = { cast: number; skill: boolean; dir: Point; at: number; target?: number };
@@ -43,9 +55,30 @@ export type Shot = Point & {
   cast: number;
 };
 /** Tentativa de captura: o custo sai no lançamento, o desfecho é sorteado só em `resolve`. */
+/** Área marcada que explode no tick `at`. Serve a chefes e ao teto das grutas. */
+export type Blast = Point & { id: number; r: number; start: number; at: number; power: number; type: string; from?: number };
+export type ActiveEffect = { id: EffectId; until: number; next: number; stacks: number; source?: number };
+/** Linha na água: a fisgada só vale entre `bite` e `until`. */
+export type Line = Point & { poi: string; bite: number; until: number };
+export type VentureState = {
+  id: string;
+  stage: number;
+  /** Pontos já resolvidos na etapa atual. */
+  lit: string[];
+  /** Ordem sorteada das lanternas. */
+  order: string[];
+  /** Sinais já lidos: revelam a posição de cada lanterna. */
+  read: string[];
+  deadline?: number;
+  boss?: number;
+  /** Último portão aberto: é dali que a equipe recomeça. */
+  checkpoint?: Point;
+  /** Vezes que a equipe ainda pode recomeçar. */
+  rally: number;
+};
 export type Attempt = { id: number; by: number; target: number; at: number; resolve: number; from: Point };
 export type Mind = { mode: "idle" | "alert" | "hunt" | "return"; home: Point; until: number; way?: Point; wayUntil?: number };
-export type Poi = Point & { id: string; kind: "sample" | "cache" | "lab" | "clinic" | "supply" | "training" };
+export type Poi = Point & { id: string; kind: "sample" | "cache" | "lab" | "clinic" | "supply" | "training" | "berry" | "herb" | "ore" | "fishing" | "sign" | "lantern" | "crystal"; /** Onde a boia flutua. */ at?: Point };
 export type Command = {
   move: Point;
   aim: Point;
@@ -57,6 +90,8 @@ export type Command = {
   capture?: boolean;
   swap?: number;
   upgrade?: number;
+  /** Item a usar agora. */
+  use?: string;
   /** Oferta a que `upgrade` responde, em sessão cooperativa. */
   offer?: number;
 };
@@ -72,6 +107,8 @@ export type Actor = Point & {
   dodgeTime?: number;
   dodgeDir?: Point;
   invulnerable: number;
+  /** Último golpe atravessado em esquiva. */
+  evadedAt?: number;
   attackCd: number;
   facing: Point;
   boss?: boolean;
@@ -81,16 +118,24 @@ export type Actor = Point & {
   capturable?: boolean;
   windup: number;
   state: "idle" | "move" | "cast" | "hurt" | "down";
-  status: number;
-  statusKind?: "burn" | "slow" | "poison";
-  statusSource?: number;
+  effects?: ActiveEffect[];
+  /** Tick até o qual cada efeito é recusado. */
+  immune?: Partial<Record<EffectId, number>>;
+  /** Recarga compartilhada dos itens de campo. */
+  useCd?: number;
+  /** Próxima área marcada por um chefe em fúria. */
+  blastAt?: number;
+  /** Regra própria de captura de um chefe de evento. */
+  conquest?: { maxHp: number; chance: number };
+  /** Participantes que já o avistaram. */
+  noticed?: number[];
   /** Tick até o qual a criatura está contida na esfera: não age e não sofre dano. */
   containedUntil?: number;
   action?: Action;
   /** Comportamento do selvagem. */
   mind?: Mind;
   /** Golpe telegrafado do selvagem enquanto `windup` corre. */
-  attack?: { kind: "slam" | "shot" | "charge"; dir: Point; reach: number; full: number };
+  attack?: { kind: "slam" | "shot" | "charge" | "fan"; dir: Point; reach: number; full: number };
   charge?: { dir: Point; left: number; hit: number[] };
   /** Técnica equipada, definida na partida. */
   move?: string;
@@ -149,6 +194,23 @@ export type Run = {
   supplies?: Supplies[];
   /** Vezes que a equipe local ainda pode se levantar. */
   breath?: number;
+  /** Semente das recompensas: cada fonte tem o próprio sorteio, repetível e independente da ordem. */
+  lootSeed?: number;
+  /** Espécies que podem aparecer nesta saída. */
+  cast?: number[];
+  /** Itens de campo levados, por participante. */
+  belts?: Record<number, Record<string, number>>;
+  /** Fatos por participante: alimentam Pokédex e conquistas. */
+  facts?: Record<number, Record<string, number>>;
+  sightings?: Record<number, Record<number, number>>;
+  evolved?: number[];
+  venture?: VentureState;
+  blasts?: Blast[];
+  hazardAt?: number;
+  lines?: Record<number, Line>;
+  /** Agitações por área de capim. */
+  stirred?: Record<string, { n: number; ready: number }>;
+  rustles?: (Point & { at: number })[];
   /** Coletas por participante. */
   lootBy?: Record<number, Record<string, number>>;
   offerSeq?: number;
@@ -187,7 +249,7 @@ export type Run = {
   attempts?: Attempt[];
   /** Pontos já usados nesta saída. */
   opened?: string[];
-  drops?: { id: number; itemId: string; x: number; z: number }[];
+  drops?: { id: number; itemId: string; quantity?: number; x: number; z: number }[];
   lootSatchel?: Record<string, number>;
   result?: RunResult;
 };
@@ -237,6 +299,12 @@ export function makeActor(
     boss,
     windup: 0,
     state: "idle",
-    status: 0,
   };
+}
+
+/** Dono dos ganhos: no jogo local, a equipe inteira é um participante só. */
+export const ownerOf = (r: Run, a: { id: number }) => (r.coop ? a.id : 1);
+export function tally(r: Run, a: { id: number }, fact: string, n = 1) {
+  const own = ((r.facts ??= {})[ownerOf(r, a)] ??= {});
+  own[fact] = (own[fact] || 0) + n;
 }

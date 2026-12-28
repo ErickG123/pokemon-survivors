@@ -88,6 +88,8 @@ describe("todo mapa é jogável de ponta a ponta", () => {
   for (const w of worlds)
     it(`${w.layout}: relíquia, retorno e extração a pé`, () => {
       const r = createRun(w, [906, 909], "research");
+      // Aqui se mede o percurso; quanto a região castiga é assunto de `qa:balance`.
+      for (const a of r.actors) if (a.team === "party") a.hp = a.maxHp = 500;
       let move = { x: 0, z: 0 };
       for (let t = 0; t < 60 * 90 && !r.result; t++) {
         if (r.choices) {

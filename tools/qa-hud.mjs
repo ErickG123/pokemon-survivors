@@ -14,7 +14,7 @@ try {
   await page.getByRole("button",{name:"Iniciar expedição"}).click();
   await page.screenshot({path:dir+"/preparation-1366.png"});
   await page.getByRole("button",{name:"Fuecoco"}).click();
-  await page.getByRole("button",{name:"Entrar na floresta"}).click();
+  await page.getByRole("button",{name:/Partir para a Floresta/}).click();
   await page.getByText("Pesquisa na floresta").waitFor();
   await page.waitForTimeout(700);
   await page.screenshot({path:dir+"/exploration-1366.png"});

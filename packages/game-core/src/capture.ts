@@ -1,6 +1,6 @@
 import { contained } from "./combat";
 import { sees } from "./movement";
-import { distance, emit, nextId, random, type Actor, type Point, type Run } from "./types";
+import { distance, emit, nextId, random, tally, type Actor, type Point, type Run } from "./types";
 
 /** Janela inteira da cena, em ticks: o alvo fica contido até o fim dela. */
 export const CAPTURE_TICKS = 90;
@@ -12,11 +12,12 @@ const NOTICE_RANGE = 9;
 
 /** Impedimentos do próprio alvo, em qualquer distância. */
 export function captureBlocker(a: Actor): string | undefined {
+  if (a.conquest) return a.hp > a.maxHp * a.conquest.maxHp ? "chefe_forte" : undefined;
   if (a.boss || a.capturable === false) return "especie_exclusiva";
   if (a.hp > a.maxHp * 0.7) return "hp_alto";
 }
 /** Chance real usada no sorteio. */
-export const captureChance = (a: Actor) => (a.hp <= a.maxHp * 0.35 ? 1 : 0.9);
+export const captureChance = (a: Actor) => a.conquest?.chance ?? (a.hp <= a.maxHp * 0.35 ? 1 : 0.9);
 
 /** Candidato e motivo, para a regra e para o HUD. O mais próximo elegível; sem elegível, o mais próximo com o motivo. */
 export function captureCheck(r: Run, player: Point): { target?: Actor; reason?: string } {
@@ -69,6 +70,7 @@ export function advanceCaptures(r: Run) {
     const event = { from: t.by, to: a.id, toAt: t.from, at: { x: a.x, z: a.z }, cast: t.id };
     if (random(r) < captureChance(a)) {
       r.pending.push(a.species);
+      tally(r, { id: t.by }, "caught");
       a.hp = 0;
       a.state = "down";
       r.xp += 8;

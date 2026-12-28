@@ -1,8 +1,11 @@
-import { evolution, names, starters } from "../../game-content/src/index";
-import { campaignMissions, supply, shopCatalog, type SupplyId } from "../../game-content/src/campaign";
+import { evolution, names, species as speciesOf, starters } from "../../game-content/src/index";
+import { achievement, achievementsCatalog, type Metric } from "../../game-content/src/achievements";
+import { campaignMissions } from "../../game-content/src/campaign";
+import { item as itemOf, itemList } from "../../game-content/src/items";
+import { requirementText, venture } from "../../game-content/src/ventures";
 import type { Habitat } from "../../game-content/src/encounters";
 import { canLearn, familyOf, learnsetOf, levelForXp, MAX_LEVEL, moves, technique, xpForLevel } from "../../game-content/src/moves";
-import { challengeOf, missionProblem, playableWorlds, reportCost } from "../../game-content/src/worlds";
+import { challengeOf, missingFlag, missionProblem, playableWorlds, reportCost, ventureProblem } from "../../game-content/src/worlds";
 
 export type RunResult = {
   id: string;
@@ -22,6 +25,11 @@ export type RunResult = {
   team?: number[];
   /** A equipe partiu com Tônico de Pesquisa. */
   tonic?: boolean;
+  /** Incursão ou evento concluído nesta saída. */
+  venture?: string;
+  coop?: boolean;
+  /** Fatos do participante: avistamentos por espécie, formas alcançadas e contagens. */
+  facts?: { seen: Record<number, number>; evolved: number[]; stats: Record<string, number> };
 };
 export type RosterMemberMeta = {
   permanentXp: number;
@@ -29,7 +37,17 @@ export type RosterMemberMeta = {
   learnedMoves: string[];
   equippedMoves: string[];
 };
-export type Supplies = Partial<Record<SupplyId, number>>;
+export type Supplies = Partial<Record<string, number>>;
+/** Registro de uma espécie na Pokédex. Ter a criatura agora é outra coisa: isso é a coleção. */
+export type DexEntry = {
+  /** Encontros distintos em campo. */
+  seen: number;
+  /** Capturas extraídas. */
+  caught: number;
+  /** Já pertenceu ao jogador, por captura, evolução ou equipe inicial. */
+  registered?: true;
+  studied?: true;
+};
 /** Progresso do jogador. O save local e a conta online guardam os mesmos campos e passam pelas mesmas funções. */
 export type Progress = {
   credits: number;
@@ -45,7 +63,17 @@ export type Progress = {
   inventory: Record<string, number>;
   /** Quanto o jogador quer levar de cada suprimento. */
   loadout: Record<string, number>;
+  /** Conquistas alcançadas. */
   achievements: string[];
+  /** Conquistas com a recompensa já resgatada. */
+  claimed: string[];
+  dex: Record<number, DexEntry>;
+  /** Contagens de toda a vida, somadas de fatos do núcleo. */
+  stats: Record<string, number>;
+  /** Vezes que cada incursão ou evento foi concluído. */
+  clears: Record<string, number>;
+  /** Linhas que saem já na última forma. */
+  mastered: number[];
   /** Por linha evolutiva. */
   rosterMeta: Record<number, RosterMemberMeta>;
   /** Biomas com relatório de habitat. */
@@ -64,6 +92,11 @@ export const newProgress = (): Progress => ({
   inventory: {},
   loadout: {},
   achievements: [],
+  claimed: [],
+  dex: Object.fromEntries(starters.map((id) => [id, { seen: 0, caught: 0, registered: true }])),
+  stats: {},
+  clears: {},
+  mastered: [],
   rosterMeta: {},
   reports: [],
 });
@@ -72,6 +105,16 @@ const count = (n: unknown): n is number => typeof n === "number" && Number.isSaf
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
 const amounts = (v: unknown) =>
   Object.fromEntries(Object.entries((v && typeof v === "object" ? v : {}) as object).filter(([, n]) => count(n) && n > 0)) as Record<string, number>;
+/** Entrada legível; quem já está na coleção sempre consta como registrado, sem inventar avistamentos nem capturas. */
+function repairDex(dex: unknown, collection: number[]): Record<number, DexEntry> {
+  const out: Record<number, DexEntry> = {};
+  for (const [id, e] of Object.entries((dex && typeof dex === "object" ? dex : {}) as Record<string, Partial<DexEntry>>)) {
+    if (!speciesOf(Number(id)) || !e) continue;
+    out[Number(id)] = { seen: count(e.seen) ? e.seen : 0, caught: count(e.caught) ? e.caught : 0, ...(e.registered ? { registered: true } : {}), ...(e.studied ? { studied: true } : {}) };
+  }
+  for (const id of collection) if (speciesOf(id)) out[id] = { ...(out[id] || { seen: 0, caught: 0 }), registered: true };
+  return out;
+}
 /** Descarta só o que é ilegível em campos novos ou antigos. Estoque acima do limite é preservado. */
 export function repairProgress<T extends Partial<Progress>>(p: T): T & Progress {
   const rosterMeta: Progress["rosterMeta"] = {};
@@ -99,6 +142,11 @@ export function repairProgress<T extends Partial<Progress>>(p: T): T & Progress 
     discoveries: p.discoveries ? strings(p.discoveries) : base.discoveries,
     achievements: strings(p.achievements),
     reports: strings(p.reports),
+    claimed: strings(p.claimed),
+    dex: repairDex(p.dex, p.collection || base.collection),
+    stats: amounts(p.stats),
+    clears: amounts(p.clears),
+    mastered: Array.isArray(p.mastered) ? p.mastered.filter((x) => typeof x === "number" && !!speciesOf(x)) : [],
     inventory: amounts(p.inventory),
     loadout: amounts(p.loadout),
     rosterMeta,
@@ -127,21 +175,40 @@ function gainXp(p: Progress, id: number, xp: number): Progress["rosterMeta"] {
   return { ...p.rosterMeta, [familyOf(id)]: { ...m, permanentXp, level, learnedMoves: [...new Set([...m.learnedMoves, ...learned])] } };
 }
 
+/** Forma com que a linha começa a saída: a registrada, a seguinte se treinada, a última se dominada. */
+export function startForm(p: Progress, id: number): number {
+  const next = p.trained.includes(id) || p.mastered.includes(id) ? evolution[id] || id : id;
+  return p.mastered.includes(id) ? evolution[next] || next : next;
+}
+
 /** Quanto sairia agora: o desejo, limitado pelo estoque e pela mochila. */
-export const carried = (p: Progress, id: SupplyId) =>
-  Math.min(p.loadout[id] || 0, p.inventory[id] || 0, supply(id)?.carryMax || 0);
-/** Partida: tira do estoque o que vai na mochila, uma única vez. Treino não leva nem gasta nada. */
-export function depart<T extends Progress>(p: T, mode = "expedition"): { progress: T; supplies: Supplies } {
-  const supplies: Supplies = {},
-    inventory = { ...p.inventory };
+export const carried = (p: Progress, id: string) =>
+  Math.min(p.loadout[id] || 0, p.inventory[id] || 0, itemOf(id)?.carryMax || 0);
+const without = (inventory: Record<string, number>, id: string, n: number) => {
+  const out = { ...inventory, [id]: (inventory[id] || 0) - n };
+  if (!out[id]) delete out[id];
+  return out;
+};
+/** Partida: tira do estoque o que vai na mochila e o custo do evento, uma única vez. Treino não leva nem gasta nada. */
+export function depart<T extends Progress>(p: T, mode = "expedition", eventId?: string): { progress: T; supplies: Supplies } {
+  const supplies: Supplies = {};
+  let inventory = { ...p.inventory };
   if (mode !== "training")
-    for (const { id } of shopCatalog) {
+    for (const { id } of itemList) {
       const n = carried(p, id);
       if (!n) continue;
       supplies[id] = n;
-      inventory[id] -= n;
-      if (!inventory[id]) delete inventory[id];
+      inventory = without(inventory, id, n);
     }
+  if (eventId) {
+    const v = venture(eventId),
+      why = ventureProblem(eventId, v?.world || "", p.campaignFlags);
+    if (why) refuse(why);
+    if (v!.cost) {
+      if ((inventory[v!.cost.item] || 0) < v!.cost.quantity) refuse(`Faltam ${v!.cost.quantity} × ${itemOf(v!.cost.item)!.name}`);
+      inventory = without(inventory, v!.cost.item, v!.cost.quantity);
+    }
+  }
   return { progress: { ...p, inventory }, supplies };
 }
 /** Devolve suprimentos de uma partida que não aconteceu. */
@@ -149,6 +216,38 @@ export function refund<T extends Progress>(p: T, supplies: Supplies): T {
   const inventory = { ...p.inventory };
   for (const [id, n] of Object.entries(supplies)) inventory[id] = (inventory[id] || 0) + (n || 0);
   return { ...p, inventory };
+}
+
+/** Soma ao estoque respeitando o limite. Estoque antigo acima dele não encolhe; só deixa de crescer. */
+function store(inventory: Record<string, number>, gained: Record<string, number>) {
+  const out = { ...inventory };
+  for (const [id, n] of Object.entries(gained)) {
+    const have = out[id] || 0,
+      d = itemOf(id);
+    if (d && count(n) && n > 0) out[id] = Math.max(have, Math.min(d.stockMax, have + n));
+  }
+  return out;
+}
+
+/** Valor atual de um fato, lido do progresso. Nada aqui vem da tela. */
+export function metricOf(p: Progress, m: Metric): number {
+  const entries = Object.values(p.dex);
+  switch (m) {
+    case "seen": return entries.filter((e) => e.seen > 0 || e.registered).length;
+    case "registered": return entries.filter((e) => e.registered).length;
+    case "studied": return entries.filter((e) => e.studied).length;
+    case "captures": return Math.max(entries.reduce((n, e) => n + e.caught, 0), p.collection.filter((id) => !starters.includes(id)).length);
+    case "chapters": return p.completedMissions.length;
+    case "reports": return p.reports.length;
+    case "ventures": return Object.entries(p.clears).reduce((n, [id, c]) => n + (venture(id)?.kind === "place" ? c : 0), 0);
+    case "events": return Object.entries(p.clears).reduce((n, [id, c]) => n + (venture(id)?.kind === "event" ? c : 0), 0);
+    default: return p.stats[m] || 0;
+  }
+}
+/** Marca o que acabou de ser alcançado. Conquista não se perde. */
+function award<T extends Progress>(p: T): T {
+  const now = achievementsCatalog.filter((a) => !p.achievements.includes(a.id) && metricOf(p, a.metric) >= a.target).map((a) => a.id);
+  return now.length ? { ...p, achievements: [...p.achievements, ...now] } : p;
 }
 
 /** Aplica o resultado. Quem chama garante que cada expedição passa por aqui uma vez. */
@@ -159,37 +258,48 @@ export function settle<T extends Progress>(p: T, r: RunResult, loot: Record<stri
     mission = fits && !p.completedMissions.includes(r.missionId!) ? campaignMissions.find((m) => m.id === r.missionId) : undefined;
   const challenge = won ? challengeOf(r, p.campaignFlags) : undefined,
     first = challenge && !p.completedChallenges.includes(challenge.id) ? challenge : undefined;
-  const research = r.research + (mission?.bonusResearch || 0);
-  const flags = mission ? [...new Set([...p.campaignFlags, mission.grantFlag])] : p.campaignFlags;
+  // Quem acompanhou sem ter liberado o lugar ajuda, mas não conclui por si.
+  const v = won ? venture(r.venture) : undefined,
+    cleared = v && v.requires.every((f) => p.campaignFlags.includes(f)) ? v : undefined,
+    debut = cleared && !p.clears[cleared.id] ? cleared : undefined;
+  const research = r.research + (mission?.bonusResearch || 0) + (debut?.first.research || 0);
+  const flags = [...new Set([...p.campaignFlags, ...(mission ? [mission.grantFlag] : []), ...(debut?.grants ? [debut.grants] : [])])];
   const collection = [...new Set([...p.collection, ...r.captured])];
-  const inventory = { ...p.inventory };
-  if (won)
-    for (const [id, n] of Object.entries(loot)) {
-      const have = inventory[id] || 0;
-      // Estoque antigo acima do limite não encolhe; só deixa de crescer.
-      if (count(n) && n > 0) inventory[id] = Math.max(have, Math.min(supply(id)?.stockMax ?? 99, have + n));
-    }
-  const achievements = new Set(p.achievements);
-  if (won) achievements.add("first_expedition");
-  if (r.captured.length) achievements.add("first_capture");
-  if (collection.length >= 5) achievements.add("collector_5");
-  if (flags.includes("ch1_cleared")) achievements.add("campaign_ch1");
-  if (flags.includes("ch5_cleared")) achievements.add("campaign_complete");
+  const dex = { ...p.dex },
+    note = (id: number, change: (e: DexEntry) => DexEntry) => {
+      if (speciesOf(id)) dex[id] = change(dex[id] || { seen: 0, caught: 0 });
+    };
+  // Avistar vale mesmo na derrota; registrar, só com a equipe de volta.
+  for (const [id, n] of Object.entries(r.facts?.seen || {})) if (count(n)) note(Number(id), (e) => ({ ...e, seen: e.seen + n }));
+  if (won) {
+    for (const id of r.captured) note(id, (e) => ({ ...e, caught: e.caught + 1, seen: Math.max(1, e.seen), registered: true }));
+    for (const id of [...(r.team || []), ...(r.facts?.evolved || [])]) note(id, (e) => ({ ...e, registered: true }));
+  }
+  const stats = { ...p.stats },
+    add = (k: string, n = 1) => { if (count(n) && n > 0) stats[k] = (stats[k] || 0) + n; };
+  for (const [k, n] of Object.entries(r.facts?.stats || {})) if (won || k !== "evolutions") add(k, n);
+  if (won) {
+    add("extractions");
+    if (r.coop) add("coopWins");
+  }
+  const inventory = won ? store(store(p.inventory, loot), debut?.first.items || {}) : { ...p.inventory };
   let rosterMeta = p.rosterMeta;
   for (const id of new Set((r.team || []).map(familyOf))) rosterMeta = gainXp({ ...p, rosterMeta }, id, r.research);
-  return {
+  return award({
     ...p,
-    credits: p.credits + r.credits + (mission?.bonusCredits || 0) + (first?.bonusCredits || 0),
+    credits: p.credits + r.credits + (mission?.bonusCredits || 0) + (first?.bonusCredits || 0) + (debut?.first.credits || 0),
     research: p.research + research + (won && r.tonic ? Math.round(research * 0.2) : 0),
     collection,
     campaignFlags: flags,
     completedMissions: mission ? [...p.completedMissions, mission.id] : p.completedMissions,
     completedChallenges: first ? [...p.completedChallenges, first.id] : p.completedChallenges,
     discoveries: mission ? [...new Set([...p.discoveries, mission.regionId])] : p.discoveries,
+    clears: cleared ? { ...p.clears, [cleared.id]: (p.clears[cleared.id] || 0) + 1 } : p.clears,
+    dex,
+    stats,
     inventory,
-    achievements: [...achievements],
     rosterMeta,
-  };
+  });
 }
 
 /** O que uma expedição rendeu, lido da diferença entre os dois estados. */
@@ -208,12 +318,25 @@ export function gainsOf(before: Progress, after: Progress) {
     mission: after.completedMissions.find((m) => !before.completedMissions.includes(m)),
     challenge: after.completedChallenges.find((m) => !before.completedChallenges.includes(m)),
     learned,
+    /** Primeira conclusão de um lugar especial ou evento. */
+    debut: Object.keys(after.clears).find((id) => !before.clears[id]),
+    cleared: Object.keys(after.clears).find((id) => after.clears[id] !== (before.clears[id] || 0)),
+    achievements: after.achievements.filter((a) => !before.achievements.includes(a)),
+    /** Entradas novas na Pokédex. */
+    sighted: Object.keys(after.dex).map(Number).filter((id) => after.dex[id].seen > 0 && !before.dex[id]?.seen && !before.dex[id]?.registered),
+    registered: Object.keys(after.dex).map(Number).filter((id) => after.dex[id].registered && !before.dex[id]?.registered),
+    opened: playableWorlds.filter((w) => !missingFlag(w, after.campaignFlags) && !!missingFlag(w, before.campaignFlags)).map((w) => w.file),
   };
 }
 export type Gains = ReturnType<typeof gainsOf>;
 
 export const STUDY = { cost: 30, xp: 40 };
 export const TRAIN_COST = 10;
+/** Treinar uma linha capturada custa mais que as iniciais. */
+export const trainCost = (id: number) => (starters.includes(id) ? TRAIN_COST : 30);
+export const DEX_STUDY = 12;
+/** Nível de técnica exigido pelo Cristal de Linhagem. */
+export const MASTER_LEVEL = 5;
 export type Action =
   | { type: "buy"; item: string; quantity?: number }
   | { type: "sell"; item: string; quantity?: number }
@@ -221,6 +344,10 @@ export type Action =
   | { type: "train"; species: number }
   | { type: "equip"; species: number; move: string }
   | { type: "study"; species: number }
+  | { type: "master"; species: number }
+  | { type: "annotate"; species: number }
+  | { type: "deliver"; item: string; quantity?: number }
+  | { type: "claim"; achievement: string }
   | { type: "report"; biome: string };
 /** Recusa com motivo legível; a tela e a API mostram a mesma frase. */
 export class Rejected extends Error {}
@@ -229,43 +356,77 @@ const refuse = (why: string): never => {
 };
 export const refundOf = (cost: number) => Math.floor(cost * 0.5);
 
-/** Única porta para compras, mochila, treino, golpes e laboratório. */
+/** Única porta para compras, mochila, treino, golpes, laboratório e conquistas. */
 export function applyAction<T extends Progress>(p: T, a: Action): T {
+  return award(perform(p, a));
+}
+function perform<T extends Progress>(p: T, a: Action): T {
   const spend = (cost: number) => (researchBalance(p) < cost ? refuse("Pesquisa insuficiente") : p.researchSpent + cost);
   switch (a.type) {
     case "buy":
     case "sell":
     case "carry": {
-      const item = supply(a.item) ?? refuse("Item desconhecido"),
+      const item = itemOf(a.item) ?? refuse("Item desconhecido"),
         n = a.quantity ?? 1,
         have = p.inventory[item.id] || 0;
       if (!count(n) || (a.type !== "carry" && n === 0)) refuse("Quantidade inválida");
       if (a.type === "carry") {
+        if (!item.carryMax) refuse("Este item fica na base");
         if (n > item.carryMax) refuse(`Só cabem ${item.carryMax} por saída`);
         if (n > have) refuse("Estoque insuficiente");
         return { ...p, loadout: { ...p.loadout, [item.id]: n } };
       }
       if (a.type === "buy") {
+        const cost = item.cost ?? refuse("O posto não vende este item");
+        if (item.requiresFlag && !p.campaignFlags.includes(item.requiresFlag)) refuse(requirementText(item.requiresFlag));
         if (have + n > item.stockMax) refuse(item.service ? "O preparo já está pronto" : "Estoque cheio");
-        if (p.credits < item.cost * n) refuse("Créditos insuficientes");
+        if (p.credits < cost * n) refuse("Créditos insuficientes");
         return {
           ...p,
-          credits: p.credits - item.cost * n,
+          credits: p.credits - cost * n,
+          stats: { ...p.stats, purchases: (p.stats.purchases || 0) + 1 },
           inventory: { ...p.inventory, [item.id]: have + n },
           loadout: item.service ? { ...p.loadout, [item.id]: 1 } : p.loadout,
         };
       }
       if (item.service) refuse("O preparo clínico não é revendido");
+      const price = item.sell ?? refuse("O posto não compra este item");
       if (n > have) refuse("Estoque insuficiente");
-      const inventory = { ...p.inventory, [item.id]: have - n };
-      if (!inventory[item.id]) delete inventory[item.id];
-      return { ...p, credits: p.credits + refundOf(item.cost) * n, inventory };
+      return { ...p, credits: p.credits + price * n, inventory: without(p.inventory, item.id, n) };
+    }
+    case "deliver": {
+      const item = itemOf(a.item) ?? refuse("Item desconhecido"),
+        n = a.quantity ?? 1,
+        worth = item.study ?? refuse("O laboratório não estuda este item");
+      if (!count(n) || n === 0) refuse("Quantidade inválida");
+      if (n > (p.inventory[item.id] || 0)) refuse("Estoque insuficiente");
+      return { ...p, research: p.research + worth * n, inventory: without(p.inventory, item.id, n) };
+    }
+    case "claim": {
+      const won = achievement(a.achievement) ?? refuse("Conquista desconhecida");
+      if (!p.achievements.includes(won.id)) refuse("Conquista ainda não alcançada");
+      if (p.claimed.includes(won.id)) refuse("Recompensa já resgatada");
+      return { ...p, claimed: [...p.claimed, won.id], credits: p.credits + (won.reward.credits || 0), research: p.research + (won.reward.research || 0), inventory: store(p.inventory, won.reward.items || {}) };
+    }
+    case "annotate": {
+      const entry = p.dex[a.species];
+      if (!entry?.registered) refuse("Registre a espécie primeiro");
+      if (entry.studied) refuse("Estudo já concluído");
+      return { ...p, researchSpent: spend(DEX_STUDY), dex: { ...p.dex, [a.species]: { ...entry, studied: true } } };
+    }
+    case "master": {
+      if (!p.trained.includes(a.species)) refuse("Treine a linha primeiro");
+      if (!evolution[evolution[a.species]]) refuse("Esta linha não tem outra forma");
+      if (p.mastered.includes(a.species)) refuse("Linha já dominada");
+      if (memberMeta(p, a.species).level < MASTER_LEVEL) refuse(`Exige técnica nível ${MASTER_LEVEL}`);
+      if (!p.inventory.lineage_crystal) refuse("Exige um Cristal de Linhagem");
+      return { ...p, inventory: without(p.inventory, "lineage_crystal", 1), mastered: [...p.mastered, a.species] };
     }
     case "train":
-      if (!starters.includes(a.species) || !evolution[a.species] || !p.collection.includes(a.species)) refuse("Esta espécie não treina");
+      if (!evolution[a.species] || !p.collection.includes(a.species)) refuse("Esta espécie não treina");
       if (p.trained.includes(a.species)) refuse("Já treinado");
-      if (p.credits < TRAIN_COST) refuse("Créditos insuficientes");
-      return { ...p, credits: p.credits - TRAIN_COST, trained: [...p.trained, a.species] };
+      if (p.credits < trainCost(a.species)) refuse("Créditos insuficientes");
+      return { ...p, credits: p.credits - trainCost(a.species), trained: [...p.trained, a.species] };
     case "equip": {
       if (!p.collection.includes(a.species)) refuse("Espécie fora da coleção");
       if (!moves[a.move] || !canLearn(a.species, a.move)) refuse("Esta linha não aprende esse golpe");
@@ -281,7 +442,7 @@ export function applyAction<T extends Progress>(p: T, a: Action): T {
     case "report": {
       const cost = reportCost[a.biome as Habitat] ?? refuse("Habitat desconhecido");
       if (p.reports.includes(a.biome)) refuse("Relatório já concluído");
-      if (!playableWorlds.some((w) => w.biome === a.biome && (!w.flag || p.campaignFlags.includes(w.flag)))) refuse("Região ainda bloqueada");
+      if (!playableWorlds.some((w) => w.biome === a.biome && !missingFlag(w, p.campaignFlags))) refuse("Região ainda bloqueada");
       return { ...p, researchSpent: spend(cost), reports: [...p.reports, a.biome] };
     }
     default:

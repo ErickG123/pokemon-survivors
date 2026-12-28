@@ -5,7 +5,7 @@ test("fluxo local, pausa e retorno", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Iniciar expedição" }).click();
   await page.getByRole("button", { name: "Fuecoco" }).click();
-  await page.getByRole("button", { name: "Entrar na floresta" }).click();
+  await page.getByRole("button", { name: /Partir para a Floresta/ }).click();
   await expect(page.getByText("Pesquisa na floresta")).toBeVisible();
   await page.keyboard.down("KeyW");
   await page.waitForTimeout(400);
