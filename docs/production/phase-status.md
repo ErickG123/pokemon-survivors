@@ -120,11 +120,11 @@ Os estados avaliam o gate completo. Dependências parciais continuam abertas. O 
 | P122 · Auditoria dos 7 mundos 3D e walkthrough | PASS | `tests/world.test.ts` (7 mundos) + `all-worlds-walkthrough.spec.ts` com screenshots revisados | — |
 | P123 · Ampliação de cobertura unitária, DB e E2E | PASS | `pnpm qa:all` aprovado após as edições finais V6.1 | — |
 | P124 · Desempenho em GPU física | PARCIAL | Benchmark SwiftShader em `docs/qa/benchmark.json` + roteiro Windows em [gpu-runbook.md](../qa/v6.1/gpu-runbook.md) | Medição física pendente |
-| P125 · Soak 90 min com 4 jogadores | PARCIAL | Runner `tools/qa-coop4-soak.mjs` pronto + `qa:coop4` | Execução contínua de 90 min pendente |
+| P125 · Soak 90 min com 4 jogadores | PASS | [90,9 min, 88 rodadas, zero falhas](../qa/stabilization/coop4-soak.json), por protocolo e sem renderização | Com navegadores e GPU: `SOAK_BROWSERS=1 pnpm qa:soak` |
 | P126 · Playtest humano e regressões | PARCIAL | Roteiro em [playtest-script.md](../qa/v6.1/playtest-script.md) | Sessão humana pendente |
 | P127 · Consolidação técnica V6.1 | PASS | Relatório final em [summary.md](../qa/v6.1/summary.md); classificação `PLAYABLE_WITH_LIMITATIONS` | Gates externos pendentes |
 | RV01–RV09 · Revisão independente e Visual Polish | PARCIAL | [Baseline](../qa/visual-polish/baseline.md), [relatório](../qa/visual-polish/report.md), [ADR 005](../architecture/adr/005-unified-terrain-and-render-pipeline.md) | Aprender/equipar golpes, GPU física, soak de 90 min e playtest humano |
 | ST01–ST12 · Estabilização V6.2 | PARCIAL | [Relatório](../qa/stabilization/report.md), [matriz funcional](../qa/stabilization/matrix.md), [regras](../specifications/v62/README.md), [ADR 006](../architecture/adr/006-single-progress-domain.md) | GPU física e playtest humano (ST12) |
-| P128–P144 · V7 | NÃO INICIADO | Sem prompt ou código no repositório | — |
+| P128–P144 · V7 | PARCIAL | [Relatório](../qa/v7/report.md) com a situação de cada fase, [regras](../specifications/v7/README.md), [ADR 007](../architecture/adr/007-timed-combat-and-foe-minds.md) | GPU física, playtest humano, evolução adiável |
 
 As expansões E01–E05 são opcionais e permanecem fora do escopo executado.

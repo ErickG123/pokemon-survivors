@@ -4,6 +4,7 @@ import type {
   Command,
   RunResult,
 } from "../../../packages/game-core/src/index";
+import { mergeEvents } from "../../../packages/game-core/src/index";
 import { newProgress, type Action, type Gains, type Progress } from "../../../packages/contracts/src/index";
 import type { SessionSetup } from "../../../packages/game-content/src/worlds";
 export type Room = {
@@ -35,6 +36,7 @@ export function useOnline(
     seq = useRef(0),
     actor = useRef(1),
     lastWorld = useRef<Run["world"] | null>(null),
+    seenEvents = useRef<Run["events"]>([]),
     code = useRef(""),
     retry = useRef<ReturnType<typeof setTimeout> | null>(null),
     intentional = useRef(false),
@@ -105,6 +107,8 @@ export function useOnline(
             m.run.world ??= lastWorld.current;
             if (!m.run.world) return;
             lastWorld.current = m.run.world;
+            if (m.type === "snapshot") m.run.events = mergeEvents(seenEvents.current, m.run);
+            seenEvents.current = m.run.events;
             m.run.active = actor.current - 1;
             runCallback.current(m.run);
           }

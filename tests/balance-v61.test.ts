@@ -39,23 +39,21 @@ describe("V6.1 (P118) — Calibração de alcance, esquiva, captura e balanceame
     expect(wild.hp).toBe(hpBefore);
   });
 
-  it("captureSuspend bloqueia auto-ataque por 90 ticks e retoma após expirar", () => {
+  it("alvo contido não é atacado pelo auto-ataque e volta a ser quando a janela termina", () => {
     const r = createRun(world, [909], "research");
     const player = r.actors[0];
     const wild = r.actors.find((a) => a.team === "wild" && !a.boss)!;
+    r.actors = [player, wild];
+    r.spawnCd = 1e9;
     wild.x = player.x;
     wild.z = player.z - 3;
     wild.hp = Math.floor(wild.maxHp * 0.6);
-    r.captureSuspend = { targetId: wild.id, untilTick: r.tick + 90 };
-
-    const hpDuringSuspend = wild.hp;
-    for (let i = 0; i < 89; i++) {
-      step(r, { ...idle, autoAttack: true });
-    }
-    expect(wild.hp).toBe(hpDuringSuspend);
-
-    step(r, { ...idle, autoAttack: true });
-    expect(wild.hp).toBeLessThan(hpDuringSuspend);
+    wild.containedUntil = r.tick + 90;
+    const hp = wild.hp;
+    for (let i = 0; i < 89; i++) step(r, { ...idle, autoAttack: true });
+    expect(wild.hp).toBe(hp);
+    for (let i = 0; i < 20; i++) step(r, { ...idle, autoAttack: true });
+    expect(wild.hp).toBeLessThan(hp);
   });
 
   it("esquiva alinha 12 ticks de dash, invulnerabilidade e cooldown", () => {

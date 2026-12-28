@@ -17,6 +17,8 @@ class Client {
   result?: { outcome: string; captured: number[]; credits: number };
   gains?: { credits: number; research: number; mission?: string };
   picks: string[] = [];
+  /** Desfechos e lançamentos vistos ao longo da sessão; a janela de eventos do snapshot é curta. */
+  log = new Map<string, { kind: string; to?: number; tick: number }>();
   answered = 0;
   actor = 1;
   seq = 0;
@@ -44,6 +46,7 @@ class Client {
         const m = JSON.parse(String(e.data));
         if (m.actor) this.actor = m.actor;
         if (m.seq !== undefined) this.seq = Math.max(this.seq, m.seq);
+        for (const e of m.run?.events || []) if (["throw", "capture", "escape"].includes(e.kind)) this.log.set(e.kind + e.cast, e);
         if (m.run) this.run = { ...m.run, world: m.run.world ?? this.run?.world };
         this.bytes = Math.max(m.type === "snapshot" ? String(e.data).length : 0, this.bytes);
         if (m.type === "result") [this.result, this.gains] = [m.result, m.gains];
@@ -68,7 +71,7 @@ const act = (c: Client, action: unknown) => c.call("profile/actions", { op: cryp
 
 /** Uma sessão completa, do lobby à extração. */
 async function session(crew: Client[], setup: Setup, options: { reconnect?: boolean; capture?: boolean } = {}) {
-  for (const c of crew) Object.assign(c, { run: undefined, result: undefined, gains: undefined, seq: 0, picks: [], answered: 0 });
+  for (const c of crew) Object.assign(c, { run: undefined, result: undefined, gains: undefined, seq: 0, picks: [], answered: 0, log: new Map() });
   const [lead] = crew;
   const { code } = await lead.call("rooms", { species: lead.species, public: false, setup });
   await lead.connect(code);
@@ -97,8 +100,13 @@ async function session(crew: Client[], setup: Setup, options: { reconnect?: bool
       if (!last.run || (last.run as Run).tick <= before) fail("Reconexão sem estado atual");
       reconnected = true;
     }
-    if (attempt && r.tick > attempt.at + 100 && !concurrent)
-      concurrent = { target: attempt.id, attempts: crew.length, captures: r.events.filter((e) => ["capture", "escape"].includes(e.kind) && e.to === attempt!.id).length, throws: r.events.filter((e) => ["capture", "escape"].includes(e.kind) && e.tick > attempt!.at).length, balls: attempt.balls - r.balls, pending: r.pending.length - attempt.pending };
+    if (attempt && r.tick > attempt.at + 110 && !concurrent)
+      concurrent = ((seen) => ({
+        target: attempt!.id, attempts: crew.length,
+        captures: seen.filter((e) => e.kind !== "throw" && e.to === attempt!.id).length,
+        throws: seen.filter((e) => e.kind === "throw" && e.tick > attempt!.at).length,
+        balls: attempt!.balls - r.balls, pending: r.pending.length - attempt!.pending,
+      }))([...lead.log.values()]);
     const research = r.contract === "research",
       exitReady = research ? r.progress >= 1 : r.defeated >= 5;
     const prey = options.capture && !attempt && r.actors.find((a) => a.team === "wild" && a.hp > 0 && !captureBlocker(a) && crew.every((c) => c.me() && distance(c.me()!, a) < 5));

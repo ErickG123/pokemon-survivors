@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-28T00:09:19.622Z",
+  "date": "2026-12-28T01:47:10.580Z",
   "clients": 4,
-  "maxSnapshotBytes": 23998,
+  "maxSnapshotBytes": 11302,
   "first": {
     "seed": 12345,
     "seconds": 22,
@@ -9,57 +9,54 @@
     "balls": 5,
     "reconnected": true,
     "concurrentCapture": {
-      "target": 6,
+      "target": 8,
       "attempts": 4,
       "captures": 1,
-      "throws": 2,
-      "balls": 2,
+      "throws": 1,
+      "balls": 1,
       "pending": 1
     },
     "picks": [
       [
-        "range",
-        "heal"
-      ],
-      [
-        "heal",
-        "range"
-      ],
-      [
-        "speed",
         "power"
       ],
       [
-        "speed",
         "speed"
+      ],
+      [
+        "range"
+      ],
+      [
+        "range"
       ]
     ],
     "upgrades": [
       {
-        "range": 1,
-        "heal": 1
-      },
-      {
-        "heal": 1,
-        "range": 1
-      },
-      {
-        "speed": 1,
         "power": 1
       },
       {
-        "speed": 2
+        "speed": 1
+      },
+      {
+        "range": 1
+      },
+      {
+        "range": 1
       }
     ]
   },
   "second": {
     "seed": 12346,
-    "seconds": 27,
-    "ticks": 1662,
+    "seconds": 33,
+    "ticks": 1998,
     "balls": 7,
     "picks": [
       [
         "heal",
+        "range"
+      ],
+      [
+        "range",
         "heal"
       ],
       [
@@ -68,33 +65,31 @@
       ],
       [
         "speed",
-        "speed"
-      ],
-      [
-        "range",
-        "speed"
+        "power"
       ]
     ],
     "upgrades": [
       {
-        "heal": 2
+        "heal": 1,
+        "range": 1
+      },
+      {
+        "range": 1,
+        "heal": 1
       },
       {
         "speed": 1,
         "range": 1
       },
       {
-        "speed": 2
-      },
-      {
-        "range": 1,
-        "speed": 1
+        "speed": 1,
+        "power": 1
       }
     ]
   },
   "refusedInvalidRequests": 4,
   "ineligibleGuest": {
     "flags": [],
-    "credits": 32
+    "credits": 34
   }
 }

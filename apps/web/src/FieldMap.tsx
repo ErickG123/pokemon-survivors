@@ -30,6 +30,9 @@ export function FieldMap({ run, large = false }: { run: Run; large?: boolean }) 
       {w.landmarks?.map((m, i) => (
         <path key={i} d={`M${m.x - 0.9 * k} ${m.z + 0.7 * k} v${-0.9 * k} l${0.9 * k} ${-0.8 * k} l${0.9 * k} ${0.8 * k} v${0.9 * k} Z`} className="mapMark" />
       ))}
+      {w.pois?.filter((p) => !run.opened?.includes(p.id)).map((p) => (
+        <circle key={p.id} cx={p.x} cy={p.z} r={0.55 * k} className={"mapPoi " + p.kind} />
+      ))}
       <circle cx={w.exit.x} cy={w.exit.z} r={1.5 * k} className={"mapExit " + (ready ? "ready" : "")} />
       {run.actors.filter((a) => a.team === "wild" && a.hp > 0).map((a) => (
         <circle key={a.id} cx={a.x} cy={a.z} r={(a.boss ? 1 : 0.6) * k} className={"mapWild " + (a.boss ? "boss" : "")} />

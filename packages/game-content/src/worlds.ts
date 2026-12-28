@@ -3,15 +3,15 @@ import { campaignMissions, endgameChallenges } from "./campaign";
 import type { EncounterMode, Habitat } from "./encounters";
 
 /** Mundos que podem ser jogados, na ordem da interface. `flag` é a única condição de acesso, no solo e no coop. */
-export type PlayableWorld = { file: string; seed: number; biome: Habitat | "base"; flag?: string };
+export type PlayableWorld = { file: string; layout: string; risk: 1 | 2 | 3 | 4 | 5; seed: number; biome: Habitat | "base"; flag?: string };
 export const playableWorlds: PlayableWorld[] = [
-  { file: "forest", seed: 12345, biome: "forest" },
-  { file: "forest-12346", seed: 12346, biome: "forest" },
-  { file: "forest-12347", seed: 12347, biome: "forest" },
-  { file: "coast", seed: 23456, biome: "coast" },
-  { file: "base-ambar", seed: 10001, biome: "base" },
-  { file: "caldera", seed: 34567, biome: "caldera", flag: "ch3_cleared" },
-  { file: "observatory", seed: 45678, biome: "observatory", flag: "ch4_cleared" },
+  { file: "forest", layout: "forest", risk: 1, seed: 12345, biome: "forest" },
+  { file: "forest-12346", layout: "canopy", risk: 2, seed: 12346, biome: "forest" },
+  { file: "forest-12347", layout: "autumn", risk: 2, seed: 12347, biome: "forest" },
+  { file: "coast", layout: "coast", risk: 3, seed: 23456, biome: "coast" },
+  { file: "base-ambar", layout: "base", risk: 1, seed: 10001, biome: "base" },
+  { file: "caldera", layout: "caldera", risk: 4, seed: 34567, biome: "caldera", flag: "ch3_cleared" },
+  { file: "observatory", layout: "observatory", risk: 5, seed: 45678, biome: "observatory", flag: "ch4_cleared" },
 ];
 const seedOf = (regionId: string) => regions.find((r) => r.id === regionId)?.seed;
 export const worldOfRegion = (regionId: string) => playableWorlds.findIndex((w) => w.seed === seedOf(regionId));

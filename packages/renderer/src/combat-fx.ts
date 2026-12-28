@@ -35,6 +35,12 @@ export class CombatFx {
       color = tone(e.type),
       heading = Math.atan2(uz, ux);
     const shape = (e.move && moves[e.move]?.fx) || "element";
+    if (e.move && moves[e.move]?.shot) {
+      // O projétil tem posição própria na simulação; aqui é só o clarão da saída.
+      this.fx.spawn({ x: at.x + ux * 0.6, y, z: at.z + uz * 0.6, life: 0.18, size: 0.9, grow: 0.6, color, shape: Shape.star, add: 0.7 });
+      this.fx.spawn({ x: at.x + ux * 0.4, y: y - 0.7, z: at.z + uz * 0.4, life: 0.3, size: 0.4, grow: 2, color, shape: Shape.ring, param: 0.1, flat: true, alpha: 0.7 });
+      return;
+    }
     if (shape === "claw") {
       // Três riscos paralelos na cor do tipo.
       for (let i = -1; i < 2; i++)
@@ -125,6 +131,21 @@ export class CombatFx {
       this.burst(p, y, 5, (a) => ({ x: p.x, y, z: p.z, vx: Math.cos(a) * 4, vy: Math.sin(a) * 3.4, life: 0.2, size: 0.08, stretch: 3, rot: a - Math.PI / 2, color: [1, 0.95, 0.8], shape: Shape.streak, add: 0.4 }));
   }
 
+  /** Projétil em voo, na posição que a simulação usa para o acerto. */
+  shot(s: { x: number; z: number; dir: Point; type: string; team: string; skill: boolean }, clock: number) {
+    const y = this.ground(s) + 0.8,
+      hostile = s.team === "wild",
+      color = hostile ? ([1, 0.42, 0.26] as RGB) : tone(s.type),
+      size = s.skill ? 0.34 : hostile ? 0.32 : 0.2;
+    this.fx.draw(s.x, y, s.z, size * 2, size * 2, Shape.glow, color, 0.75, { add: 1 });
+    if (s.type === "water") this.fx.draw(s.x, y, s.z, size * 0.7, size * 1.7, Shape.streak, [0.88, 0.97, 1], 1, { rot: -Math.atan2(s.dir.x, -s.dir.z * 0.57) + Math.PI });
+    else this.fx.draw(s.x, y, s.z, size, size, s.type === "fire" ? Shape.smoke : Shape.star, s.type === "fire" ? [1, 0.86, 0.45] : [1, 0.96, 0.84], 1, { rot: clock * 9, param: (clock * 3) % 1 });
+    for (let i = 1; i < 4; i++) {
+      const back = i * 0.34;
+      this.fx.draw(s.x - s.dir.x * back, y, s.z - s.dir.z * back, size * (1 - i * 0.2), size * (1 - i * 0.2), s.type === "fire" ? Shape.smoke : Shape.glow, color, 0.6 - i * 0.14, { add: 0.6, param: (clock * 3 + i * 0.3) % 1 });
+    }
+  }
+
   /** Eventos pontuais; captura e evolução têm sequência própria, guiada pelo tick. */
   play(e: Event) {
     if (e.kind === "cast") return this.cast(e);
@@ -132,7 +153,14 @@ export class CombatFx {
     const p = e.at;
     if (!p) return;
     const y = this.ground(p);
-    if (e.kind === "dodge")
+    if (e.kind === "alert") {
+      this.fx.spawn({ x: p.x, y: y + 2.5, z: p.z, vy: 0.5, drag: 3, life: 0.6, size: 0.34, color: [1, 0.72, 0.3], shape: Shape.pointer });
+      this.fx.spawn({ x: p.x, y: y + 2.1, z: p.z, life: 0.35, size: 0.3, grow: 1.6, color: [1, 0.8, 0.4], shape: Shape.ring, param: 0.14 });
+    } else if (e.kind === "fizzle" || e.kind === "spit")
+      this.burst(p, y, 6, (a) => ({ x: p.x, y: y + 0.8, z: p.z, vx: Math.cos(a) * 2, vz: Math.sin(a) * 1.6, vy: rand(0.4, 1.6), drag: 3, life: 0.35, size: 0.16, grow: 0.9, color: tone(e.type), shape: Shape.smoke, param: rand(0, 1) }));
+    else if (e.kind === "sample" || e.kind === "cache")
+      this.burst(p, y, 18, (a, i) => ({ x: p.x + Math.cos(a) * 0.4, y: y + 0.4, z: p.z + Math.sin(a) * 0.35, vx: Math.cos(a) * 0.8, vz: Math.sin(a) * 0.6, vy: rand(1.6, 3.6), gravity: 3, delay: i * 0.012, life: rand(0.6, 1), size: 0.17, color: e.kind === "cache" ? [1, 0.84, 0.4] : [0.66, 1, 0.8], shape: Shape.star, add: 0.6 }));
+    else if (e.kind === "dodge")
       this.burst(p, y, 4, (a) => ({ x: p.x + Math.cos(a) * 0.25, y: y + 0.12, z: p.z + Math.sin(a) * 0.2, vx: Math.cos(a) * 0.9, vz: Math.sin(a) * 0.7, vy: 0.7, life: 0.38, size: 0.22, grow: 1.1, color: [0.93, 0.89, 0.78], alpha: 0.7, shape: Shape.smoke, param: rand(0, 1) }));
     else if (e.kind === "defeat")
       this.burst(p, y, 10, (a) => ({ x: p.x, y: y + 0.6, z: p.z, vx: Math.cos(a) * 2.4, vz: Math.sin(a) * 1.8, vy: rand(0.6, 2), drag: 2.5, life: 0.6, size: 0.28, grow: 0.8, color: [0.95, 0.93, 0.86], alpha: 0.85, shape: Shape.smoke, param: rand(0, 1) }));
@@ -163,7 +191,9 @@ export class CombatFx {
 }
 
 export type CaptureScene = {
-  tick: number; target: number; species: number; success: boolean;
+  tick: number; target: number; species: number;
+  /** Indefinido enquanto o núcleo não sorteia: a cena não tem como adiantar o desfecho. */
+  success?: boolean;
   from: Point; at: Point; done?: boolean; released?: boolean; stage: number;
 };
 /** Marcos da captura em segundos de simulação; somam a mesma janela em que o núcleo contém o alvo. */
@@ -188,7 +218,8 @@ export function drawCapture(c: CaptureScene, r: Run, fx: FxBatch, ground: Ground
     orb(c.at.x, gy + 1.5, c.at.z, 1 + Math.sin(k * Math.PI) * 0.25, 0);
     fx.draw(c.at.x, gy + 0.85, c.at.z, 0.9 * (1 - k * 0.6), 0.9, Shape.column, [1, 0.82, 0.42], 0.8, { add: 0.8 });
     look = { scale: Math.max(0.05, 1 - k), flash: [1, 0.93, 0.7, Math.min(1, k * 3)], hidden: false, lift: k * 0.9 };
-  } else if (t < END) {
+  } else if (t < END || c.success === undefined) {
+    if (t > END + 2.5) c.done = true;
     look.hidden = true;
     const fall = Math.min(1, (t - ABSORB) / 0.13),
       n = SHAKE.filter((s) => t > s).length;
@@ -202,7 +233,7 @@ export function drawCapture(c: CaptureScene, r: Run, fx: FxBatch, ground: Ground
     // Três marcas indicam o progresso da contenção.
     for (let i = 0; i < 3; i++) fx.draw(c.at.x + (i - 1) * 0.34, gy + 1.25, c.at.z, 0.12, 0.12, Shape.star, i < n ? [1, 0.85, 0.4] : [0.35, 0.36, 0.38], i < n ? 1 : 0.6);
   } else {
-    look.hidden = c.success;
+    look.hidden = !!c.success;
     if (!c.released) {
       c.released = true;
       const color: RGB = c.success ? [1, 0.84, 0.4] : [1, 0.5, 0.4];

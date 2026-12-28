@@ -63,6 +63,22 @@ export function moveActor(w: World, a: Point, v: Point, dt: number, r = 0.45) {
   }
 }
 
+/** Sólidos altos o bastante para barrar visão e projétil. A base da relíquia e cercas baixas não barram. */
+export const blocks = (c: World["colliders"][number]) => c.r >= 0.5 && c.kind !== "relic";
+
+/** Linha de visão entre dois pontos; o sólido em que um deles encosta não conta. */
+export function sees(w: World, a: Point, b: Point) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z,
+    len = dx * dx + dz * dz;
+  if (!len) return true;
+  return !w.colliders.some((c) => {
+    if (!blocks(c)) return false;
+    const t = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / len));
+    return t > 0 && t < 1 && Math.hypot(a.x + dx * t - c.x, a.z + dz * t - c.z) < c.r * 0.8;
+  });
+}
+
 /** Há passagem livre em linha reta? Amostra a cada 0,4 m. */
 export function clearLine(w: World, a: Point, b: Point, r = 0.45) {
   const n = Math.ceil(distance(a, b) / 0.4);
@@ -160,6 +176,79 @@ export function nextWaypoint(w: World, from: Point, goal: Point): Point {
       if (d === undefined || d >= cost) continue;
       const p = { x, z };
       if (distance(p, from) < 0.7 || !clearLine(w, from, p)) continue;
+      best = p;
+      cost = d;
+    }
+  return best || to;
+}
+
+/** Grade de 1 m com o chão livre de cada mundo; calculada uma vez. */
+const grids = new WeakMap<World, { cols: number; rows: number; free: Uint8Array; flows: Map<number, Int16Array> }>();
+function gridOf(w: World) {
+  let g = grids.get(w);
+  if (g) return g;
+  const [x0, x1, z0, z1] = w.bounds,
+    cols = Math.floor(x1 - x0) + 1,
+    rows = Math.floor(z1 - z0) + 1,
+    free = new Uint8Array(cols * rows);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) free[j * cols + i] = walkable(w, { x: x0 + i, z: z0 + j }) ? 1 : 0;
+  g = { cols, rows, free, flows: new Map() };
+  grids.set(w, g);
+  return g;
+}
+/** Calcula a grade no carregamento, fora do primeiro combate. */
+export const prepareWorld = (w: World) => void gridOf(w);
+const FLOW_REACH = 28;
+/** Passos a pé de cada célula até o destino. Depende só do mundo e da célula, então o cache não afeta o resultado. */
+function flowTo(w: World, to: Point) {
+  const g = gridOf(w),
+    [x0, , z0] = w.bounds,
+    gi = Math.min(g.cols - 1, Math.max(0, Math.round(to.x - x0))),
+    gj = Math.min(g.rows - 1, Math.max(0, Math.round(to.z - z0))),
+    key = gj * g.cols + gi,
+    known = g.flows.get(key);
+  if (known) return known;
+  const flow = new Int16Array(g.cols * g.rows).fill(-1),
+    queue: number[] = [];
+  for (let dj = -1; dj <= 1; dj++)
+    for (let di = -1; di <= 1; di++) {
+      const i = gi + di,
+        j = gj + dj,
+        k = j * g.cols + i;
+      if (i < 0 || j < 0 || i >= g.cols || j >= g.rows || !g.free[k]) continue;
+      flow[k] = 0;
+      queue.push(k);
+    }
+  for (let q = 0; q < queue.length; q++) {
+    const k = queue[q],
+      d = flow[k] + 1,
+      i = k % g.cols;
+    if (d > FLOW_REACH) continue;
+    for (const n of [i > 0 ? k - 1 : -1, i < g.cols - 1 ? k + 1 : -1, k - g.cols, k + g.cols]) {
+      if (n < 0 || n >= flow.length || flow[n] >= 0 || !g.free[n]) continue;
+      flow[n] = d;
+      queue.push(n);
+    }
+  }
+  if (g.flows.size >= 48) g.flows.delete(g.flows.keys().next().value!);
+  g.flows.set(key, flow);
+  return flow;
+}
+/** Para onde um selvagem anda agora: direto se há passagem, senão pela célula visível mais próxima do destino. */
+export function stepToward(w: World, a: Point, to: Point): Point {
+  if (clearLine(w, a, to)) return to;
+  const g = gridOf(w),
+    flow = flowTo(w, to),
+    [x0, , z0] = w.bounds;
+  let best: Point | undefined,
+    cost = Infinity;
+  for (let j = Math.ceil(a.z - z0 - 3); j <= a.z - z0 + 3; j++)
+    for (let i = Math.ceil(a.x - x0 - 3); i <= a.x - x0 + 3; i++) {
+      if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) continue;
+      const d = flow[j * g.cols + i];
+      if (d < 0 || d >= cost) continue;
+      const p = { x: x0 + i, z: z0 + j };
+      if (distance(p, a) < 0.5 || !clearLine(w, a, p)) continue;
       best = p;
       cost = d;
     }

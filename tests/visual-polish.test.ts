@@ -126,6 +126,7 @@ describe("captura protegida", () => {
     wild.hp = 8;
     expect(captureTarget(r, player)).toBe(wild);
     step(r, { ...idle, capture: true });
+    for (let i = 0; i < CAPTURE_TICKS; i++) step(r, idle);
     expect(r.pending).toEqual([wild.species]);
     expect(r.balls).toBe(4);
   });
@@ -134,10 +135,12 @@ describe("captura protegida", () => {
     wild.hp = 20;
     r.rng = failingSeed();
     step(r, { ...idle, capture: true });
-    expect(r.events.some((e) => e.kind === "escape")).toBe(true);
     expect(r.balls).toBe(4);
     const { hp, x, z } = wild;
     for (let i = 0; i < CAPTURE_TICKS - 2; i++) {
+      // O sorteio só existe no tick do desfecho; até lá nada revela o resultado.
+      expect(r.events.some((e) => e.kind === "escape")).toBe(r.tick >= 1 + 82);
+      if (r.tick === 82) r.rng = failingSeed();
       step(r, { move: { x: 0, z: 0 }, aim: { x: wild.x, z: wild.z }, attack: true, autoAttack: true, skill: true });
       expect(contained(r, wild)).toBe(true);
     }

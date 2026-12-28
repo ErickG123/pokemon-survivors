@@ -24,7 +24,28 @@ export type World = {
   terrain?: TerrainField;
   decks?: Deck[];
   liquid?: "water" | "lava";
+  /** Pontos de interação gerados com o mundo. */
+  pois?: Poi[];
 };
+/** Golpe em preparação: vira dano só no tick `at`. */
+export type Action = { cast: number; skill: boolean; dir: Point; at: number; target?: number };
+export type Shot = Point & {
+  id: number;
+  from: number;
+  team: Actor["team"];
+  dir: Point;
+  speed: number;
+  left: number;
+  type: string;
+  power: number;
+  category: "physical" | "special";
+  skill: boolean;
+  cast: number;
+};
+/** Tentativa de captura: o custo sai no lançamento, o desfecho é sorteado só em `resolve`. */
+export type Attempt = { id: number; by: number; target: number; at: number; resolve: number; from: Point };
+export type Mind = { mode: "idle" | "alert" | "hunt" | "return"; home: Point; until: number; way?: Point; wayUntil?: number };
+export type Poi = Point & { id: string; kind: "sample" | "cache" | "lab" | "clinic" | "supply" | "training" };
 export type Command = {
   move: Point;
   aim: Point;
@@ -65,6 +86,12 @@ export type Actor = Point & {
   statusSource?: number;
   /** Tick até o qual a criatura está contida na esfera: não age e não sofre dano. */
   containedUntil?: number;
+  action?: Action;
+  /** Comportamento do selvagem. */
+  mind?: Mind;
+  /** Golpe telegrafado do selvagem enquanto `windup` corre. */
+  attack?: { kind: "slam" | "shot" | "charge"; dir: Point; reach: number; full: number };
+  charge?: { dir: Point; left: number; hit: number[] };
   /** Técnica equipada, definida na partida. */
   move?: string;
   /** Melhorias individuais, usadas em sessão cooperativa. */
@@ -89,6 +116,8 @@ export type Event = {
   toAt?: Point;
   /** Eficácia de tipo aplicada pelo núcleo ao dano deste golpe. */
   mult?: number;
+  /** Identidade do lançamento: preparação, golpe e acertos compartilham o número. */
+  cast?: number;
   /** Técnica usada, em eventos de lançamento. */
   move?: string;
 };
@@ -111,6 +140,8 @@ export type Run = {
   contentVersion?: number;
   /** Definida na partida e copiada para o resultado; nada no jogo a altera depois. */
   readonly missionId?: string;
+  /** A relíquia está selada enquanto o guardião estiver de pé. */
+  readonly guarded?: boolean;
   coop?: boolean;
   /** Espécies que partiram, antes de evoluir em campo. */
   crew?: number[];
@@ -151,13 +182,18 @@ export type Run = {
   /** Rastro recente do líder: companheiros sem linha direta voltam por ele. */
   trail?: Point[];
   encounterHistory?: Record<string, { count: number; tick: number }>;
-  captureSuspend?: { targetId: number; untilTick: number };
+  seq?: number;
+  shots?: Shot[];
+  attempts?: Attempt[];
+  /** Pontos já usados nesta saída. */
+  opened?: string[];
   drops?: { id: number; itemId: string; x: number; z: number }[];
   lootSatchel?: Record<string, number>;
   result?: RunResult;
 };
 
 export const DT = 1 / 60;
+export const nextId = (r: { seq?: number }) => (r.seq = (r.seq || 0) + 1);
 
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.z - b.z);
@@ -184,7 +220,7 @@ export function makeActor(
   p: Point,
   boss = false,
 ): Actor {
-  const maxHp = team === "party" ? 100 : boss ? 180 : 36;
+  const maxHp = team === "party" ? 100 : boss ? 180 : 50;
   return {
     ...p,
     id,

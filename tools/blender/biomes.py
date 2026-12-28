@@ -603,7 +603,7 @@ def base(w):
     w.objective = (-3, -16)
     ox, oz = w.objective
     t, k = w.begin(
-        ground=GREEN, relief=.7, rim=2.4, inner=.6,
+        services=True, ground=GREEN, relief=.7, rim=2.4, inner=.6,
         paths=[([(-3, 33), (-3, 26), (-3, 14), (-3, 4), (-3, -6), (-3, -16)], 3.4),
                ([(-15, 6.6), (-9, 6), (-3, 5), (3, 6), (10, 6.6)], 2.4),
                ([(-15, -7.4), (-9, -8), (-3, -8), (3, -8), (9.5, -8)], 2.4)],

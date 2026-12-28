@@ -14,7 +14,7 @@ const seed = Number(opt("--seed", "12345"));
 if (!Number.isSafeInteger(seed) || seed < 0) throw new Error("Seed inválida");
 const biome = opt("--biome", "forest");
 if (!worlds.some((w) => w.biome === biome)) throw new Error("Bioma inválido");
-const jobs = args.includes("--all") ? worlds : [{ biome, seed }];
+const jobs = args.includes("--all") ? worlds : args.includes("--interactives") ? [] : [{ biome, seed }];
 const bin = await executable();
 // BLENDER_EXECUTABLE pode apontar para um Python com o módulo bpy da mesma versão.
 const prefix = /python[\d.]*(\.exe)?$/i.test(bin)
@@ -42,4 +42,9 @@ for (const job of jobs) {
   await copyFile(`${out}/forest.glb`, `apps/web/public/world/${target.public}.glb`);
   await copyFile(`${out}/map.jpg`, `apps/web/public/world/${target.public}-map.jpg`);
   await copyFile(`${out}/manifest.json`, `apps/web/src/${target.manifest}.json`);
+}
+if (args.includes("--all") || args.includes("--interactives")) {
+  const out = "assets/generated/interactives";
+  await run(bin, [...prefix.slice(0, -1), "tools/blender/interactives.py", "--", out]);
+  await copyFile(`${out}/interactives.glb`, "apps/web/public/world/interactives.glb");
 }

@@ -1,11 +1,13 @@
 import React, { useState } from "react";
-import { captureBlocker, captureTarget, CAPTURE_TICKS, techniqueOf, upgradeLabels, type Actor, type Event, type Run } from "../../../../packages/game-core/src/index";
+import { captureChance, captureCheck, poiNear, sealed, techniqueOf, upgradeLabels, type Actor, type Event, type Run } from "../../../../packages/game-core/src/index";
+import { supply } from "../../../../packages/game-content/src/campaign";
 import { elements, names } from "../../../../packages/game-content/src/index";
 import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
 import { getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
 import type { Profile } from "../../../../packages/contracts/src/index";
 import { FieldMap } from "../FieldMap";
 import { keyLabel, placeOf, typeNames } from "../ui-text";
+import { onboarding } from "../onboarding";
 import { Icon, typeIcon, type IconName } from "./Icon";
 import { Portrait } from "./Portrait";
 
@@ -15,19 +17,22 @@ const rejections: Record<string, string> = {
   sem_alvo: "Nenhum selvagem ao alcance",
   especie_exclusiva: "Este guardião não pode ser capturado",
   hp_alto: "Enfraqueça mais o alvo: 70% de vida ou menos",
+  longe: "Chegue mais perto: até 5,5 m",
+  obstruido: "Há um obstáculo no caminho",
+};
+const poiPrompts: Record<string, string> = {
+  sample: "Coletar amostra", cache: "Abrir baú de campo", lab: "Entrar no laboratório", clinic: "Entrar na clínica", supply: "Falar com o posto de suprimentos", training: "Usar o pátio de treino",
 };
 
 /** Avisos curtos. Captura só anuncia o desfecho quando a esfera termina de se mover. */
 function notice(r: Run, me?: number): { text: string; tone: string; key: string } | undefined {
-  const reveal = CAPTURE_TICKS - 8;
   const read = (e: Event): [string, string] | undefined => {
-    const age = r.tick - e.tick;
-    if (e.kind === "capture" || e.kind === "escape") {
-      if (age < reveal) return ["Contendo…", "calm"];
-      return e.kind === "capture"
-        ? [`${names[e.amount || 0] || "Criatura"} contido · extraia para registrar`, "good"]
-        : ["O selvagem escapou", "bad"];
-    }
+    if (e.kind === "throw") return r.attempts?.some((t) => t.id === e.cast) ? ["Contendo…", "calm"] : undefined;
+    if (e.kind === "capture") return [`${names[e.amount || 0] || "Criatura"} contido · extraia para registrar`, "good"];
+    if (e.kind === "escape") return ["O selvagem escapou e a esfera se perdeu", "bad"];
+    if (e.kind === "sealed") return ["O guardião sela a relíquia: derrote-o primeiro", "bad"];
+    if (e.kind === "sample") return [`Amostra registrada · +${e.amount} de pesquisa`, "good"];
+    if (e.kind === "cache") return [`Baú de campo: ${supply(e.type || "")?.name || "suprimento"}`, "good"];
     if (e.kind === "capture_reject") return [rejections[e.type || ""] || "Captura indisponível", "bad"];
     if (e.kind === "objective") return ["Relíquia registrada · volte ao círculo", "good"];
     if (e.kind === "evolve") return [`Evoluiu para ${names[e.amount || 0] || "nova forma"} nesta expedição`, "good"];
@@ -37,7 +42,7 @@ function notice(r: Run, me?: number): { text: string; tone: string; key: string 
   };
   for (let i = r.events.length - 1; i >= 0; i--) {
     const e = r.events[i],
-      limit = e.kind === "capture" || e.kind === "escape" ? reveal + 130 : 170;
+      limit = 170;
     if (r.tick - e.tick > limit) continue;
     const v = read(e);
     if (v) return { text: v[0], tone: v[1], key: e.kind + e.tick + v[0] };
@@ -93,8 +98,10 @@ export function HudRoot({
     far = gap(goal);
   const atRelic = research && r.progress === 0 && gap(r.world.objective) < 3,
     atExit = expedition && ready && gap(r.world.exit) < 3 && r.phase === "active";
-  const target = active ? captureTarget(r, active) : undefined,
-    capturable = !!target && !captureBlocker(target) && r.balls > 0;
+  const { target, reason } = active ? captureCheck(r, active) : { target: undefined, reason: "sem_alvo" },
+    capturable = !!target && !reason,
+    poi = active ? poiNear(r, active) : undefined,
+    samples = r.world.pois?.filter((p) => p.kind === "sample") || [];
   const passive = passiveOf(active?.species || 906),
     offer = remote ? active?.offers?.[0] : undefined,
     tech = techniqueOf(active || { species: 906 }),
@@ -103,12 +110,8 @@ export function HudRoot({
   const message = notice(r, active?.id);
   const hp = active ? active.hp / active.maxHp : 0;
   const hpTone = (v: number) => (v <= 0.3 ? "low" : v <= 0.6 ? "mid" : "");
-  const steps = [
-    ["Mova-se com ", [bind.up, bind.left, bind.down, bind.right].map(keyLabel).join(" ")],
-    ["Aponte e clique para atacar. Técnica: ", keyLabel(bind.skill)],
-    ["Selvagem com a barra dourada pode ser capturado: ", keyLabel(bind.capture)],
-    ["Volte ao círculo de pedra e extraia com ", keyLabel(bind.interact)],
-  ][tutorialStep];
+  const lesson = onboarding[tutorialStep],
+    hint = lesson?.text(bind);
   const others = party.filter((a) => a !== active);
 
   return (
@@ -158,9 +161,10 @@ export function HudRoot({
             <div className="bar bossHpTrack"><i style={{ width: Math.max(0, (boss.hp / boss.maxHp) * 100) + "%" }} /></div>
           </div>
         )}
-        {!profile.tutorial && !remote && !r.mode && !paused && !r.choices && (
-          <div className="tutorialHint">
-            <span>{steps[0]}<b>{steps[1]}</b></span>
+        {!profile.tutorial && !remote && !r.mode && !paused && !r.choices && hint && (
+          <div className="tutorialHint" role="status">
+            <small>{tutorialStep + 1}/{onboarding.length}</small>
+            <span>{hint[0]} <b>{hint[1]}</b></span>
             <button onClick={onDismissTutorial}>Dispensar</button>
           </div>
         )}
@@ -178,7 +182,7 @@ export function HudRoot({
           <strong>{!expedition ? ({ training: "Treino livre", survivors: "Defesa de 3 minutos", endless: "Sem fim", bossrush: "Prova dos guardiões" } as Record<string, string>)[r.mode || ""] : research ? place.research : "Controle de selvagens"}</strong>
           {expedition ? (
             <p>
-              {ready ? "Volte ao círculo e extraia" : research ? place.hint : `Derrotados ${Math.min(5, r.defeated)} de 5`}
+              {ready ? "Volte ao círculo e extraia" : research ? sealed(r) ? "Derrote o guardião que sela a relíquia" : place.hint : `Derrotados ${Math.min(5, r.defeated)} de 5`}
               {(ready || research) && (
                 <span className="compass">
                   <i style={{ transform: `rotate(${(Math.atan2(goal.x - (active?.x || 0), -(goal.z - (active?.z || 0))) * 180) / Math.PI}deg)` }}>▲</i>
@@ -189,6 +193,7 @@ export function HudRoot({
           ) : (
             <p>{r.mode === "survivors" ? `${Math.max(0, 180 - Math.floor(r.tick / 60))} s restantes` : r.mode === "bossrush" ? `Onda ${r.wave || 1} de 3` : `Derrotados ${r.defeated}`}</p>
           )}
+          {expedition && samples.length > 0 && <p>Amostras {samples.filter((p) => r.opened?.includes(p.id)).length} de {samples.length} · baú {r.opened?.includes("cache") ? "aberto" : "não achado"}</p>}
           {r.pending.length > 0 && <p className="pendingLine"><Icon name="orb" size={14} /> {r.pending.length} a registrar na extração</p>}
         </div>
       </aside>
@@ -205,8 +210,18 @@ export function HudRoot({
         </div>
       )}
 
-      {(atRelic || atExit) && (
-        <div className="prompt"><kbd>{keyLabel(bind.interact)}</kbd>{atRelic ? "Investigar relíquia" : "Iniciar extração"}</div>
+      {(poi || atRelic || atExit) && (
+        <div className="prompt"><kbd>{keyLabel(bind.interact)}</kbd>{poi ? poiPrompts[poi.kind] : atRelic ? "Investigar relíquia" : "Iniciar extração"}</div>
+      )}
+      {target && r.mode !== "training" && !target.boss && (target.hp < target.maxHp || capturable) && (
+        <div className={"hud captureCard " + (capturable ? "ready" : "")} aria-label="Captura">
+          <Portrait id={target.species} size={34} />
+          <div>
+            <strong>{names[target.species]}</strong>
+            <div className="bar"><i style={{ width: (target.hp / target.maxHp) * 100 + "%" }} /><u /></div>
+            <small>{capturable ? <><kbd>{keyLabel(bind.capture)}</kbd> {captureChance(target) === 1 ? "Captura garantida" : `Chance de ${Math.round(captureChance(target) * 100)}%`}</> : rejections[reason || ""]}</small>
+          </div>
+        </div>
       )}
 
       <div className="hud actionbar" aria-label="Barra de ações">
@@ -217,7 +232,7 @@ export function HudRoot({
           <Slot icon="swap" name="Trocar" hotkey={`${keyLabel(bind.previous)} ${keyLabel(bind.next)}`} cd={r.swapCd} max={5} title="Trocar quem lidera a equipe" onUse={() => onTriggerAction("swap")} />
         )}
         <span className="barSplit" />
-        <Slot icon="interact" name="Interagir" hotkey={keyLabel(bind.interact)} state={atRelic || atExit ? "highlight" : "muted"} title="Investigar a relíquia ou iniciar a extração" onUse={() => onTriggerAction("interact")} />
+        <Slot icon="interact" name="Interagir" hotkey={keyLabel(bind.interact)} state={poi || atRelic || atExit ? "highlight" : "muted"} title="Coletar, abrir, investigar ou extrair" onUse={() => onTriggerAction("interact")} />
         <Slot icon="orb" name="Capturar" hotkey={keyLabel(bind.capture)} count={r.balls} state={capturable ? "highlight" : "muted"} title="Selvagem a até 5,5 m com 70% de vida ou menos" onUse={() => onTriggerAction("capture")} />
         <div className="actionUtils">
           <button type="button" className={"utilBtn " + (profile.settings.autoAttack ? "on" : "")} aria-pressed={profile.settings.autoAttack} onClick={(e) => { e.currentTarget.blur(); onToggleAutoAttack(); }}>

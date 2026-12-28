@@ -29,16 +29,16 @@ const run = (scene) =>
       r.spawnCd = 1e9;
       const p = r.actors[0];
       Object.assign(p, { x: -3, z: 17, move: scene.skill });
-      const wild = { ...p, id: 50, species: scene.enemy || 930, team: "wild", x: -0.2, z: 16.2, hp: scene.hp ?? 36, maxHp: scene.enemy === 900 ? 180 : 36, boss: scene.enemy === 900, capturable: true, facing: { x: -1, z: 0.3 }, cooldown: 0, attackCd: scene.attackCd ?? 99, windup: 0 };
+      const wild = { ...p, id: 50, species: scene.enemy || 930, team: "wild", x: -0.2, z: 16.2, hp: scene.hp ?? 36, maxHp: scene.enemy === 900 ? 180 : 36, boss: scene.enemy === 900, capturable: true, facing: { x: -1, z: 0.3 }, cooldown: 0, attackCd: scene.attackCd ?? 99, windup: 0, mind: { mode: scene.enemy ? "hunt" : "alert", until: 1e9, home: { x: -0.2, z: 16.2 } } };
       if (!scene.noEnemy) r.actors.push(wild);
       const idle = { move: { x: 0, z: 0 }, aim: { x: wild.x, z: wild.z } };
       for (let i = 0; i < 25; i++) { core.step(r, idle); view.update(r, 1 / 60); }
-      if (scene.fail) // primeira semente cujo próximo sorteio supera a chance de 90%
-        for (let i = 1; ; i++) if (((Math.imul(i, 1664525) + 1013904223) >>> 0) / 4294967296 > 0.95) { r.rng = i; break; }
       const frames = [], log = [];
       const start = r.tick;
       if (scene.evolve) { r.level = 2; r.choices = true; r.offers = ["speed"]; }
       for (let t = 0; t <= scene.last; t++) {
+        // O desfecho só é sorteado no fim da contenção: a semente reprovada entra um tick antes.
+        if (scene.fail && t === 81) for (let i = 1; ; i++) if (((Math.imul(i, 1664525) + 1013904223) >>> 0) / 4294967296 > 0.95) { r.rng = i; break; }
         core.step(r, { ...idle, ...(t === 0 ? scene.first : {}), move: scene.move || idle.move, ...(scene.evolve && t === 0 ? { upgrade: 0 } : {}) });
         view.update(r, 1 / 60);
         if (scene.at.includes(t)) frames.push(document.querySelector("canvas").toDataURL("image/jpeg", 0.86));

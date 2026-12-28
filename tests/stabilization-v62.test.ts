@@ -34,7 +34,14 @@ function duel(species: number, move?: string, gap = 2.5) {
   Object.assign(wild, { x: player.x, z: player.z - gap, hp: 500, maxHp: 500, attackCd: 1e9 });
   return { r, wild, player };
 }
-const cast = (r: Run, wild: { x: number; z: number }) => step(r, { ...idle, aim: { x: wild.x, z: wild.z }, skill: true });
+/** Técnica do início ao fim: preparação, golpe e voo do projétil. O selvagem fica imóvel. */
+function cast(r: Run, wild: { x: number; z: number }) {
+  step(r, { ...idle, aim: { x: wild.x, z: wild.z }, skill: true });
+  for (let i = 0; i < 80 && (r.actors.some((a) => a.action) || r.shots?.length); i++) {
+    for (const a of r.actors) if (a.team === "wild") a.mind = { mode: "alert", until: 1e9, home: { x: a.x, z: a.z } };
+    step(r, idle);
+  }
+}
 
 describe("ST02 — missão vinculada à expedição", () => {
   it("todo mundo jogável corresponde ao manifesto e toda missão aponta para um deles", () => {
@@ -153,7 +160,7 @@ describe("ST06 — aprender, equipar e usar golpes", () => {
     cast(a.r, a.wild);
     cast(b.r, b.wild);
     expect(b.wild.hp).toBeLessThan(a.wild.hp);
-    expect(b.player.skillCd).toBe(1.2);
+    expect(techniqueOf(b.player).cooldown).toBe(1.2);
     expect(distance(b.wild, b.player)).toBeGreaterThan(distance(a.wild, a.player) + 1);
     expect(b.r.events.find((e) => e.kind === "cast")?.move).toBe("garra-verde");
   });
@@ -164,7 +171,11 @@ describe("ST06 — aprender, equipar e usar golpes", () => {
       const { r, wild, player } = duel(id, move);
       cast(r, wild);
       expect(wild.hp, move).toBeLessThan(500);
-      expect(player.skillCd, move).toBeCloseTo(techniqueOf({ species: id, move }).cooldown);
+      const again = duel(id, move);
+      step(again.r, { ...idle, aim: { x: again.wild.x, z: again.wild.z }, skill: true });
+      expect(again.player.skillCd, move).toBeCloseTo(techniqueOf({ species: id, move }).cooldown);
+      expect(again.wild.hp, move).toBe(500);
+      expect(player.skillCd, move).toBeLessThan(techniqueOf({ species: id, move }).cooldown);
       const far = duel(id, move, techniqueOf({ species: id, move }).range + (moves[move].dash || 0) + 0.8);
       cast(far.r, far.wild);
       expect(far.wild.hp, move).toBe(500);
@@ -245,6 +256,7 @@ describe("ST07 — passivas", () => {
       Object.assign(wild, { species, hp: 500 });
       Object.assign(r.actors[0], { cooldown: 0 });
       step(r, { ...idle, aim: { x: wild.x, z: wild.z }, attack: true });
+      for (let i = 0; i < 30; i++) step(r, idle);
       return 500 - wild.hp;
     };
     // 906 selvagem não ganha velocidade nem redução; o dano depende só dos atributos.

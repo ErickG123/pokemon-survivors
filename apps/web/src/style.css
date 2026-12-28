@@ -450,3 +450,21 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--teal); }
   .prepTabs .icon { display: none; }
   .paper .prepTabs button { padding: 0.6em 0.75em; }
 }
+
+/* V7: captura contextual, pontos de interação e serviços -------------------- */
+.captureCard { position: absolute; left: 50%; bottom: 176px; transform: translateX(calc(-100% - 90px)); display: flex; align-items: center; gap: 9px; padding: 7px 12px 7px 8px; width: 236px; pointer-events: none; }
+.captureCard.ready { border-color: var(--amber); }
+.captureCard > div { flex: 1; min-width: 0; }
+.captureCard strong { font-size: 0.88em; }
+.captureCard small { display: block; font-size: 0.78em; line-height: 1.25; color: #ebdfc1; }
+.captureCard.ready small { color: #ffe09a; font-weight: 700; }
+.captureCard kbd { padding: 0 6px; border-radius: 5px; background: var(--amber); color: #2b2413; }
+.captureCard .bar i { background: linear-gradient(#ff9a7a, #d2492d); }
+.captureCard.ready .bar i { background: linear-gradient(#ffd674, #dd9b2d); }
+.captureCard .bar u { position: absolute; left: 70%; top: 0; bottom: 0; width: 2px; background: #fff; }
+.tutorialHint small { opacity: 0.8; font-variant-numeric: tabular-nums; }
+.serviceBody { max-height: min(54vh, 460px); overflow: auto; padding-right: 6px; }
+.mapPoi { fill: #9ff0c4; stroke: #17352c; stroke-width: 0.2; }
+.mapPoi.cache { fill: #ffd26b; }
+.mapPoi.lab, .mapPoi.clinic, .mapPoi.supply, .mapPoi.training { fill: #a5e4ea; }
+@media (max-width: 1100px) { .captureCard { left: 16px; bottom: 116px; transform: none; } }

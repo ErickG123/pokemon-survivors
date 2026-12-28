@@ -11,6 +11,8 @@ export type MissionDefinition = {
   bonusCredits: number;
   bonusResearch: number;
   npcId: string;
+  /** A relíquia só responde depois que o guardião cai. */
+  guarded?: boolean;
 };
 
 export type NpcDefinition = {
@@ -199,6 +201,7 @@ export const campaignMissions: MissionDefinition[] = [
     grantFlag: "ch5_cleared",
     bonusCredits: 120,
     bonusResearch: 150,
+    guarded: true,
     npcId: "npc-helena",
   },
 ];

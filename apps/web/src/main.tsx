@@ -21,6 +21,7 @@ import {
 import {
   newProfile,
   consolidate,
+  completeLesson,
   depart,
   equippedMove,
   gainsOf,
@@ -42,7 +43,8 @@ import { OnlinePanel } from "./OnlinePanel";
 import { normalEncounters } from "../../../packages/game-content/src/encounters";
 import { CombatOverlay } from "./combat-overlay";
 import { placeOf, places } from "./ui-text";
-import { MapDialog, PauseDialog, ResultScreen, UpgradeDialog } from "./components/GameDialogs";
+import { onboarding } from "./onboarding";
+import { MapDialog, PauseDialog, ResultScreen, ServiceDialog, UpgradeDialog } from "./components/GameDialogs";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { CollectionPanel } from "./components/CollectionPanel";
 import { unlockAudio, sound } from "./audio";
@@ -105,8 +107,19 @@ function App() {
     [labZoom, setLabZoom] = useState(1);
   const [inspected, setInspected] = useState(906);
   const tutorialStep = useRef(0);
+  const lessonsSeen = useRef(new Set<string>());
   const [mapOpen, setMapState] = useState(false);
   const mapRef = useRef(false);
+  /** Serviço da base aberto ao interagir com o prédio. */
+  const [service, setServiceState] = useState("");
+  const serviceRef = useRef("");
+  const setService = (v: string) => {
+    serviceRef.current = v;
+    setServiceState(v);
+    keys.current.clear();
+    once.current.clear();
+    mouseDown.current = false;
+  };
   const overlay = useRef<HTMLDivElement>(null);
   /** Origem dos ganhos já conhecidos, para o relatório marcar o que é novo. */
   const knownBefore = useRef<number[]>([]);
@@ -156,6 +169,7 @@ function App() {
     pausedRef.current = false;
     setPaused(false);
     setMapOpen(false);
+    setService("");
     keys.current.clear();
     once.current.clear();
     mouseDown.current = false;
@@ -203,6 +217,7 @@ function App() {
       // Só depois de a expedição existir: falha de carregamento não custa suprimento.
       updateProfile(progress);
       tutorialStep.current = 0;
+      lessonsSeen.current = new Set();
       aim.current = { ...w.objective };
       navigate("game");
     } catch (e) {
@@ -391,12 +406,14 @@ function App() {
         if (/^Digit[1-3]$/.test(e.code) && !e.repeat) chooseUpgrade(Number(e.code.slice(5)) - 1);
         return;
       }
+      if (serviceRef.current && e.code !== "Escape") return;
       if (e.code === "Tab" && !pausedRef.current) {
         setMapOpen(!mapRef.current);
         return;
       }
       if (e.code === "Escape") {
-        if (mapRef.current) setMapOpen(false);
+        if (serviceRef.current) setService("");
+        else if (mapRef.current) setMapOpen(false);
         else pause(!pausedRef.current);
         return;
       }
@@ -448,20 +465,16 @@ function App() {
       if (screenRef.current === "game" && r) {
         if (!profileRef.current.tutorial && !remote.current && !r.mode) {
           const p = r.actors.filter((a) => a.team === "party")[r.active];
-          if (
-            tutorialStep.current === 0 &&
-            p &&
-            Math.hypot(p.x - r.world.spawn.x, p.z - r.world.spawn.z) > 2
-          )
-            tutorialStep.current = 1;
-          if (
-            tutorialStep.current === 1 &&
-            r.events.some((e) => e.kind === "cast")
-          )
-            tutorialStep.current = 2;
-          if (r.progress > 0) tutorialStep.current = 3;
-          if (r.result?.outcome === "success")
-            updateProfile({ ...profileRef.current, tutorial: true });
+          let known = profileRef.current;
+          // Qualquer passo cumprido conta, mesmo fora de ordem; a dica mostra o primeiro que falta.
+          for (const step of onboarding) if (p && !lessonsSeen.current.has(step.lesson) && step.done(r, p)) {
+            lessonsSeen.current.add(step.lesson);
+            known = completeLesson(known, step.lesson);
+          }
+          if (r.progress > 0) for (const id of ["dodge", "attack", "skill", "capture"] as const) lessonsSeen.current.add(id);
+          tutorialStep.current = onboarding.findIndex((step) => !lessonsSeen.current.has(step.lesson));
+          if (r.result?.outcome === "success") known = { ...known, tutorial: true };
+          if (known !== profileRef.current) updateProfile(known);
         }
         const one = once.current;
         const k = keys.current;
@@ -490,7 +503,7 @@ function App() {
             lastSent.current = now;
           }
         } else
-          clock.advance(dt, pausedRef.current || mapRef.current || r.choices, () => {
+          clock.advance(dt, pausedRef.current || mapRef.current || !!serviceRef.current || r.choices, () => {
             const c: Command = {
               move: {
                 x: Number(k.has(bind.right)) - Number(k.has(bind.left)),
@@ -511,6 +524,8 @@ function App() {
             };
             step(r, c);
             one.clear();
+            const visit = r.events.find((e) => e.kind === "service" && e.tick === r.tick);
+            if (visit) setService(visit.type || "");
           });
         if (r.tick < audioTick.current) audioTick.current = -1;
         for (const e of r.events)
@@ -725,7 +740,7 @@ function App() {
             active={active}
             profile={profile}
             paused={paused}
-            blocked={paused || mapOpen || (r.choices && !remote.current)}
+            blocked={paused || mapOpen || !!service || (r.choices && !remote.current)}
             remote={remote.current}
             tutorialStep={tutorialStep.current}
             mapOpen={mapOpen}
@@ -754,6 +769,7 @@ function App() {
             }}
           />
           {mapOpen && !r.choices && <MapDialog run={r} onClose={() => setMapOpen(false)} />}
+          {service && <ServiceDialog kind={service} profile={profile} updateProfile={updateProfile} onClose={() => setService("")} />}
           {r.phase === "extracting" && (
             <div className="extract" role="status">
               <strong>Extraindo</strong>

@@ -37,3 +37,7 @@ Os diretórios numerados dentro dos pacotes separam referências, fases e modelo
 ## Estabilização V6.2 · ST01–ST12
 
 - [Prompt de estabilização](stabilization/PROMPT-V6.2-ESTABILIZACAO.md)
+
+## V7 · P128–P144
+
+- [Prompt da V7](v7/PROMPT-V7-WORLD-GAMEPLAY-OVERHAUL.md)

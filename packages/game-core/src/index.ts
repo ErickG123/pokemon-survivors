@@ -1,11 +1,15 @@
 import { evolution, playable, starters } from "../../game-content/src/index";
 import { dodgeProfile, getAttackProfile } from "../../game-content/src/progression-v6";
 import { canLearn } from "../../game-content/src/moves";
+import { campaignMissions } from "../../game-content/src/campaign";
 import { missionProblem, modeProblem } from "../../game-content/src/worlds";
 import type { Supplies } from "../../contracts/src/progress";
-import { contained, hit, offer, rangeBonusOf, resolveCapture, speedOf, strike } from "./combat";
+import { advanceActions, advanceShots, cancelAction, contained, hit, offer, rangeBonusOf, speedOf, strike } from "./combat";
+import { advanceCaptures, requestCapture } from "./capture";
+import { foeStep } from "./foes";
+import { poiNear, usePoi } from "./pois";
 import { spawnExclusive, spawnNormal } from "./encounters";
-import { clearLine, moveActor, openSpot } from "./movement";
+import { clearLine, moveActor, openSpot, prepareWorld, sees } from "./movement";
 import {
   DT,
   distance,
@@ -34,18 +38,18 @@ export {
   type Event,
   type Mode,
   type Offer,
+  type Poi,
   type Point,
   type Run,
   type RunResult,
   type Upgrade,
   type World,
 } from "./types";
-export { moveActor, nextWaypoint, openSpot, route, walkable } from "./movement";
+export { moveActor, nextWaypoint, openSpot, route, sees, walkable } from "./movement";
 export { environment, spawnNormal } from "./encounters";
+export { CAPTURE_RANGE, CAPTURE_TICKS, captureBlocker, captureChance, captureCheck, captureTarget } from "./capture";
+export { poiNear, SAMPLE_XP } from "./pois";
 export {
-  CAPTURE_TICKS,
-  captureBlocker,
-  captureTarget,
   contained,
   reroll,
   techniqueOf,
@@ -74,6 +78,7 @@ export function createRun(
         team.some((id) => !fielded(id))
   )
     throw new Error("Equipe inválida");
+  prepareWorld(world);
   const r: Run = {
     ...(mode ? { mode } : {}),
     ...(cooperative ? { coop: true } : {}),
@@ -126,6 +131,9 @@ export function createRun(
 export function finish(r: Run, outcome: RunResult["outcome"]) {
   if (r.result) return r.result;
   r.phase = "result";
+  // Tentativa em aberto quando a saída termina expira: a esfera já foi gasta e nada é registrado.
+  r.attempts = [];
+  r.shots = [];
   r.result = {
     id: r.id,
     outcome,
@@ -190,6 +198,9 @@ function resolveOffers(r: Run, party: Actor[], remote: Record<number, Command>) 
     emit(r, { kind: "upgrade", to: a.id, type: choice, amount: picked ? 1 : 0 });
   }
 }
+
+/** A relíquia não responde: há um guardião de pé nesta missão. */
+export const sealed = (r: Run) => !!r.guarded && r.actors.some((a) => a.boss && a.team === "wild" && a.hp > 0);
 
 export function step(r: Run, c: Command, remote?: Record<number, Command>) {
   if (r.phase === "result" || (r.choices && c.upgrade === undefined)) return;
@@ -270,20 +281,22 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
           });
         }
       } else if (dir.x || dir.z) {
-        player.facing = dir;
+        if (!player.action) player.facing = dir;
         player.state = "move";
         moveActor(
           r.world,
           player,
           {
-            x: dir.x * speedOf(r, player, 5),
-            z: dir.z * speedOf(r, player, 5),
+            // Preparar uma técnica pesa no passo; o golpe básico quase não.
+            x: dir.x * speedOf(r, player, 5) * (player.action?.skill ? 0.55 : 1),
+            z: dir.z * speedOf(r, player, 5) * (player.action?.skill ? 0.55 : 1),
           },
           dt,
         );
       }
       if (c.dodge && player.dodgeCd === 0) {
         const d = dir.x || dir.z ? dir : player.facing;
+        cancelAction(player);
         player.dodgeDir = d;
         player.dodgeTime = dodgeProfile.durationSeconds;
         player.dodgeCd = dodgeProfile.cooldownSeconds;
@@ -306,18 +319,14 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
       } else if (c.autoAttack && player.cooldown === 0) {
         const atkProf = getAttackProfile(player.species);
         const autoRange = atkProf.autoRange + rangeBonusOf(r, player);
-        const suspendedId =
-          r.captureSuspend && r.tick < r.captureSuspend.untilTick
-            ? r.captureSuspend.targetId
-            : undefined;
         const autoTarget = r.actors
           .filter(
             (a) =>
               a.team === "wild" &&
               a.hp > 0 &&
-              a.id !== suspendedId &&
               !contained(r, a) &&
-              distance(a, player) <= autoRange,
+              distance(a, player) <= autoRange &&
+              sees(r.world, player, a),
           )
           .sort((a, b) => distance(a, player) - distance(b, player))[0];
         if (autoTarget) {
@@ -325,7 +334,7 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
         }
       }
       if (c.skill && player.skillCd === 0) strike(r, player, c.aim, true);
-      if (c.capture) resolveCapture(r, player);
+      if (c.capture) requestCapture(r, player);
       if (r.drops?.length) {
         const remaining: NonNullable<Run["drops"]> = [];
         for (const d of r.drops) {
@@ -346,20 +355,31 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
         }
         r.drops = remaining;
       }
+      const expedition = !r.mode || r.mode === "expedition",
+        poi = c.interact ? poiNear(r, player) : undefined;
+      if (poi) usePoi(r, player, poi);
       if (
         c.interact &&
+        !poi &&
+        expedition &&
         distance(player, r.world.objective) < 3 &&
         r.contract === "research" &&
         r.progress === 0
       ) {
-        r.progress = 1;
-        r.xp += 15;
-        emit(r, { kind: "objective" });
+        if (sealed(r)) emit(r, { kind: "sealed", from: player.id });
+        else {
+          r.progress = 1;
+          r.xp += 15;
+          emit(r, { kind: "objective" });
+        }
       }
       const ready =
         r.contract === "research" ? r.progress >= 1 : r.defeated >= 5;
+      // Só a expedição extrai: Defesa e Guardiões terminam pelas próprias regras.
       if (
         c.interact &&
+        !poi &&
+        expedition &&
         ready &&
         distance(player, r.world.exit) < 3 &&
         r.phase === "active"
@@ -393,72 +413,18 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
     followLeader(r, a, player, party.indexOf(a) % 2 === 0 ? 1 : -1);
     const target = r.actors.find(
       (b) =>
-        b.team === "wild" && b.hp > 0 && !contained(r, b) && distance(a, b) < 4,
+        b.team === "wild" &&
+        b.hp > 0 &&
+        !contained(r, b) &&
+        distance(a, b) < 4 &&
+        sees(r.world, a, b),
     );
     if (target && a.cooldown === 0) strike(r, a, target, false);
   }
-  for (const a of r.actors.filter((a) => a.team === "wild" && a.hp > 0)) {
-    if (contained(r, a)) continue;
-    const target = party
-      .filter((p) => p.hp > 0)
-      .sort((p, q) => distance(p, a) - distance(q, a))[0];
-    if (!target) break;
-    const d = distance(a, target);
-    const enraged = !!a.boss && a.hp < a.maxHp / 2;
-    const reach = enraged ? 3.5 : 2.1;
-    if (d < reach) {
-      if (a.windup > 0) {
-        a.windup -= dt;
-        if (a.windup <= 0) {
-          hit(r, a, target, a.boss ? 16 : 8, "normal");
-          a.attackCd = 1.4;
-        }
-      } else if (a.attackCd === 0) {
-        a.windup = enraged ? 0.45 : 0.65;
-        emit(r, {
-          kind: "warning",
-          from: a.id,
-          amount: reach,
-          at: { x: a.x, z: a.z },
-        });
-      }
-    } else if (d < 15) {
-      let sx = 0,
-        sz = 0;
-      for (const other of r.actors) {
-        if (other.id === a.id || other.hp <= 0 || other.team !== "wild")
-          continue;
-        const dx = a.x - other.x,
-          dz = a.z - other.z;
-        const dd = Math.hypot(dx, dz);
-        if (dd > 0.01 && dd < 1.35) {
-          sx += (dx / dd) * (1.35 - dd);
-          sz += (dz / dd) * (1.35 - dd);
-        }
-      }
-      const v = unit({
-        x: target.x - a.x + sx * 1.4,
-        z: target.z - a.z + sz * 1.4,
-      });
-      a.facing = v;
-      moveActor(
-        r.world,
-        a,
-        {
-          x:
-            v.x *
-            (enraged ? 3.3 : a.boss ? 2.2 : 2.5) *
-            (a.statusKind === "slow" ? 0.6 : 1),
-          z:
-            v.z *
-            (enraged ? 3.3 : a.boss ? 2.2 : 2.5) *
-            (a.statusKind === "slow" ? 0.6 : 1),
-        },
-        dt,
-      );
-      a.state = "move";
-    }
-  }
+  advanceActions(r);
+  advanceShots(r, dt);
+  for (const a of r.actors) if (a.team === "wild" && a.hp > 0) foeStep(r, a, party, dt);
+  advanceCaptures(r);
   if (!player.hp) {
     const i = party.findIndex((a) => a.hp > 0);
     if (i >= 0) {
@@ -479,7 +445,11 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
       x: player.x + Math.cos(a) * 13,
       z: player.z + Math.sin(a) * 13,
     };
-    if (spawnNormal(r, p)) {
+    // Entrada e círculo de extração são seguros; quem chega depois vem na direção da equipe.
+    const calm = !r.mode && (distance(p, r.world.exit) < 7 || distance(p, r.world.spawn) < 7);
+    if (!calm && spawnNormal(r, p)) {
+      const born = r.actors[r.actors.length - 1];
+      if (!r.mode) born.mind = { mode: "return", home: { x: player.x, z: player.z }, until: 0 };
       r.spawnCd = Math.max(2, 8 - r.tick / 1800);
     } else r.spawnCd = 1;
   }
@@ -511,7 +481,7 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
     finish(r, "success");
   }
   // A escolha de melhoria espera a captura terminar, para não cobrir o desfecho.
-  const capturing = !!r.captureSuspend && r.tick < r.captureSuspend.untilTick;
+  const capturing = !!r.attempts?.length || r.actors.some((a) => contained(r, a));
   if (
     r.mode !== "training" &&
     r.xp >= r.level * 30 &&
@@ -590,6 +560,21 @@ function followLeader(r: Run, a: Actor, player: Actor, side: number) {
   a.state = "move";
 }
 
+/** Janela de eventos de cada snapshot online. O cliente guarda os anteriores com `mergeEvents`. */
+const EVENT_WINDOW = 30;
+/** O que viaja a cada snapshot: sem o mundo, sem a memória dos selvagens e só com eventos recentes. */
+export const wire = (r: Run) => ({
+  ...r,
+  world: undefined,
+  actors: r.actors.map((a) => ({ ...a, mind: undefined })),
+  events: r.events.filter((e) => e.tick > r.tick - EVENT_WINDOW),
+});
+/** Junta a janela nova ao que já se viu; a parte coberta pela janela vem sempre do servidor. */
+export const mergeEvents = (known: Run["events"], next: Pick<Run, "tick" | "events">) => [
+  ...known.filter((e) => e.tick <= next.tick - EVENT_WINDOW && e.tick > next.tick - 180),
+  ...next.events,
+];
+
 export function snapshot(r: Run) {
   return structuredClone(r);
 }
@@ -661,7 +646,7 @@ export function createExpedition(world: World, s: Setup): Run {
     mode === "expedition"
       ? createRun(world, s.team, contract, undefined, s.coop)
       : createMode(world, s.team, mode, s.coop);
-  const r: Run = { ...base, ...(s.missionId ? { missionId: s.missionId } : {}), crew: [...s.team], supplies: s.supplies || [] };
+  const r: Run = { ...base, ...(s.missionId ? { missionId: s.missionId } : {}), ...(campaignMissions.find((m) => m.id === s.missionId)?.guarded ? { guarded: true } : {}), crew: [...s.team], supplies: s.supplies || [] };
   const party = r.actors.filter((a) => a.team === "party");
   party.forEach((a, i) => {
     const move = s.moves?.[i];

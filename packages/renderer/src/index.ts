@@ -17,10 +17,11 @@ import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import "@babylonjs/loaders/glTF/2.0/glTFLoader";
 import "@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization";
-import { captureBlocker, environment, groundAt, type Actor, type Event, type Point, type Run, type World } from "../../game-core/src/index";
+import { captureBlocker, environment, groundAt, techniqueOf, type Actor, type Event, type Poi, type Point, type Run, type World } from "../../game-core/src/index";
 import { SpriteActors, type Look } from "./actors";
 import { CombatFx, drawCapture, drawEvolve, type CaptureScene, type EvolveScene } from "./combat-fx";
-import { FxBatch, Shape, type RGB } from "./fx";
+import { FxBatch, rgb, Shape, type RGB } from "./fx";
+import { elements } from "../../game-content/src/index";
 import { driftMaterial, groundMaterial, liquidMaterial, propsMaterial } from "./shaders";
 
 export type Quality = "low" | "medium" | "high";
@@ -119,6 +120,7 @@ export class WorldRenderer {
       SceneLoader.LoadAssetContainerAsync("/world/", region + ".glb", this.scene),
       this.actors.preload(species),
       this.warmUp(),
+      this.loadTemplates(),
     ]);
     if (version !== this.loadVersion) return container.dispose();
     this.unload();
@@ -155,6 +157,7 @@ export class WorldRenderer {
       const d = mood.drift;
       this.drift = this.drifting("drift", d.count, d.color, d.shape, d.size, d.motion);
     }
+    this.placePois(world);
     this.canvas.dataset.worldReady = region;
   }
   /** Compila esfera, relíquia e sombras durante o carregamento: a primeira captura não pode sair sem a esfera. */
@@ -392,18 +395,19 @@ export class WorldRenderer {
     if (r.tick - e.tick > 45) return;
     const source = e.from !== undefined ? this.actors.visuals.get(e.from) : undefined,
       target = e.to !== undefined ? this.actors.visuals.get(e.to) : undefined;
-    if (e.kind === "cast" && source) source.castTick = e.tick;
+    if (e.kind === "windup" && source) source.castTick = e.tick;
     if (e.kind === "hit") {
       if (target && e.amount) target.hurt = 0.13;
       const down = r.actors.find((a) => a.id === e.to);
       if (down && down.hp <= 0 && !this.fading.some((f) => f.actor.id === down.id))
         this.fading.push({ actor: { ...down, state: "idle", windup: 0 }, t: 0 });
       const wild = r.actors.find((a) => a.id === e.from);
-      if (wild?.team === "wild" && source) source.strikeTick = e.tick;
+      if (wild?.team === "wild" && !wild.charge && source) source.strikeTick = e.tick;
       if (e.amount && r.actors.some((a) => a.id === e.to && a.team === "party")) this.shake = Math.min(1, this.shake + 0.55);
     }
-    if ((e.kind === "capture" || e.kind === "escape") && e.to !== undefined && e.at)
-      this.captures.push({ tick: e.tick, target: e.to, species: e.amount || 0, success: e.kind === "capture", from: e.toAt || e.at, at: e.at, stage: 0 });
+    if (e.kind === "throw" && e.to !== undefined && e.at)
+      this.captures.push({ tick: e.tick, target: e.to, species: e.amount || 0, from: e.toAt || e.at, at: e.at, stage: 0 });
+    if (e.kind === "capture" || e.kind === "escape") for (const c of this.captures) if (c.target === e.to && c.success === undefined) c.success = e.kind === "capture";
     if (e.kind === "evolve" && e.from !== undefined)
       this.evolutions.push({ tick: e.tick, actor: e.from, from: this.species.get(e.from) || e.amount || 0, to: e.amount || 0, stage: 0 });
     const at = e.at || (e.kind === "objective" ? r.world.objective : e.kind === "extract" ? r.world.exit : r.actors.find((a) => a.id === (e.to ?? e.from)));
@@ -454,13 +458,26 @@ export class WorldRenderer {
         this.fx.draw(p.x, gy + 0.04, p.z, 0.82, 0.82, Shape.active, inv ? [0.7, 0.93, 1] : [1, 0.86, 0.45], inv ? 1 : 0.8, { flat: true, rot: this.clock * 0.5 });
         if (inv) this.fx.draw(p.x, gy + 0.85, p.z, 1.05, 1.15, Shape.ring, [0.75, 0.94, 1], 0.55, { param: 0.06, add: 0.7 });
       }
+      if (a.action?.skill) {
+        // Preparação da técnica: a luz se junta até o tick do golpe.
+        const left = Math.max(0, a.action.at - r.tick) / 14,
+          c = rgb(elements[techniqueOf(a).type] || "#ffe2a8");
+        this.fx.draw(p.x, gy + 0.85, p.z, 0.5 + left * 1.3, 0.5 + left * 1.3, Shape.ring, c, 0.9 - left * 0.5, { param: 0.1, add: 0.6 });
+        this.fx.draw(p.x, gy + 0.85, p.z, 0.9, 0.9, Shape.glow, c, 0.6 * (1 - left), { add: 1 });
+      }
       if (a.status > 0 && a.statusKind) this.combat.status(p, a.statusKind, this.clock, a.id);
       if (a.windup > 0) {
         // Alcance e tempo vêm do núcleo: o disco enche exatamente até o golpe.
-        const rage = !!a.boss && a.hp < a.maxHp / 2,
-          reach = rage ? 3.5 : 2.1,
-          full = rage ? 0.45 : 0.65;
-        this.fx.draw(p.x, gy + 0.03, p.z, reach, reach, Shape.telegraph, [1, 0.33, 0.20], 1, { flat: true, param: 1 - a.windup / full });
+        const { kind, dir, reach, full } = a.attack || { kind: "slam", dir: a.facing, reach: 2.1, full: 0.65 },
+          filled = 1 - a.windup / full;
+        if (kind === "slam") this.fx.draw(p.x, gy + 0.03, p.z, reach, reach, Shape.telegraph, [1, 0.33, 0.20], 1, { flat: true, param: filled });
+        else
+          // Tiro e investida mostram o caminho; os discos acendem um a um até a saída.
+          for (let d = 0.9, i = 0; d <= reach + 0.01; d += 0.85, i++) {
+            const at = { x: p.x + dir.x * d, z: p.z + dir.z * d },
+              size = kind === "charge" ? (a.boss ? 0.95 : 0.7) : 0.42;
+            this.fx.draw(at.x, this.ground(at) + 0.04, at.z, size, size, Shape.telegraph, [1, 0.33, 0.20], 0.95, { flat: true, param: Math.max(0, Math.min(1, filled * 1.6 - i * 0.07)) });
+          }
       }
       if (a.team === "wild" && (a.hp < a.maxHp || (active && Math.hypot(a.x - active.x, a.z - active.z) < 6)) && !a.boss) {
         const ready = !captureBlocker(a);
@@ -469,6 +486,11 @@ export class WorldRenderer {
         if (ready) this.fx.draw(p.x, h + 0.3, p.z, 0.15, 0.15, Shape.star, [1, 0.85, 0.42], 1);
       }
     }
+    if (r.tick !== this.shotTick) [this.shotTick, this.shotAge] = [r.tick, 0];
+    else this.shotAge += dt;
+    // Entre snapshots online o projétil segue a própria velocidade; o acerto continua sendo do servidor.
+    const ahead = v.remote ? Math.min(0.12, this.shotAge) : 0;
+    for (const s of r.shots || []) this.combat.shot({ ...s, x: s.x + s.dir.x * s.speed * ahead, z: s.z + s.dir.z * s.speed * ahead }, this.clock);
     for (const c of this.captures) {
       // Sucesso: a criatura já saiu da simulação ativa, mas a cena ainda a recolhe.
       const ghost = r.actors.find((a) => a.id === c.target);
@@ -523,6 +545,7 @@ export class WorldRenderer {
       this.fx.draw(d.x, y + 0.5 + bob, d.z, 0.55, 0.55, Shape.glow, c, 0.6, { add: 1 });
       this.fx.draw(d.x, y + 0.5 + bob, d.z, 0.24, 0.24, Shape.star, c, 1, { rot: this.clock });
     }
+    this.drawPois(r);
     if (!expedition || r.contract !== "research") return false;
     const o = w.objective,
       oy = this.ground(o),
@@ -536,6 +559,60 @@ export class WorldRenderer {
     if (!done) this.fx.draw(o.x, oy + 2.55 + Math.sin(this.clock * 4) * 0.1, o.z, 0.24, 0.24, Shape.pointer, [1, 0.84, 0.42], 1);
     return true;
   }
+
+  /** Baús e amostras trocam de malha quando a simulação os registra como usados. */
+  private drawPois(r: Run) {
+    for (const p of this.poiMeshes) {
+      const used = !!r.opened?.includes(p.poi.id),
+        // Fora do quadro não custa nada: a câmera mostra bem menos que isto.
+        near = Math.hypot(p.poi.x - this.focus.x, p.poi.z - this.focus.z) < 24;
+      p.ready?.setEnabled(near && !used);
+      p.used?.setEnabled(near && used);
+      if (!near || used || (r.coop && !p.ready)) continue;
+      const y = this.ground(p.poi),
+        pulse = 0.6 + Math.sin(this.clock * 2.4 + p.poi.x) * 0.4,
+        c: RGB = p.poi.kind === "cache" ? [1, 0.82, 0.42] : p.poi.kind === "sample" ? [0.62, 1, 0.8] : [0.62, 0.92, 0.95];
+      this.fx.draw(p.poi.x, y + 0.05, p.poi.z, 0.95, 0.95, Shape.ring, c, 0.3 + 0.4 * pulse, { flat: true, param: 0.07 });
+      const lift = p.ready ? 1.35 : 1.7;
+      this.fx.draw(p.poi.x, y + lift + pulse * 0.12, p.poi.z, 0.17, 0.17, p.ready ? Shape.star : Shape.pointer, c, 1, { add: 0.3 });
+    }
+  }
+  private placePois(world?: GroundWorld) {
+    for (const p of this.poiMeshes) [p.ready, p.used].forEach((m) => m?.dispose());
+    this.poiMeshes = [];
+    const biome = world?.biome === "coast" || world?.biome === "caldera" || world?.biome === "observatory" ? world.biome : "forest";
+    for (const poi of (world as { pois?: Poi[] } | undefined)?.pois || []) {
+      const names = poi.kind === "cache" ? ["Cache_Closed", "Cache_Open"] : poi.kind === "sample" ? [`Sample_${biome}_Ready`, `Sample_${biome}_Picked`] : [];
+      const [ready, used] = names.map((n) => {
+        const m = this.templates.get(n)?.clone(n + poi.id, null) || undefined;
+        if (!m) return undefined;
+        m.material = this.props || null;
+        m.position.set(poi.x, this.ground(poi) + 0.02, poi.z);
+        m.scaling.setAll(poi.kind === "cache" ? 1.15 : 1.3);
+        m.rotationQuaternion = null;
+        m.rotation.y = poi.kind === "cache" ? 0.35 : poi.x;
+        m.alwaysSelectAsActiveMesh = true;
+        m.isPickable = false;
+        m.setEnabled(false);
+        return m;
+      });
+      this.poiMeshes.push({ poi, ready, used });
+    }
+  }
+  private async loadTemplates() {
+    if (this.templates.size) return;
+    const c = await SceneLoader.LoadAssetContainerAsync("/world/", "interactives.glb", this.scene);
+    for (const m of c.meshes) if (m.getTotalVertices()) {
+      const mesh = m as Mesh;
+      mesh.setParent(null);
+      mesh.hasVertexAlpha = false;
+      this.templates.set(m.name, mesh);
+    }
+  }
+  private shotTick = -1;
+  private shotAge = 0;
+  private templates = new Map<string, Mesh>();
+  private poiMeshes: { poi: Poi; ready?: Mesh; used?: Mesh }[] = [];
 
   // -- inspeção --------------------------------------------------------------
   groundDebug(enabled: boolean) {

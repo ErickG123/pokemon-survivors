@@ -58,19 +58,19 @@ export function SupplyPicker({ p, act, training = false }: { p: Progress; act: A
   );
 }
 
-export function SupplyShop({ p, act }: { p: Progress; act: Act }) {
+export function SupplyShop({ p, act, only }: { p: Progress; act: Act; only?: string }) {
   const prep = supply("clinic_prep")!;
   return (
     <>
-      <div className="row itemRow">
+      {only !== "supply" && <div className="row itemRow">
         <div>
           <strong>Clínica de Campo · {prep.name}{p.inventory.clinic_prep ? " · pronto" : ""}</strong>
           <div className="rowText">A equipe sempre sai com a vida cheia. {prep.description}</div>
         </div>
         <ActionButton p={p} act={act} a={{ type: "buy", item: prep.id }}>Fazer preparo · {prep.cost} créditos</ActionButton>
-      </div>
-      <div className="label">Posto de Suprimentos</div>
-      <div className="stack">
+      </div>}
+      {only !== "clinic" && <div className="label">Posto de Suprimentos</div>}
+      {only !== "clinic" && <div className="stack">
         {shopCatalog.filter((i) => !i.service).map((i) => (
           <div className="row itemRow" key={i.id}>
             <div>
@@ -80,7 +80,7 @@ export function SupplyShop({ p, act }: { p: Progress; act: Act }) {
             <ActionButton p={p} act={act} a={{ type: "buy", item: i.id }}>{i.cost} créd.</ActionButton>
           </div>
         ))}
-      </div>
+      </div>}
     </>
   );
 }

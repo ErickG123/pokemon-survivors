@@ -30,6 +30,9 @@ describe("V6 P90A/B/C — Auto-ataque, Captura, Esquiva, Drops e Conquistas", ()
     const beforeHp = wild.hp;
     step(r, { ...idle, autoAttack: true });
     expect(player.cooldown).toBeGreaterThan(0);
+    // O dano sai no fim da preparação, não no clique.
+    expect(wild.hp).toBe(beforeHp);
+    for (let i = 0; i < 4; i++) step(r, idle);
     expect(wild.hp).toBeLessThan(beforeHp);
 
     // With autoAttack=false, does not fire after cooldown expires
@@ -49,16 +52,18 @@ describe("V6 P90A/B/C — Auto-ataque, Captura, Esquiva, Drops e Conquistas", ()
     // HP too high -> rejects without consuming ball
     step(r, { ...idle, capture: true });
     expect(r.balls).toBe(5);
-    expect(r.events.at(-1)?.kind).toBe("capture_reject");
-    expect(r.events.at(-1)?.type).toBe("hp_alto");
+    expect(r.events.find((e) => e.kind === "capture_reject")?.type).toBe("hp_alto");
 
     // Weaken below 35% -> deterministic capture succeeds
     wild.hp = Math.floor(wild.maxHp * 0.25);
     step(r, { ...idle, capture: true });
     expect(r.balls).toBe(4);
+    expect(r.attempts).toMatchObject([{ by: player.id, target: wild.id }]);
+    expect(r.pending).toEqual([]);
+    for (let i = 0; i < 82; i++) step(r, idle);
     expect(r.pending).toContain(wild.species);
     expect(wild.hp).toBe(0);
-    expect(r.captureSuspend?.targetId).toBe(wild.id);
+    expect(r.attempts).toEqual([]);
   });
 
   it("P90C: esquiva executa dash suave em múltiplos ticks e respeita colisores", () => {

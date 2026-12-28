@@ -198,7 +198,11 @@ export function gainsOf(before: Progress, after: Progress) {
     const had = knownMoves(before, Number(id));
     return knownMoves(after, Number(id)).filter((m) => !had.includes(m)).map((move) => ({ species: Number(id), move }));
   });
+  const levels = Object.keys(after.rosterMeta)
+    .map((id) => ({ species: Number(id), xp: memberMeta(after, Number(id)).permanentXp - memberMeta(before, Number(id)).permanentXp, from: memberMeta(before, Number(id)).level, to: memberMeta(after, Number(id)).level }))
+    .filter((v) => v.xp > 0);
   return {
+    levels,
     credits: after.credits - before.credits,
     research: after.research - before.research,
     mission: after.completedMissions.find((m) => !before.completedMissions.includes(m)),

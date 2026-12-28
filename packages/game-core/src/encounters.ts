@@ -5,6 +5,7 @@ import {
   type EncounterContext,
   type Rarity,
 } from "../../game-content/src/encounters";
+import { toughen } from "./foes";
 import { walkable } from "./movement";
 import {
   distance,
@@ -60,6 +61,7 @@ function addEncounter(
   const next = Math.max(...r.actors.map((a) => a.id)) + 1;
   const a = makeActor(next, species, "wild", p, boss);
   Object.assign(a, { encounterId: id, spawnReason: id, rarity, capturable });
+  toughen(r, a);
   r.actors.push(a);
   r.encounterHistory ??= {};
   r.encounterHistory[id] = {

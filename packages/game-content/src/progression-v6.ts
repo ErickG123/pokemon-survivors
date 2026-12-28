@@ -59,14 +59,18 @@ export type AttackProfile = {
   autoRange: number;
   basicCooldown: number;
   basicPower: number;
+  /** Ticks entre a intenção e o golpe básico. */
+  basicWindup: number;
+  /** Golpe básico à distância voa; os demais acertam de perto. */
+  basicShot?: number;
 };
 
 const archetypeProfiles: Record<CombatArchetype, Omit<AttackProfile, "archetype">> = {
-  ranged: { basicRange: 5.2, autoRange: 6.4, basicCooldown: 0.48, basicPower: 12 },
-  support: { basicRange: 4.6, autoRange: 5.8, basicCooldown: 0.46, basicPower: 11 },
-  striker: { basicRange: 4.2, autoRange: 5.4, basicCooldown: 0.42, basicPower: 12 },
-  mobility: { basicRange: 3.8, autoRange: 5.0, basicCooldown: 0.38, basicPower: 11 },
-  tank: { basicRange: 3.2, autoRange: 3.8, basicCooldown: 0.52, basicPower: 15 },
+  ranged: { basicRange: 5.2, autoRange: 6.4, basicCooldown: 0.48, basicPower: 12, basicWindup: 5, basicShot: 22 },
+  support: { basicRange: 4.6, autoRange: 5.8, basicCooldown: 0.46, basicPower: 11, basicWindup: 5, basicShot: 20 },
+  striker: { basicRange: 4.2, autoRange: 5.4, basicCooldown: 0.42, basicPower: 12, basicWindup: 4 },
+  mobility: { basicRange: 3.8, autoRange: 5.0, basicCooldown: 0.38, basicPower: 11, basicWindup: 3 },
+  tank: { basicRange: 3.2, autoRange: 3.8, basicCooldown: 0.52, basicPower: 15, basicWindup: 6 },
 };
 
 export function getAttackProfile(id: number): AttackProfile {

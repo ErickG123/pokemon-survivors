@@ -16,6 +16,13 @@ export function sound(kind: string, volume: number) {
     objective: 580,
     warning: 220,
     dodge: 300,
+    throw: 520,
+    escape: 190,
+    alert: 430,
+    sample: 840,
+    cache: 660,
+    mend: 760,
+    revive: 900,
   };
   const pitch = pitches[kind];
   if (!pitch) return;

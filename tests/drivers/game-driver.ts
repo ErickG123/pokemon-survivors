@@ -14,8 +14,15 @@ export type DebugState = {
   missionId?: string;
   balls: number;
   events: { tick: number; kind: string; from?: number; type?: string; move?: string }[];
+  contract: "research" | "defense";
+  guarded?: boolean;
+  opened?: string[];
+  attempts?: { target: number }[];
+  pending: number[];
+  shots?: { team: string; x: number; z: number }[];
   world: {
     seed: number;
+    pois?: { id: string; kind: string; x: number; z: number }[];
     bounds: number[];
     spawn: { x: number; z: number };
     objective: { x: number; z: number };
@@ -35,6 +42,8 @@ export type DebugState = {
     move?: string;
     dodgeCd: number;
     boss?: boolean;
+    windup: number;
+    containedUntil?: number;
     capturable?: boolean;
   }[];
   result?: {
@@ -75,6 +84,15 @@ export async function projectPoint(
       ).__expeditionsDebug.project(pt.x, pt.z),
     { x, z },
   );
+}
+
+/** Qualidade leve pela tela de opções: dá quadros suficientes às jornadas longas sem GPU. */
+export async function lightQuality(page: Page) {
+  await page.goto("/");
+  await page.locator(`canvas[data-world-ready="forest"]`).waitFor();
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByRole("button", { name: "Leve" }).click();
+  await page.waitForTimeout(300);
 }
 
 export async function openPreparation(page: Page) {
@@ -131,4 +149,82 @@ export async function abandon(page: Page) {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Abandonar e ver resultado" }).click();
   await page.getByRole("button", { name: /Voltar à base/ }).click();
+}
+
+const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+type Plan = {
+  /** Desvia para estes pontos antes do objetivo. */
+  visit?: string[];
+  /** Captura o primeiro selvagem elegível. */
+  capture?: boolean;
+  until?: (s: DebugState) => boolean;
+  limitMs?: number;
+};
+/** Joga com teclado, mouse e botões até o relatório ou até a condição. Lê o estado; nunca escreve nele. */
+export async function play(page: Page, plan: Plan = {}): Promise<DebugState | null> {
+  let held = new Set<string>(),
+    lastInteract = 0,
+    last: DebugState | null = null;
+  const move = async (next: Set<string>) => {
+    for (const k of ["KeyW", "KeyA", "KeyS", "KeyD"]) {
+      if (next.has(k) && !held.has(k)) await page.keyboard.down(k);
+      if (!next.has(k) && held.has(k)) await page.keyboard.up(k);
+    }
+    held = next;
+  };
+  const deadline = Date.now() + (plan.limitMs ?? 90000 * slow);
+  while (Date.now() < deadline) {
+    if (await page.getByRole("heading", { name: /Extração concluída|Equipe derrotada/ }).isVisible()) break;
+    if (await page.getByRole("heading", { name: "Escolha uma melhoria" }).isVisible()) {
+      await move(new Set());
+      await page.evaluate(() => (document.querySelector(".dialog button") as HTMLButtonElement | null)?.click());
+      continue;
+    }
+    const r = await getDebugState(page);
+    if (!r || r.phase === "result") {
+      await page.waitForTimeout(100);
+      continue;
+    }
+    last = r;
+    if (plan.until?.(r)) break;
+    const me = r.actors.filter((a) => a.team === "party")[r.active],
+      foes = r.actors.filter((a) => a.team === "wild" && a.hp > 0 && (a.containedUntil || 0) <= r.tick).sort((a, b) => gap(a, me) - gap(b, me)),
+      foe = foes[0],
+      boss = foes.find((a) => a.boss),
+      stop = r.world.pois?.find((p) => plan.visit?.includes(p.id) && !r.opened?.includes(p.id));
+    const done = r.contract === "research" ? r.progress > 0 : r.defeated >= 5;
+    const prey = plan.capture && !r.attempts?.length && !r.pending.length ? foes.find((a) => !a.boss && a.capturable !== false && a.hp <= a.maxHp * 0.7) : undefined;
+    const goal = stop || prey || (done ? r.world.exit : r.contract === "defense" ? foe || r.world.objective : r.guarded && boss ? boss : r.world.objective);
+    const near = goal === foe || goal === boss ? 3 : goal === prey ? 4 : 1.7,
+      to = await waypoint(page, goal),
+      next = new Set<string>();
+    if (r.phase !== "extracting" && gap(me, goal) > near) {
+      if (to.x - me.x > 0.4) next.add("KeyD");
+      if (to.x - me.x < -0.4) next.add("KeyA");
+      if (to.z - me.z > 0.4) next.add("KeyS");
+      if (to.z - me.z < -0.4) next.add("KeyW");
+    }
+    await move(next);
+    // Com poucos quadros por segundo, o passo curto evita passar do ponto.
+    if (next.size && gap(me, to) < 2) {
+      await page.waitForTimeout(Math.max(50, (gap(me, to) / 5) * 700));
+      await move(new Set());
+    }
+    if (prey && gap(me, prey) < 5) await page.keyboard.press("KeyR");
+    else if (foe && gap(foe, me) < 7) {
+      const at = await projectPoint(page, foe.x, foe.z),
+        size = page.viewportSize()!;
+      if (at.x > 0 && at.x < size.width && at.y > 0 && at.y < size.height) await page.mouse.move(at.x, at.y);
+      if (me.skillCd === 0 && !(plan.capture && !r.pending.length && foe.hp < foe.maxHp)) await page.keyboard.press("Digit1");
+      if (foes.some((a) => a.windup > 0 && gap(a, me) < 5) || r.shots?.some((s) => s.team === "wild" && gap(s, me) < 4)) await page.keyboard.press("Space");
+      if (me.hp < me.maxHp * 0.35 && r.swapCd === 0) await page.keyboard.press("KeyE");
+    }
+    if (gap(me, goal) < 2.6 && goal !== foe && goal !== prey && r.phase !== "extracting" && Date.now() - lastInteract > 500) {
+      await page.keyboard.press("KeyF");
+      lastInteract = Date.now();
+    }
+    await page.waitForTimeout(50);
+  }
+  await move(new Set());
+  return last;
 }

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import { upgradeLabels, type Run, type Upgrade } from "../../../../packages/game-core/src/index";
-import { evolution, moves, names } from "../../../../packages/game-content/src/index";
+import { evolution, moves, names, playable } from "../../../../packages/game-content/src/index";
 import { campaignMissions, endgameChallenges, supply } from "../../../../packages/game-content/src/campaign";
-import type { Gains } from "../../../../packages/contracts/src/index";
+import { applyAction, type Action, type Gains, type Profile } from "../../../../packages/contracts/src/index";
+import { MovePicker, refusal, ResearchDesk, SupplyShop } from "./Preparation";
 import { FieldMap } from "../FieldMap";
 import { clockText, placeOf } from "../ui-text";
 import { Icon, type IconName } from "./Icon";
@@ -44,7 +45,7 @@ export function UpgradeDialog({ run: r, onChoose, onReroll }: { run: Run; onChoo
   const evolves = r.level === 2 ? r.actors.filter((a) => a.team === "party" && a.hp > 0 && evolution[a.species]) : [];
   return (
     <Dialog label="Escolha uma melhoria" wide>
-      <div className="eyebrow">Nível {r.level + 1}</div>
+      <div className="eyebrow">Nível {r.level + 1} desta saída</div>
       <h2>Escolha uma melhoria</h2>
       <div className="stack upgradeCards">
         {r.offers?.map((s, i) => (
@@ -112,6 +113,34 @@ export function MapDialog({ run: r, onClose }: { run: Run; onClose: () => void }
   );
 }
 
+const servicesOf: Record<string, [string, string]> = {
+  lab: ["Laboratório de campo", "Dra. Helena recebe amostras e devolve relatórios."],
+  clinic: ["Clínica de Campo", "Enfermeiro Caio prepara a equipe para o pior momento."],
+  supply: ["Posto de Suprimentos", "Marta troca créditos por equipamento."],
+  training: ["Pátio de treino", "Escolha a técnica que cada linha leva a campo."],
+};
+/** Entrar no prédio abre o mesmo serviço da tela de preparação, com as mesmas regras. */
+export function ServiceDialog({ kind, profile, updateProfile, onClose }: { kind: string; profile: Profile; updateProfile: (p: Profile) => void; onClose: () => void }) {
+  const [title, text] = servicesOf[kind] || servicesOf.lab;
+  const act = (a: Action) => {
+    if (!refusal(profile, a)) updateProfile(applyAction(profile, a));
+  };
+  const roster = profile.collection.filter((id) => playable.includes(id));
+  return (
+    <Dialog label={title} wide>
+      <div className="eyebrow">Base Âmbar</div>
+      <h2>{title}</h2>
+      <p>{text} O que mudar aqui vale a partir da próxima saída.</p>
+      <div className="stack serviceBody">
+        {kind === "lab" && <ResearchDesk p={profile} act={act} species={roster} />}
+        {(kind === "clinic" || kind === "supply") && <><p>Créditos disponíveis: <strong>{profile.credits}</strong></p><SupplyShop p={profile} act={act} only={kind} /></>}
+        {kind === "training" && roster.map((id) => <div key={id}><h3>{names[id]}</h3><MovePicker p={profile} act={act} id={id} /></div>)}
+      </div>
+      <button className="primary" onClick={onClose}>Voltar à praça</button>
+    </Dialog>
+  );
+}
+
 const itemName = (id: string) => supply(id)?.name || id;
 export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known: number[]; gains?: Gains; onBack: () => void }) {
   const res = r.result!,
@@ -139,6 +168,7 @@ export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known
       {mission && <p className="serviceNotice">Missão cumprida: {mission.title}</p>}
       {challenge && <p className="serviceNotice">Desafio vencido: {challenge.title} · bônus de {challenge.bonusCredits} créditos incluído</p>}
       {missed && <p className="fine">Você ajudou na missão do grupo, mas ela não conta no seu progresso: {missed}.</p>}
+      {!!gains?.levels.length && <p>Experiência: {gains.levels.map((l) => `${names[l.species]} +${l.xp}${l.to > l.from ? `, subiu ao nível ${l.to}` : ""}`).join(" · ")}</p>}
       {gains?.learned.map((l) => <p key={l.move} className="serviceNotice">{names[l.species]} aprendeu {moves[l.move].name}. Equipe na Coleção.</p>)}
       <h3>Registrados na coleção</h3>
       {res.captured.length ? (

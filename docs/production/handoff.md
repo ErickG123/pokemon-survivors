@@ -1,9 +1,15 @@
-# Continuidade — Field Atlas / Expeditions (V6.2 · ST01–ST12)
+# Continuidade — Field Atlas / Expeditions (V7 · P128–P144)
 
-- **Rodada atual:** estabilização antes da V7. Comece pelo [relatório](../qa/stabilization/report.md) e pela [matriz funcional](../qa/stabilization/matrix.md).
+- **Rodada atual:** V7. Comece pelo [relatório](../qa/v7/report.md).
+- **Classificação:** `PLAYABLE_WITH_LIMITATIONS`.
+- **Ao atualizar:** `pnpm install` e `pnpm db:migrate`. Reinicie a API junto com o cliente: o `worldVersion` mudou para 5.
+- **Próximos passos:** GPU física, playtest humano e as pendências do relatório.
+
+## V6.2 (ST01–ST12)
+
+- Estabilização antes da V7: [relatório](../qa/stabilization/report.md) e pela [matriz funcional](../qa/stabilization/matrix.md).
 - **Classificação:** `PLAYABLE_WITH_LIMITATIONS`.
 - **Ao atualizar:** `pnpm install`, depois `pnpm db:migrate` (a `004_progress.sql` só acrescenta colunas e uma tabela).
-- **Próximos passos:** V7 (P128–P144) pode começar. GPU física e playtest humano seguem abertos e voltam em P143.
 
 ## Visual Polish (RV01–RV09)
 

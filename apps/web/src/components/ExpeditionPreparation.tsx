@@ -118,7 +118,7 @@ export function ExpeditionPreparation({
                   <img src={`/regions/${p.file}.jpg`} alt="" loading="lazy" />
                   <span>
                     <strong>{p.name}</strong>
-                    {isLocked(i) ? <small><Icon name="lock" size={12} /> {chapterOf(p.flag)}</small> : <small className="risk" aria-label={`Risco ${p.diff} de 5`}>{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= p.diff ? "on" : ""} />)}</small>}
+                    {isLocked(i) ? <small><Icon name="lock" size={12} /> {chapterOf(p.flag)}</small> : <small className="risk" title="Quanto maior o risco, mais vida e dano têm os selvagens" aria-label={`Risco ${p.diff} de 5`}>{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= p.diff ? "on" : ""} />)}</small>}
                   </span>
                 </button>
               ))}

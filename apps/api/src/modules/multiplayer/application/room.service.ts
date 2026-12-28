@@ -4,6 +4,7 @@ import {
   createExpedition,
   finish,
   step,
+  wire,
   type Command,
   type World,
 } from "../../../../../../packages/game-core/src/index";
@@ -293,8 +294,7 @@ export class RoomService {
         type: "snapshot",
         version: 1,
         ack: r.members.map((m) => m.seq),
-        // O mundo não muda durante a sessão e já foi enviado em start/lobby.
-        run: { ...run, world: undefined },
+        run: wire(run),
       });
     }
     if (run.result && !r.ending) {

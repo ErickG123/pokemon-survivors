@@ -1,10 +1,11 @@
 import { catalog, technique } from "../../game-content/src/index";
 import { passiveOf } from "../../game-content/src/passives";
-import { moveActor } from "./movement";
+import { blocks, moveActor, sees } from "./movement";
 import { getAttackProfile } from "../../game-content/src/progression-v6";
 import {
   distance,
   emit,
+  nextId,
   random,
   unit,
   type Actor,
@@ -13,33 +14,8 @@ import {
   type Upgrade,
 } from "./types";
 
-/** Duração da contenção na esfera, em ticks. Protege o alvo e dá tempo à apresentação. */
-export const CAPTURE_TICKS = 90;
-
 export const contained = (r: Run, a: Actor) =>
   (a.containedUntil || 0) > r.tick;
-
-/** Única regra de elegibilidade: usada pela captura e pelo HUD, para que nunca discordem. */
-export function captureBlocker(a: Actor): string | undefined {
-  if (a.boss || a.capturable === false) return "especie_exclusiva";
-  if (a.hp > a.maxHp * 0.7) return "hp_alto";
-}
-
-export const CAPTURE_RANGE = 5.5;
-
-/** Alvo da captura: o elegível mais próximo; sem elegíveis, o mais próximo (para explicar a recusa). */
-export function captureTarget(r: Run, player: Point): Actor | undefined {
-  const near = r.actors
-    .filter(
-      (a) =>
-        a.team === "wild" &&
-        a.hp > 0 &&
-        !contained(r, a) &&
-        distance(a, player) <= CAPTURE_RANGE,
-    )
-    .sort((a, b) => distance(a, player) - distance(b, player));
-  return near.find((a) => !captureBlocker(a)) || near[0];
-}
 
 export function hit(
   r: Run,
@@ -48,6 +24,7 @@ export function hit(
   power: number,
   type: string,
   category: "physical" | "special" = "physical",
+  cast?: number,
 ) {
   if (b.hp <= 0 || b.invulnerable > 0 || contained(r, b)) return;
   const attacker = catalog.species.find((s) => s.id === a.species);
@@ -88,6 +65,7 @@ export function hit(
     at: { x: b.x, z: b.z },
     type,
     mult,
+    ...(cast ? { cast } : {}),
   });
   const spare = b.breath ? b : r;
   if (!b.hp && b.team === "party" && spare.breath) {
@@ -138,145 +116,128 @@ export function techniqueOf(a: Pick<Actor, "species" | "move">) {
   };
 }
 
-export function strike(r: Run, a: Actor, aim: Point, skill: boolean) {
-  const tech = techniqueOf(a),
-    passive = passiveOf(a.species);
-  const atkProf = getAttackProfile(a.species);
+const basic = (a: Actor) => {
+  const p = getAttackProfile(a.species);
+  return { type: "normal", category: "physical" as const, power: p.basicPower, range: p.basicRange, windup: p.basicWindup, shot: p.basicShot, targets: 1, arc: 0.82, id: undefined, dash: undefined, push: undefined, status: undefined };
+};
+
+/** Intenção: gasta a recarga e começa a preparação. O golpe sai em `advanceActions`. */
+export function strike(r: Run, a: Actor, aim: Point & { id?: number }, skill: boolean) {
+  if (a.action) return;
   const dir = unit({ x: aim.x - a.x, z: aim.z - a.z });
   if (!dir.x && !dir.z) return;
+  const move = skill ? techniqueOf(a) : basic(a);
   a.facing = dir;
   a.state = "cast";
-  if (skill) a.skillCd = tech.cooldown;
-  else a.cooldown = atkProf.basicCooldown;
+  if (skill) a.skillCd = techniqueOf(a).cooldown;
+  else a.cooldown = getAttackProfile(a.species).basicCooldown;
+  const cast = nextId(r);
+  a.action = { cast, skill, dir, at: r.tick + move.windup, ...(aim.id ? { target: aim.id } : {}) };
+  emit(r, { kind: "windup", from: a.id, at: { x: a.x, z: a.z }, type: move.type, amount: move.windup, cast, ...(move.id ? { move: move.id } : {}) });
+}
+
+/** A esquiva cancela um golpe que ainda não saiu e devolve quase toda a recarga: o clique não se perde. */
+export function cancelAction(a: Actor) {
+  if (!a.action) return;
+  if (a.action.skill) a.skillCd = Math.min(a.skillCd, 0.3);
+  else a.cooldown = 0;
+  delete a.action;
+}
+
+export function advanceActions(r: Run) {
+  for (const a of r.actors) {
+    if (!a.action) continue;
+    if (a.hp <= 0) delete a.action;
+    else if (r.tick >= a.action.at) release(r, a);
+  }
+}
+
+function release(r: Run, a: Actor) {
+  const { skill, cast, target } = a.action!;
+  const move = skill ? techniqueOf(a) : basic(a);
+  // Golpe com alvo escolhido acompanha o alvo durante a preparação.
+  const mark = target ? r.actors.find((b) => b.id === target && b.hp > 0) : undefined,
+    turned = mark ? unit({ x: mark.x - a.x, z: mark.z - a.z }) : a.action!.dir,
+    dir = turned.x || turned.z ? turned : a.action!.dir;
+  delete a.action;
+  a.facing = dir;
+  a.state = "cast";
   const from = { x: a.x, z: a.z };
-  if (skill && tech.dash) shove(r, a, dir, tech.dash);
-  const range = (skill ? tech.range : atkProf.basicRange) + rangeBonusOf(r, a);
+  if (move.dash) shove(r, a, dir, move.dash);
+  const range = move.range + rangeBonusOf(r, a);
   emit(r, {
     kind: "cast",
     from: a.id,
     at: from,
-    type: skill ? tech.type : "normal",
-    ...(skill ? { move: tech.id } : {}),
-    toAt: {
-      x: a.x + dir.x * range,
-      z: a.z + dir.z * range,
-    },
+    type: move.type,
+    cast,
+    ...(move.id ? { move: move.id } : {}),
+    toAt: { x: a.x + dir.x * range, z: a.z + dir.z * range },
   });
-  const targets = r.actors
-    .filter(
-      (b) =>
-        b.team !== a.team &&
-        b.hp > 0 &&
-        !contained(r, b) &&
-        distance(a, b) <= range,
-    )
-    .map((b) => ({
-      b,
-      d: distance(a, b),
-      dot:
-        ((b.x - a.x) * dir.x + (b.z - a.z) * dir.z) /
-        Math.max(0.01, distance(a, b)),
-    }))
-    .filter((v) => v.dot >= (skill ? tech.arc : 0.82) - 1e-9 || (skill && !!tech.dash && v.d < 1.2))
+  const power = move.power + powerOf(r, a);
+  if (move.shot) {
+    (r.shots ??= []).push({ id: nextId(r), from: a.id, team: a.team, x: a.x, z: a.z, dir, speed: move.shot, left: range, type: move.type, power, category: move.category, skill, cast });
+    return;
+  }
+  r.actors
+    .filter((b) => b.team !== a.team && b.hp > 0 && !contained(r, b) && distance(a, b) <= range && sees(r.world, a, b))
+    .map((b) => ({ b, d: distance(a, b), dot: ((b.x - a.x) * dir.x + (b.z - a.z) * dir.z) / Math.max(0.01, distance(a, b)) }))
+    .filter((v) => v.dot >= move.arc - 1e-9 || (!!move.dash && v.d < 1.2))
     .sort((u, v) => u.d - v.d)
-    .slice(0, skill ? tech.targets : 1);
-  let landed = false;
-  for (const { b } of targets) {
-    const before = b.hp;
-    hit(
-      r,
-      a,
-      b,
-      (skill ? tech.power : atkProf.basicPower) + powerOf(r, a),
-      skill ? tech.type : "normal",
-      skill ? tech.category : "physical",
-    );
-    if (!skill || b.hp >= before) continue;
-    landed = true;
-    if (b.hp <= 0) continue;
+    .slice(0, move.targets)
+    .forEach(({ b }) => land(r, a, b, { ...move, power, skill, cast }));
+}
+
+/** Consequências de um golpe da equipe que encostou no alvo. */
+function land(r: Run, a: Actor, b: Actor, m: { type: string; category: "physical" | "special"; power: number; skill: boolean; cast: number }) {
+  const before = b.hp;
+  hit(r, a, b, m.power, m.type, m.category, m.cast);
+  if (!m.skill || a.team !== "party" || b.hp >= before) return;
+  const tech = techniqueOf(a),
+    passive = passiveOf(a.species);
+  if (b.hp > 0) {
     if (tech.push && !b.boss) shove(r, b, unit({ x: b.x - a.x, z: b.z - a.z }), tech.push);
     if (tech.status && random(r) < tech.status.chance) {
       b.status = tech.status.seconds * (tech.status.kind === "burn" ? passive.burn || 1 : 1);
       b.statusKind = tech.status.kind;
       b.statusSource = a.id;
-      emit(r, {
-        kind: "status",
-        to: b.id,
-        type: b.statusKind,
-        at: { x: b.x, z: b.z },
-      });
+      emit(r, { kind: "status", to: b.id, type: b.statusKind, at: { x: b.x, z: b.z } });
     }
   }
-  if (landed && a.team === "party" && passive.mend && r.tick >= (a.mendAt || 0)) {
-    const hurt = r.actors
-      .filter((v) => v.team === "party" && v.hp > 0 && v.hp < v.maxHp)
-      .sort((u, v) => u.hp / u.maxHp - v.hp / v.maxHp)[0];
-    if (hurt) {
-      const amount = Math.min(passive.mend.amount, hurt.maxHp - hurt.hp);
-      hurt.hp += amount;
-      a.mendAt = r.tick + passive.mend.seconds * 60;
-      emit(r, { kind: "mend", from: a.id, to: hurt.id, amount, at: { x: hurt.x, z: hurt.z } });
-    }
-  }
+  if (!passive.mend || r.tick < (a.mendAt || 0)) return;
+  const hurt = r.actors
+    .filter((v) => v.team === "party" && v.hp > 0 && v.hp < v.maxHp)
+    .sort((u, v) => u.hp / u.maxHp - v.hp / v.maxHp)[0];
+  if (!hurt) return;
+  const amount = Math.min(passive.mend.amount, hurt.maxHp - hurt.hp);
+  hurt.hp += amount;
+  a.mendAt = r.tick + passive.mend.seconds * 60;
+  emit(r, { kind: "mend", from: a.id, to: hurt.id, amount, at: { x: hurt.x, z: hurt.z } });
 }
 
-export function resolveCapture(r: Run, player: Actor) {
-  if (r.balls <= 0) {
-    emit(r, {
-      kind: "capture_reject",
-      type: "sem_esferas",
-      at: { x: player.x, z: player.z },
-    });
-    return;
-  }
-  const nearby = captureTarget(r, player);
-  if (!nearby) {
-    emit(r, {
-      kind: "capture_reject",
-      type: "sem_alvo",
-      at: { x: player.x, z: player.z },
-    });
-    return;
-  }
-  const blocker = captureBlocker(nearby);
-  if (blocker) {
-    emit(r, {
-      kind: "capture_reject",
-      type: blocker,
-      to: nearby.id,
-      at: { x: nearby.x, z: nearby.z },
-    });
-    return;
-  }
-  r.balls--;
-  r.captureSuspend = { targetId: nearby.id, untilTick: r.tick + CAPTURE_TICKS };
-  nearby.containedUntil = r.tick + CAPTURE_TICKS;
-  nearby.windup = 0;
-  const chance = nearby.hp <= nearby.maxHp * 0.35 ? 1 : 0.9;
-  if (random(r) < chance) {
-    r.pending.push(nearby.species);
-    nearby.hp = 0;
-    nearby.state = "down";
-    r.xp += 8;
-    emit(r, {
-      kind: "capture",
-      from: player.id,
-      to: nearby.id,
-      toAt: { x: player.x, z: player.z },
-      at: { x: nearby.x, z: nearby.z },
-      type: "capture",
-      amount: nearby.species,
-    });
-  } else {
-    emit(r, {
-      kind: "escape",
-      from: player.id,
-      to: nearby.id,
-      toAt: { x: player.x, z: player.z },
-      at: { x: nearby.x, z: nearby.z },
-      type: "escape",
-    });
-  }
+/** Projéteis têm posição própria: param na parede, atravessam quem está esquivando e somem no fim do alcance. */
+export function advanceShots(r: Run, dt: number) {
+  if (!r.shots?.length) return;
+  r.shots = r.shots.filter((s) => {
+    const reach = Math.min(s.left, s.speed * dt),
+      n = Math.max(1, Math.ceil(reach / 0.25));
+    for (let i = 0; i < n; i++) {
+      s.x += (s.dir.x * reach) / n;
+      s.z += (s.dir.z * reach) / n;
+      if (r.world.colliders.some((c) => blocks(c) && distance(c, s) < c.r * 0.85)) {
+        emit(r, { kind: "fizzle", at: { x: s.x, z: s.z }, type: s.type, cast: s.cast });
+        return false;
+      }
+      const b = r.actors.find((v) => v.team !== s.team && v.hp > 0 && v.invulnerable <= 0 && !contained(r, v) && distance(v, s) < (v.boss ? 1.1 : 0.75)),
+        a = b && r.actors.find((v) => v.id === s.from);
+      if (a && b) {
+        land(r, a, b, s);
+        return false;
+      }
+    }
+    s.left -= reach;
+    return s.left > 1e-6;
+  });
 }
 
 export function offer(r: Run, taken = r.upgrades): Upgrade[] {

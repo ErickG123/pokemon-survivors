@@ -1,0 +1,108 @@
+{
+ "v62": {
+  "url": "http://127.0.0.1:5190",
+  "viewport": "1280x720",
+  "renderer": "SwiftShader (software, sem GPU f\u00edsica)",
+  "forest": {
+   "frames": 52,
+   "p50": 116.7,
+   "p95": 133.4,
+   "p99": 150,
+   "drawCallsPerFrame": 12.9
+  },
+  "coast": {
+   "frames": 63,
+   "p50": 100,
+   "p95": 116.7,
+   "p99": 133.3,
+   "drawCallsPerFrame": 12.8
+  },
+  "base": {
+   "frames": 57,
+   "p50": 100.1,
+   "p95": 116.8,
+   "p99": 133.4,
+   "drawCallsPerFrame": 9
+  },
+  "caldera": {
+   "frames": 70,
+   "p50": 83.4,
+   "p95": 100.1,
+   "p99": 116.6,
+   "drawCallsPerFrame": 12.8
+  },
+  "observatory": {
+   "frames": 59,
+   "p50": 100,
+   "p95": 116.7,
+   "p99": 133.4,
+   "drawCallsPerFrame": 11.8
+  },
+  "leak": {
+   "heapMBBefore": 43.2,
+   "heapMBAfter8Transitions": 43.6,
+   "scene": {
+    "drawCalls": 5,
+    "activeMeshes": 6,
+    "triangles": 143637,
+    "textures": 35,
+    "materials": 13,
+    "meshes": 11,
+    "particles": 0
+   }
+  }
+ },
+ "v7": {
+  "url": "http://127.0.0.1:5173",
+  "viewport": "1280x720",
+  "renderer": "SwiftShader (software, sem GPU f\u00edsica)",
+  "forest": {
+   "frames": 49,
+   "p50": 116.7,
+   "p95": 150.1,
+   "p99": 166.7,
+   "drawCallsPerFrame": 13.9
+  },
+  "coast": {
+   "frames": 61,
+   "p50": 100,
+   "p95": 116.7,
+   "p99": 166.6,
+   "drawCallsPerFrame": 13.8
+  },
+  "base": {
+   "frames": 56,
+   "p50": 116.6,
+   "p95": 133.2,
+   "p99": 150,
+   "drawCallsPerFrame": 9
+  },
+  "caldera": {
+   "frames": 72,
+   "p50": 83.3,
+   "p95": 100,
+   "p99": 116.7,
+   "drawCallsPerFrame": 14
+  },
+  "observatory": {
+   "frames": 60,
+   "p50": 100,
+   "p95": 116.7,
+   "p99": 116.7,
+   "drawCallsPerFrame": 13.8
+  },
+  "leak": {
+   "heapMBBefore": 44.2,
+   "heapMBAfter8Transitions": 44.5,
+   "scene": {
+    "drawCalls": 5,
+    "activeMeshes": 6,
+    "triangles": 143637,
+    "textures": 35,
+    "materials": 14,
+    "meshes": 11,
+    "particles": 0
+   }
+  }
+ }
+}

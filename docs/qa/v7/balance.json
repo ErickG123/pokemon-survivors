@@ -1,0 +1,492 @@
+{
+ "date": "2026-12-28T02:07:27.586Z",
+ "tries": 6,
+ "rows": [
+  {
+   "name": "m1-base-sinal",
+   "crew": "solo 1",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 33,
+   "lifeLeft": 0.93,
+   "level": 3.17
+  },
+  {
+   "name": "m1-base-sinal",
+   "crew": "solo 1",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 21,
+   "lifeLeft": 0.7,
+   "level": 1.33
+  },
+  {
+   "name": "m1-base-sinal",
+   "crew": "solo 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 27,
+   "lifeLeft": 0.79,
+   "level": 3
+  },
+  {
+   "name": "m1-base-sinal",
+   "crew": "solo 3",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 21,
+   "lifeLeft": 0.65,
+   "level": 2
+  },
+  {
+   "name": "m1-base-sinal",
+   "crew": "coop 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 27,
+   "lifeLeft": 0.94,
+   "level": 3
+  },
+  {
+   "name": "m1-base-sinal",
+   "crew": "coop 3",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 22,
+   "lifeLeft": 0.78,
+   "level": 2.17
+  },
+  {
+   "name": "m2-bosque-copas",
+   "crew": "solo 1",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 41,
+   "lifeLeft": 0.95,
+   "level": 3
+  },
+  {
+   "name": "m2-bosque-copas",
+   "crew": "solo 1",
+   "skill": "distraido",
+   "wins": "3/6",
+   "seconds": 30,
+   "lifeLeft": 0.21,
+   "level": 2.33
+  },
+  {
+   "name": "m2-bosque-copas",
+   "crew": "solo 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 35,
+   "lifeLeft": 0.82,
+   "level": 3.17
+  },
+  {
+   "name": "m2-bosque-copas",
+   "crew": "solo 3",
+   "skill": "distraido",
+   "wins": "5/6",
+   "seconds": 34,
+   "lifeLeft": 0.28,
+   "level": 2.83
+  },
+  {
+   "name": "m2-bosque-copas",
+   "crew": "coop 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 31,
+   "lifeLeft": 0.92,
+   "level": 3
+  },
+  {
+   "name": "m2-bosque-copas",
+   "crew": "coop 3",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 22,
+   "lifeLeft": 0,
+   "level": 1.67
+  },
+  {
+   "name": "m3-porto-mares",
+   "crew": "solo 1",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 36,
+   "lifeLeft": 0.96,
+   "level": 3.17
+  },
+  {
+   "name": "m3-porto-mares",
+   "crew": "solo 1",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 22,
+   "lifeLeft": 0.4,
+   "level": 1
+  },
+  {
+   "name": "m3-porto-mares",
+   "crew": "solo 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 30,
+   "lifeLeft": 0.85,
+   "level": 3.17
+  },
+  {
+   "name": "m3-porto-mares",
+   "crew": "solo 3",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 22,
+   "lifeLeft": 0.62,
+   "level": 2
+  },
+  {
+   "name": "m3-porto-mares",
+   "crew": "coop 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 30,
+   "lifeLeft": 0.91,
+   "level": 3
+  },
+  {
+   "name": "m3-porto-mares",
+   "crew": "coop 3",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 23,
+   "lifeLeft": 0.57,
+   "level": 2.5
+  },
+  {
+   "name": "m4-vila-caldeira",
+   "crew": "solo 1",
+   "skill": "atento",
+   "wins": "5/6",
+   "seconds": 60,
+   "lifeLeft": 0.57,
+   "level": 3.83
+  },
+  {
+   "name": "m4-vila-caldeira",
+   "crew": "solo 1",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 16,
+   "lifeLeft": 0,
+   "level": 1
+  },
+  {
+   "name": "m4-vila-caldeira",
+   "crew": "solo 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 36,
+   "lifeLeft": 0.48,
+   "level": 3.17
+  },
+  {
+   "name": "m4-vila-caldeira",
+   "crew": "solo 3",
+   "skill": "distraido",
+   "wins": "2/6",
+   "seconds": 33,
+   "lifeLeft": 0.05,
+   "level": 1.83
+  },
+  {
+   "name": "m4-vila-caldeira",
+   "crew": "coop 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 37,
+   "lifeLeft": 0.77,
+   "level": 3.33
+  },
+  {
+   "name": "m4-vila-caldeira",
+   "crew": "coop 3",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 21,
+   "lifeLeft": 0,
+   "level": 1.5
+  },
+  {
+   "name": "m5-observatorio",
+   "crew": "solo 1",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 47,
+   "lifeLeft": 0.86,
+   "level": 3.17
+  },
+  {
+   "name": "m5-observatorio",
+   "crew": "solo 1",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 14,
+   "lifeLeft": 0,
+   "level": 1
+  },
+  {
+   "name": "m5-observatorio",
+   "crew": "solo 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 33,
+   "lifeLeft": 0.6,
+   "level": 3
+  },
+  {
+   "name": "m5-observatorio",
+   "crew": "solo 3",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 24,
+   "lifeLeft": 0,
+   "level": 1.17
+  },
+  {
+   "name": "m5-observatorio",
+   "crew": "coop 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 37,
+   "lifeLeft": 0.86,
+   "level": 3
+  },
+  {
+   "name": "m5-observatorio",
+   "crew": "coop 3",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 20,
+   "lifeLeft": 0,
+   "level": 1
+  },
+  {
+   "name": "survivors forest",
+   "crew": "solo 1",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 180,
+   "lifeLeft": 1,
+   "level": 16.83
+  },
+  {
+   "name": "survivors forest",
+   "crew": "solo 1",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 136,
+   "lifeLeft": 0,
+   "level": 10.83
+  },
+  {
+   "name": "survivors forest",
+   "crew": "solo 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 180,
+   "lifeLeft": 0.97,
+   "level": 16.83
+  },
+  {
+   "name": "survivors forest",
+   "crew": "solo 3",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 180,
+   "lifeLeft": 1,
+   "level": 16.67
+  },
+  {
+   "name": "survivors forest",
+   "crew": "coop 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 180,
+   "lifeLeft": 1,
+   "level": 16.83
+  },
+  {
+   "name": "survivors forest",
+   "crew": "coop 3",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 180,
+   "lifeLeft": 1,
+   "level": 16.83
+  },
+  {
+   "name": "survivors caldera",
+   "crew": "solo 1",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 180,
+   "lifeLeft": 0.96,
+   "level": 16.67
+  },
+  {
+   "name": "survivors caldera",
+   "crew": "solo 1",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 30,
+   "lifeLeft": 0,
+   "level": 2.33
+  },
+  {
+   "name": "survivors caldera",
+   "crew": "solo 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 180,
+   "lifeLeft": 0.99,
+   "level": 16.67
+  },
+  {
+   "name": "survivors caldera",
+   "crew": "solo 3",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 180,
+   "lifeLeft": 0.22,
+   "level": 15.83
+  },
+  {
+   "name": "survivors caldera",
+   "crew": "coop 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 180,
+   "lifeLeft": 1,
+   "level": 17
+  },
+  {
+   "name": "survivors caldera",
+   "crew": "coop 3",
+   "skill": "distraido",
+   "wins": "5/6",
+   "seconds": 176,
+   "lifeLeft": 0.57,
+   "level": 15.5
+  },
+  {
+   "name": "bossrush forest",
+   "crew": "solo 1",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 24,
+   "lifeLeft": 0.81,
+   "level": 1
+  },
+  {
+   "name": "bossrush forest",
+   "crew": "solo 1",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 11,
+   "lifeLeft": 0,
+   "level": 1
+  },
+  {
+   "name": "bossrush forest",
+   "crew": "solo 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 15,
+   "lifeLeft": 0.82,
+   "level": 1
+  },
+  {
+   "name": "bossrush forest",
+   "crew": "solo 3",
+   "skill": "distraido",
+   "wins": "6/6",
+   "seconds": 24,
+   "lifeLeft": 0.02,
+   "level": 1
+  },
+  {
+   "name": "bossrush forest",
+   "crew": "coop 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 14,
+   "lifeLeft": 0.87,
+   "level": 2
+  },
+  {
+   "name": "bossrush forest",
+   "crew": "coop 3",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 11,
+   "lifeLeft": 0,
+   "level": 1
+  },
+  {
+   "name": "bossrush caldera",
+   "crew": "solo 1",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 40,
+   "lifeLeft": 0.61,
+   "level": 1
+  },
+  {
+   "name": "bossrush caldera",
+   "crew": "solo 1",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 7,
+   "lifeLeft": 0,
+   "level": 1
+  },
+  {
+   "name": "bossrush caldera",
+   "crew": "solo 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 25,
+   "lifeLeft": 0.21,
+   "level": 1
+  },
+  {
+   "name": "bossrush caldera",
+   "crew": "solo 3",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 15,
+   "lifeLeft": 0,
+   "level": 1
+  },
+  {
+   "name": "bossrush caldera",
+   "crew": "coop 3",
+   "skill": "atento",
+   "wins": "6/6",
+   "seconds": 23,
+   "lifeLeft": 0.7,
+   "level": 2
+  },
+  {
+   "name": "bossrush caldera",
+   "crew": "coop 3",
+   "skill": "distraido",
+   "wins": "0/6",
+   "seconds": 7,
+   "lifeLeft": 0,
+   "level": 1
+  }
+ ]
+}

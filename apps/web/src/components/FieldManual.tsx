@@ -104,6 +104,8 @@ export function FieldManual({
 
       {tab === "lessons" && (
         <div className="stack">
+          <p>As lições de campo se completam sozinhas quando você faz a ação em uma expedição.</p>
+          {profile.tutorial && <button onClick={() => updateProfile({ ...profile, tutorial: false })}>Mostrar as dicas de novo na próxima expedição</button>}
           {lessons.map((l) => {
             const done = profile.lessonsCompleted.includes(l.id);
             return (

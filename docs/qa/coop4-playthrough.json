@@ -1,14 +1,14 @@
 {
-  "date": "2026-12-27T23:56:44.765Z",
+  "date": "2026-12-28T01:52:42.895Z",
   "clients": 4,
-  "seconds": 254,
+  "seconds": 261,
   "reconnected": true,
   "missionForAll": true,
   "chosenUpgrades": [
+    9,
     6,
-    9,
-    9,
-    9
+    7,
+    10
   ],
   "errors": []
 }

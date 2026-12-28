@@ -47,7 +47,7 @@
 | ST09 | PASS | Compra, gasto, uma reanimação e derrota na segunda queda |
 | ST10 | PASS | 16 direções com esquiva nos sete mapas. GLBs idênticos byte a byte; só o manifesto mudou |
 | ST11 | PASS | [Matriz](matrix.md), com limites declarados |
-| ST12 | PARCIAL | Faltam GPU física e pessoas; soak descrito abaixo |
+| ST12 | PARCIAL | Soak de 90 min concluído; faltam GPU física e pessoas |
 
 ## Comandos
 
@@ -66,7 +66,9 @@
 
 ## Soak
 
-Em andamento no momento deste commit: 90 minutos de sessões seguidas com quatro clientes por protocolo, sem renderização, contra o mesmo processo da API.
+**90,9 minutos, 88 rodadas, 176 sessões completas, zero falhas.** Quatro clientes ativos por protocolo, sem renderização, contra o mesmo processo da API, no commit `e2004e9`. Memória entre 212 e 223 MB, simulação entre 59,5 e 61,6 ticks por segundo, 136 s de CPU no total. São robôs, não pessoas, e não há navegador nem GPU nesta medição. Dados em [coop4-soak.json](coop4-soak.json).
+
+Uma tentativa anterior foi descartada aos 12 minutos: a API estava em modo de desenvolvimento e reiniciou quando um arquivo foi editado.
 
 ## Evidência visual
 

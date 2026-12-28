@@ -1,58 +1,75 @@
 {
  "kind": "4 clientes por protocolo (sem renderização)",
  "targetMinutes": 90,
- "elapsedMinutes": 12.2,
- "rounds": 12,
- "failures": 1,
+ "elapsedMinutes": 90.9,
+ "rounds": 88,
+ "failures": 0,
  "samples": [
   {
    "at": 0,
    "exitCode": 0,
+   "rssMb": 214,
+   "cpuSeconds": 3,
+   "ticksPerSecond": [
+    60.8,
+    60.4
+   ]
+  },
+  {
+   "at": 62,
+   "exitCode": 0,
+   "rssMb": 205,
+   "cpuSeconds": 5,
    "ticksPerSecond": [
     60.5,
     61.2
    ]
   },
   {
-   "at": 62,
-   "exitCode": 0,
-   "ticksPerSecond": [
-    60.5,
-    60.9
-   ]
-  },
-  {
    "at": 124,
    "exitCode": 0,
-   "ticksPerSecond": [
-    61.1,
-    60.2
-   ]
-  },
-  {
-   "at": 186,
-   "exitCode": 1,
-   "error": "Error: socket qa_my6igl9h_3"
-  },
-  {
-   "at": 248,
-   "exitCode": 0,
+   "rssMb": 205,
+   "cpuSeconds": 7,
    "ticksPerSecond": [
     60.3,
     60.9
    ]
   },
   {
-   "at": 310,
+   "at": 186,
    "exitCode": 0,
+   "rssMb": 206,
+   "cpuSeconds": 9,
    "ticksPerSecond": [
     60.5,
-    61.2
+    60.4
+   ]
+  },
+  {
+   "at": 248,
+   "exitCode": 0,
+   "rssMb": 210,
+   "cpuSeconds": 10,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 310,
+   "exitCode": 0,
+   "rssMb": 211,
+   "cpuSeconds": 12,
+   "ticksPerSecond": [
+    60.5,
+    60.9
    ]
   },
   {
    "at": 372,
    "exitCode": 0,
+   "rssMb": 211,
+   "cpuSeconds": 13,
    "ticksPerSecond": [
     60.5,
     60.9
@@ -61,14 +78,18 @@
   {
    "at": 434,
    "exitCode": 0,
+   "rssMb": 212,
+   "cpuSeconds": 14,
    "ticksPerSecond": [
-    60.5,
-    60.9
+    60.8,
+    60.7
    ]
   },
   {
    "at": 496,
    "exitCode": 0,
+   "rssMb": 212,
+   "cpuSeconds": 16,
    "ticksPerSecond": [
     60.5,
     60.9
@@ -77,25 +98,791 @@
   {
    "at": 558,
    "exitCode": 0,
+   "rssMb": 213,
+   "cpuSeconds": 17,
+   "ticksPerSecond": [
+    60.5,
+    60.7
+   ]
+  },
+  {
+   "at": 620,
+   "exitCode": 0,
+   "rssMb": 213,
+   "cpuSeconds": 19,
+   "ticksPerSecond": [
+    60.3,
+    60.9
+   ]
+  },
+  {
+   "at": 682,
+   "exitCode": 0,
+   "rssMb": 214,
+   "cpuSeconds": 20,
+   "ticksPerSecond": [
+    60.3,
+    60.7
+   ]
+  },
+  {
+   "at": 744,
+   "exitCode": 0,
+   "rssMb": 215,
+   "cpuSeconds": 22,
+   "ticksPerSecond": [
+    60.3,
+    60.9
+   ]
+  },
+  {
+   "at": 806,
+   "exitCode": 0,
+   "rssMb": 215,
+   "cpuSeconds": 23,
+   "ticksPerSecond": [
+    60,
+    60.9
+   ]
+  },
+  {
+   "at": 868,
+   "exitCode": 0,
+   "rssMb": 216,
+   "cpuSeconds": 25,
    "ticksPerSecond": [
     60.5,
     60.9
    ]
   },
   {
-   "at": 620,
+   "at": 930,
    "exitCode": 0,
+   "rssMb": 217,
+   "cpuSeconds": 26,
+   "ticksPerSecond": [
+    60.3,
+    60.9
+   ]
+  },
+  {
+   "at": 992,
+   "exitCode": 0,
+   "rssMb": 217,
+   "cpuSeconds": 28,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 1054,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 29,
+   "ticksPerSecond": [
+    60.3,
+    60.6
+   ]
+  },
+  {
+   "at": 1116,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 31,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 1178,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 32,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 1240,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 34,
+   "ticksPerSecond": [
+    60,
+    60.9
+   ]
+  },
+  {
+   "at": 1302,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 35,
+   "ticksPerSecond": [
+    60.8,
+    61.1
+   ]
+  },
+  {
+   "at": 1364,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 37,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 1426,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 38,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 1488,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 39,
+   "ticksPerSecond": [
+    60,
+    61.1
+   ]
+  },
+  {
+   "at": 1550,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 41,
+   "ticksPerSecond": [
+    60.3,
+    60.9
+   ]
+  },
+  {
+   "at": 1612,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 42,
+   "ticksPerSecond": [
+    60.5,
+    61.2
+   ]
+  },
+  {
+   "at": 1674,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 44,
+   "ticksPerSecond": [
+    60.5,
+    60.2
+   ]
+  },
+  {
+   "at": 1736,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 45,
+   "ticksPerSecond": [
+    60.3,
+    61.1
+   ]
+  },
+  {
+   "at": 1798,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 47,
+   "ticksPerSecond": [
+    60,
+    61.1
+   ]
+  },
+  {
+   "at": 1860,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 49,
+   "ticksPerSecond": [
+    60.3,
+    60.7
+   ]
+  },
+  {
+   "at": 1922,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 50,
+   "ticksPerSecond": [
+    60.8,
+    60.7
+   ]
+  },
+  {
+   "at": 1984,
+   "exitCode": 0,
+   "rssMb": 219,
+   "cpuSeconds": 52,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 2046,
+   "exitCode": 0,
+   "rssMb": 219,
+   "cpuSeconds": 54,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 2108,
+   "exitCode": 0,
+   "rssMb": 219,
+   "cpuSeconds": 55,
+   "ticksPerSecond": [
+    60.3,
+    60.4
+   ]
+  },
+  {
+   "at": 2170,
+   "exitCode": 0,
+   "rssMb": 219,
+   "cpuSeconds": 57,
+   "ticksPerSecond": [
+    60.3,
+    60.6
+   ]
+  },
+  {
+   "at": 2232,
+   "exitCode": 0,
+   "rssMb": 219,
+   "cpuSeconds": 59,
+   "ticksPerSecond": [
+    60.3,
+    60.9
+   ]
+  },
+  {
+   "at": 2294,
+   "exitCode": 0,
+   "rssMb": 219,
+   "cpuSeconds": 60,
+   "ticksPerSecond": [
+    60.3,
+    61.4
+   ]
+  },
+  {
+   "at": 2356,
+   "exitCode": 0,
+   "rssMb": 219,
+   "cpuSeconds": 62,
+   "ticksPerSecond": [
+    60.5,
+    60.2
+   ]
+  },
+  {
+   "at": 2418,
+   "exitCode": 0,
+   "rssMb": 219,
+   "cpuSeconds": 64,
+   "ticksPerSecond": [
+    60.5,
+    61.1
+   ]
+  },
+  {
+   "at": 2480,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 66,
    "ticksPerSecond": [
     60.5,
     60.6
    ]
   },
   {
-   "at": 682,
+   "at": 2542,
    "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 68,
    "ticksPerSecond": [
     60.3,
     61.6
+   ]
+  },
+  {
+   "at": 2604,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 69,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 2666,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 71,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 2728,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 73,
+   "ticksPerSecond": [
+    60.8,
+    60.4
+   ]
+  },
+  {
+   "at": 2790,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 74,
+   "ticksPerSecond": [
+    61.6,
+    61.2
+   ]
+  },
+  {
+   "at": 2852,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 76,
+   "ticksPerSecond": [
+    59.5,
+    60.9
+   ]
+  },
+  {
+   "at": 2914,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 78,
+   "ticksPerSecond": [
+    60,
+    60.9
+   ]
+  },
+  {
+   "at": 2976,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 79,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 3038,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 81,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 3100,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 82,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 3162,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 84,
+   "ticksPerSecond": [
+    60.3,
+    61.2
+   ]
+  },
+  {
+   "at": 3224,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 85,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 3286,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 87,
+   "ticksPerSecond": [
+    60.8,
+    61.2
+   ]
+  },
+  {
+   "at": 3348,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 88,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 3410,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 89,
+   "ticksPerSecond": [
+    60.3,
+    60.9
+   ]
+  },
+  {
+   "at": 3472,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 91,
+   "ticksPerSecond": [
+    60.8,
+    61.3
+   ]
+  },
+  {
+   "at": 3534,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 92,
+   "ticksPerSecond": [
+    60.8,
+    60
+   ]
+  },
+  {
+   "at": 3596,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 94,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 3658,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 95,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 3720,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 97,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 3782,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 98,
+   "ticksPerSecond": [
+    60.3,
+    60.4
+   ]
+  },
+  {
+   "at": 3844,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 100,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 3906,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 101,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 3968,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 102,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 4030,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 104,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 4092,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 105,
+   "ticksPerSecond": [
+    60.5,
+    60.4
+   ]
+  },
+  {
+   "at": 4154,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 106,
+   "ticksPerSecond": [
+    61.4,
+    60.9
+   ]
+  },
+  {
+   "at": 4216,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 108,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 4278,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 109,
+   "ticksPerSecond": [
+    60.5,
+    61.2
+   ]
+  },
+  {
+   "at": 4340,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 110,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 4402,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 112,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 4464,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 113,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 4526,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 114,
+   "ticksPerSecond": [
+    60.5,
+    61.1
+   ]
+  },
+  {
+   "at": 4588,
+   "exitCode": 0,
+   "rssMb": 220,
+   "cpuSeconds": 116,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 4650,
+   "exitCode": 0,
+   "rssMb": 222,
+   "cpuSeconds": 118,
+   "ticksPerSecond": [
+    60.8,
+    60.9
+   ]
+  },
+  {
+   "at": 4712,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 120,
+   "ticksPerSecond": [
+    60.8,
+    61.1
+   ]
+  },
+  {
+   "at": 4774,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 121,
+   "ticksPerSecond": [
+    61.1,
+    60.9
+   ]
+  },
+  {
+   "at": 4836,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 122,
+   "ticksPerSecond": [
+    60.8,
+    61.2
+   ]
+  },
+  {
+   "at": 4898,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 124,
+   "ticksPerSecond": [
+    61.1,
+    60.9
+   ]
+  },
+  {
+   "at": 4960,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 125,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 5022,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 127,
+   "ticksPerSecond": [
+    59.7,
+    60.4
+   ]
+  },
+  {
+   "at": 5084,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 128,
+   "ticksPerSecond": [
+    61.1,
+    60.6
+   ]
+  },
+  {
+   "at": 5146,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 130,
+   "ticksPerSecond": [
+    60,
+    60.9
+   ]
+  },
+  {
+   "at": 5208,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 131,
+   "ticksPerSecond": [
+    61.4,
+    61.1
+   ]
+  },
+  {
+   "at": 5270,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 133,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 5332,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 134,
+   "ticksPerSecond": [
+    60.3,
+    60.6
+   ]
+  },
+  {
+   "at": 5394,
+   "exitCode": 0,
+   "rssMb": 223,
+   "cpuSeconds": 136,
+   "ticksPerSecond": [
+    60,
+    60.9
    ]
   }
  ]

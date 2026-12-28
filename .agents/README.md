@@ -7,6 +7,7 @@ Os prompts principais, auxiliares e contratos estão no [índice de prompts](../
 - [Apoio e movimento](rules/world-grounding-and-movement.md)
 - [Sprites e animação](rules/sprite-anchors-and-animation.md)
 - [Mundo e colisões](rules/world-assets-and-collisions.md)
+- [Combate, captura e selvagens](rules/combat-capture-and-foes.md)
 - [Progresso, missões e economia](rules/progress-missions-and-economy.md)
 - [Efeitos, captura e evolução](rules/vfx-capture-and-evolution.md)
 - [Interface](rules/game-ui-ux-and-visual-identity.md)
