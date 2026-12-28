@@ -21,6 +21,9 @@ test("dois clientes entram em uma sessão autoritativa", async ({ browser }) => 
         page.getByRole("button", { name: "Criar sala" }),
       ).toBeVisible();
     }
+    // O anfitrião escolhe outra região; os dois clientes precisam carregar esse mapa.
+    await p.getByLabel("Região").selectOption("coast");
+    await expect(p.getByLabel("Região").locator('option[value="caldera"]')).toBeDisabled();
     await p.getByRole("button", { name: "Criar sala" }).click();
     await expect(p.getByText(/Sala [A-F0-9]{10}/)).toBeVisible();
     const code = (await p.getByText(/Sala [A-F0-9]{10}/).innerText()).split(
@@ -35,7 +38,10 @@ test("dois clientes entram em uma sessão autoritativa", async ({ browser }) => 
     await expect(p.getByText("Online", { exact: false }).first()).toBeVisible();
     await p.getByRole("button", { name: "Iniciar sessão" }).click();
     for (const page of [p, q])
-      await expect(page.getByText("Pesquisa na floresta")).toBeVisible();
+    {
+      await expect(page.getByText("Pesquisa na enseada")).toBeVisible();
+      await expect(page.locator('canvas[data-world-ready="coast"]')).toBeVisible();
+    }
     await p.keyboard.down("KeyW");
     await q.keyboard.down("KeyD");
     await p.waitForTimeout(500);

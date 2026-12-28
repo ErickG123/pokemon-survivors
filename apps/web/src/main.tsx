@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { WorldRenderer } from "../../../packages/renderer/src/index";
 import {
+  createExpedition,
   createRun,
-  createMode,
   step,
   FixedClock,
   nextWaypoint,
@@ -21,7 +21,11 @@ import {
 import {
   newProfile,
   consolidate,
+  depart,
+  equippedMove,
+  gainsOf,
   validateProfile,
+  type Gains,
   type Profile,
 } from "../../../packages/contracts/src/index";
 import { loadProfile, saveProfile } from "./storage";
@@ -36,9 +40,8 @@ import "./style.css";
 import { useOnline } from "./online";
 import { OnlinePanel } from "./OnlinePanel";
 import { normalEncounters } from "../../../packages/game-content/src/encounters";
-import { campaignMissions } from "../../../packages/game-content/src/campaign";
 import { CombatOverlay } from "./combat-overlay";
-import { places } from "./ui-text";
+import { placeOf, places } from "./ui-text";
 import { MapDialog, PauseDialog, ResultScreen, UpgradeDialog } from "./components/GameDialogs";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { CollectionPanel } from "./components/CollectionPanel";
@@ -114,7 +117,12 @@ function App() {
     once.current.clear();
     mouseDown.current = false;
   };
+  const gains = useRef<Gains | undefined>(undefined);
   const audioTick = useRef(-1);
+  const starting = useRef(false);
+  /** Sessão remota cujo cenário já foi pedido. */
+  const remoteScene = useRef("");
+  const offerPick = useRef<{ offer: number; upgrade: number } | null>(null);
   const remote = useRef(false),
     lastSent = useRef(0);
   const profileRef = useRef<Profile>(newProfile());
@@ -170,53 +178,93 @@ function App() {
     setFrame((f) => f + 1);
   };
   const start = async () => {
+    // Dois cliques não podem gastar a mochila duas vezes.
+    if (starting.current) return;
+    starting.current = true;
     unlockAudio();
     audioTick.current = -1;
     remote.current = false;
     const w = worlds[region];
     setReady(false);
     try {
-      const team = profileRef.current.team.map((id) =>
-        profileRef.current.trained.includes(id) ? evolution[id] || id : id,
-      );
+      const p = profileRef.current;
+      const team = p.team.map((id) => (p.trained.includes(id) ? evolution[id] || id : id));
       await renderer.current!.load(files[region], w, castOf(region, team));
-      run.current =
-        mode === "expedition"
-          ? createRun(w, team, contract)
-          : createMode(w, team, mode);
-      run.current.missionId = selectedMissionId;
-      const inv = profileRef.current.inventory || {};
-      if (inv.capture_orb_plus) run.current.balls += inv.capture_orb_plus * 2;
-      if (inv.field_kit) {
-        for (const a of run.current.actors) {
-          if (a.team === "party") {
-            a.maxHp += inv.field_kit * 15;
-            a.hp += inv.field_kit * 15;
-          }
-        }
-      }
+      const { progress, supplies } = depart(p, mode);
+      run.current = createExpedition(w, {
+        team,
+        mode,
+        contract,
+        missionId: selectedMissionId,
+        flags: p.campaignFlags,
+        moves: p.team.map((id) => equippedMove(p, id)),
+        supplies: [supplies],
+      });
+      // Só depois de a expedição existir: falha de carregamento não custa suprimento.
+      updateProfile(progress);
       tutorialStep.current = 0;
       aim.current = { ...w.objective };
       navigate("game");
     } catch (e) {
-      setError("Falha ao carregar região: " + String(e));
+      setError("Falha ao iniciar: " + String((e as Error).message || e));
     } finally {
+      starting.current = false;
       setReady(true);
     }
   };
+  /** Fecha a expedição local. O treino não altera o perfil. */
+  const conclude = (r: Run) => {
+    const before = profileRef.current;
+    knownBefore.current = before.collection;
+    gains.current = undefined;
+    if (r.mode !== "training") {
+      const after = consolidate(before, r.result!, r.lootSatchel);
+      gains.current = gainsOf(before, after);
+      updateProfile(after);
+    }
+    navigate("result");
+  };
   const online = useOnline(
     (r) => {
-      remote.current = true;
       run.current = r;
-      if (screenRef.current !== "game") navigate("game");
+      if (remoteScene.current === r.id) return;
+      remoteScene.current = r.id;
+      const place = placeOf(r.world),
+        index = places.indexOf(place);
+      if (worlds[index].worldVersion !== r.world.worldVersion) {
+        online.close();
+        setError("O servidor usa outra versão deste mapa. Atualize a página para entrar na sessão.");
+        return;
+      }
+      setReady(false);
+      audioTick.current = -1;
+      const crew = r.actors.filter((a) => a.team === "party").map((a) => a.species);
+      renderer.current!
+        .load(place.file, r.world, castOf(index, crew))
+        .then(() => {
+          // A sessão pode ter terminado enquanto o cenário carregava.
+          if (remoteScene.current !== r.id) return;
+          remote.current = true;
+          navigate("game");
+        })
+        .catch((e) => {
+          remoteScene.current = "";
+          online.close();
+          setError("Falha ao carregar região: " + String(e));
+        })
+        .finally(() => setReady(true));
     },
-    (result) => {
+    (result, earned, loot) => {
+      knownBefore.current = online.account?.progress.collection || [];
+      gains.current = earned;
       if (run.current) {
         run.current.result = result;
         run.current.phase = "result";
+        run.current.lootSatchel = loot;
       }
-      navigate("result");
+      remoteScene.current = "";
       remote.current = false;
+      navigate("result");
     },
   );
   useEffect(() => {
@@ -353,6 +401,14 @@ function App() {
         return;
       }
       if (pausedRef.current || mapRef.current) return;
+      // Em cooperação a oferta não para a luta: 2, 3 e 4 escolhem sem tomar a tecla da técnica.
+      const live = remote.current ? run.current : null,
+        open = live?.actors.filter((a) => a.team === "party")[live.active]?.offers?.[0],
+        pick = ["Digit2", "Digit3", "Digit4"].indexOf(e.code);
+      if (open && pick >= 0 && open.options[pick] && !e.repeat) {
+        offerPick.current = { offer: open.id, upgrade: pick };
+        return;
+      }
       keys.current.add(e.code);
       if (!e.repeat) once.current.add(e.code);
     };
@@ -427,7 +483,9 @@ function App() {
               dodge: one.has(bind.dodge),
               interact: one.has(bind.interact),
               capture: one.has(bind.capture),
+              ...offerPick.current,
             });
+            offerPick.current = null;
             one.clear();
             lastSent.current = now;
           }
@@ -459,18 +517,7 @@ function App() {
           if (e.tick > audioTick.current)
             sound(e.kind, profileRef.current.settings.volume);
         audioTick.current = r.tick;
-        if (r.result && !remote.current) {
-          if (r.mode !== "training") {
-            knownBefore.current = profileRef.current.collection;
-            const mission = r.missionId
-              ? campaignMissions.find((m) => m.id === r.missionId)
-              : undefined;
-            updateProfile(
-              consolidate(profileRef.current, r.result, mission, r.lootSatchel),
-            );
-          }
-          navigate("result");
-        }
+        if (r.result && !remote.current) conclude(r);
       }
       if (screenRef.current === "lab" && labRun.current) {
         const l = labRun.current;
@@ -702,6 +749,9 @@ function App() {
               else if (action === "swap") once.current.add(bind.next);
               else once.current.add(bind[action]);
             }}
+            onChooseOffer={(offer, upgrade) => {
+              offerPick.current = { offer, upgrade };
+            }}
           />
           {mapOpen && !r.choices && <MapDialog run={r} onClose={() => setMapOpen(false)} />}
           {r.phase === "extracting" && (
@@ -729,21 +779,20 @@ function App() {
                 if (remote.current) {
                   online.close();
                   remote.current = false;
+                  remoteScene.current = "";
                   run.current = null;
                   navigate("online");
                   return;
                 }
                 finish(r, "abandon");
-                knownBefore.current = profileRef.current.collection;
-                updateProfile(consolidate(profileRef.current, r.result!));
-                navigate("result");
+                conclude(r);
               }}
             />
           )}
         </>
       )}
       {screen === "result" && r?.result && (
-        <ResultScreen run={r} known={knownBefore.current} onBack={() => navigate("hub")} />
+        <ResultScreen run={r} known={knownBefore.current} gains={gains.current} onBack={() => navigate(r.coop ? "online" : "hub")} />
       )}
       {screen === "lab" && (
         <button className="labToggle" onClick={() => setLabOverlay((v) => !v)}>

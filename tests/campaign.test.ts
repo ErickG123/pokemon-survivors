@@ -19,7 +19,8 @@ import {
   newProfile,
   validateProfile,
   consolidate,
-  purchaseItem,
+  applyAction,
+  Rejected,
   completeLesson,
   type RunResult,
 } from "../packages/contracts/src/index";
@@ -56,8 +57,9 @@ describe("V2/V3 — Mundo, Campanha, Economia, Lições e Manual", () => {
       defeated: 1,
       seed: 12345,
       contract: "research",
+      missionId: mission.id,
     };
-    const afterDefeat = consolidate(base, defeat, mission);
+    const afterDefeat = consolidate(base, defeat);
     expect(afterDefeat.campaignFlags).toEqual([]);
     expect(afterDefeat.completedMissions).toEqual([]);
 
@@ -68,11 +70,11 @@ describe("V2/V3 — Mundo, Campanha, Economia, Lições e Manual", () => {
       credits: 24,
       research: 30,
     };
-    const afterWin = consolidate(afterDefeat, win, mission);
+    const afterWin = consolidate(afterDefeat, win);
     expect(afterWin.campaignFlags).toContain("ch1_cleared");
     expect(afterWin.completedMissions).toContain("m1-base-sinal");
     expect(afterWin.credits).toBe(24 + mission.bonusCredits);
-    expect(consolidate(afterWin, win, mission)).toBe(afterWin);
+    expect(consolidate(afterWin, win)).toBe(afterWin);
   });
 
   it("protege carteira e limite de estoque nas compras e migra perfil V1 antigo", () => {
@@ -92,14 +94,12 @@ describe("V2/V3 — Mundo, Campanha, Economia, Lições e Manual", () => {
     expect(migrated.inventory).toEqual({});
 
     const item = shopCatalog[0];
-    const bought = purchaseItem(migrated, item.id, item.cost, item.maxStack);
+    const bought = applyAction(migrated, { type: "buy", item: item.id });
     expect(bought.credits).toBe(40 - item.cost);
     expect(bought.inventory[item.id]).toBe(1);
-    // Insufficient credits
-    const bought2 = purchaseItem(bought, item.id, item.cost, item.maxStack);
+    const bought2 = applyAction(bought, { type: "buy", item: item.id });
     expect(bought2.credits).toBe(40 - item.cost * 2);
-    const blocked = purchaseItem(bought2, item.id, item.cost, item.maxStack);
-    expect(blocked).toBe(bought2);
+    expect(() => applyAction(bought2, { type: "buy", item: item.id })).toThrow(Rejected);
   });
 
   it("possui 12 lições idempotentes e manual offline com filtro de spoilers", () => {

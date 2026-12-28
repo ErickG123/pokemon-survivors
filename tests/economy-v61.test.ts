@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   consolidate,
   newProfile,
-  purchaseItem,
-  sellItem,
+  applyAction,
+  type Action,
   type RunResult,
 } from "../packages/contracts/src/index";
 import { createRun, step, type World } from "../packages/game-core/src/index";
@@ -13,38 +13,25 @@ const world = worldData as unknown as World;
 const idle = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 } };
 
 describe("V6.1 (P120) — Economia, Bolsa, Drops, Loja e Conquistas", () => {
-  it("purchaseItem valida créditos, custo negativo e limite de stack", () => {
+  const attempt = (p: ReturnType<typeof newProfile>, a: Action) => () => applyAction(p, a);
+
+  it("compra valida créditos, quantidade e limite de estoque", () => {
     let p = { ...newProfile(), credits: 50 };
-    p = purchaseItem(p, "capture_orb_plus", -10, 5);
-    expect(p.credits).toBe(50);
-
-    p = purchaseItem(p, "capture_orb_plus", 25, 1);
+    for (const quantity of [0, -1, 1.5, Number.NaN, Infinity]) expect(attempt(p, { type: "buy", item: "field_kit", quantity })).toThrow("Quantidade inválida");
+    p = applyAction(p, { type: "buy", item: "field_kit" });
     expect(p.credits).toBe(25);
-    expect(p.inventory.capture_orb_plus).toBe(1);
-
-    // At maxStack=1, buying again must be a no-op
-    const blockedMax = purchaseItem(p, "capture_orb_plus", 25, 1);
-    expect(blockedMax.credits).toBe(25);
-    expect(blockedMax.inventory.capture_orb_plus).toBe(1);
-
-    // Insufficient credits
-    const poor = purchaseItem({ ...p, credits: 10 }, "field_kit", 40, 5);
-    expect(poor.credits).toBe(10);
-    expect(poor.inventory.field_kit).toBeUndefined();
+    expect(p.inventory.field_kit).toBe(1);
+    expect(attempt({ ...p, credits: 10 }, { type: "buy", item: "field_kit" })).toThrow("Créditos insuficientes");
+    expect(attempt({ ...p, credits: 999, inventory: { field_kit: 99 } }, { type: "buy", item: "field_kit" })).toThrow("Estoque cheio");
   });
 
-  it("sellItem protege itens de missão/chave e remove estoque zerado", () => {
-    const p = {
-      ...newProfile(),
-      credits: 20,
-      inventory: { capture_orb_plus: 1, key_observatory: 1, quest_relic: 1 },
-    };
-    expect(sellItem(p, "key_observatory", 10)).toEqual(p);
-    expect(sellItem(p, "quest_relic", 10)).toEqual(p);
-    expect(sellItem(p, "capture_orb_plus", -5)).toEqual(p);
-
-    const sold = sellItem(p, "capture_orb_plus", 12);
-    expect(sold.credits).toBe(32);
+  it("venda recusa itens desconhecidos, serviço e estoque ausente; estoque zerado some", () => {
+    const p = { ...newProfile(), credits: 20, inventory: { capture_orb_plus: 1, key_observatory: 1, clinic_prep: 1 } };
+    expect(attempt(p, { type: "sell", item: "key_observatory" })).toThrow("Item desconhecido");
+    expect(attempt(p, { type: "sell", item: "clinic_prep" })).toThrow("não é revendido");
+    expect(attempt(p, { type: "sell", item: "capture_orb_plus", quantity: 2 })).toThrow("Estoque insuficiente");
+    const sold = applyAction(p, { type: "sell", item: "capture_orb_plus" });
+    expect(sold.credits).toBe(27);
     expect(sold.inventory.capture_orb_plus).toBeUndefined();
   });
 
@@ -62,7 +49,7 @@ describe("V6.1 (P120) — Economia, Bolsa, Drops, Loja e Conquistas", () => {
       seed: 12345,
       contract: "research",
     };
-    const afterDefeat = consolidate(p, defeat, undefined, { field_kit: 3 });
+    const afterDefeat = consolidate(p, defeat, { field_kit: 3 });
     expect(afterDefeat.inventory.field_kit).toBeUndefined();
     expect(afterDefeat.achievements).not.toContain("first_expedition");
 
@@ -74,14 +61,7 @@ describe("V6.1 (P120) — Economia, Bolsa, Drops, Loja e Conquistas", () => {
     };
     const afterWin = consolidate(
       afterDefeat,
-      win,
-      {
-        id: "ch1",
-        grantFlag: "ch1_cleared",
-        bonusCredits: 30,
-        bonusResearch: 15,
-        regionId: "forest-01",
-      },
+      { ...win, missionId: "m1-base-sinal" },
       { field_kit: 2 },
     );
     expect(afterWin.inventory.field_kit).toBe(2);
@@ -90,7 +70,7 @@ describe("V6.1 (P120) — Economia, Bolsa, Drops, Loja e Conquistas", () => {
     expect(afterWin.achievements).toContain("campaign_ch1");
 
     // Replay same run id must not duplicate credits, loot, or history
-    const replayed = consolidate(afterWin, win, undefined, { field_kit: 2 });
+    const replayed = consolidate(afterWin, { ...win, missionId: "m1-base-sinal" }, { field_kit: 2 });
     expect(replayed.credits).toBe(afterWin.credits);
     expect(replayed.inventory.field_kit).toBe(2);
     expect(replayed.history).toHaveLength(afterWin.history.length);

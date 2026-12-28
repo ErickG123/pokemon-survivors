@@ -1,4 +1,6 @@
 import { catalog, technique } from "../../game-content/src/index";
+import { passiveOf } from "../../game-content/src/passives";
+import { moveActor } from "./movement";
 import { getAttackProfile } from "../../game-content/src/progression-v6";
 import {
   distance,
@@ -69,7 +71,11 @@ export function hit(
     category === "special"
       ? defender?.stats["special-defense"] || 50
       : defender?.stats.defense || 50;
-  const scaled = power * (0.55 + atk / (atk + def + 25));
+  // Passivas valem para a equipe: primeiro o ataque, depois a defesa, e o arredondamento uma vez só no fim.
+  const mine = a.team === "party" ? passiveOf(a.species) : undefined,
+    theirs = b.team === "party" ? passiveOf(b.species) : undefined;
+  const passive = (mine?.fury && a.hp <= a.maxHp / 2 ? mine.fury : 1) * (theirs?.taken ?? 1);
+  const scaled = power * (0.55 + atk / (atk + def + 25)) * passive;
   const damage = mult === 0 ? 0 : Math.max(1, Math.round(scaled * mult));
   b.hp = Math.max(0, b.hp - damage);
   b.state = b.hp ? "hurt" : "down";
@@ -83,6 +89,14 @@ export function hit(
     type,
     mult,
   });
+  const spare = b.breath ? b : r;
+  if (!b.hp && b.team === "party" && spare.breath) {
+    spare.breath--;
+    b.hp = Math.round(b.maxHp * 0.4);
+    b.state = "hurt";
+    b.invulnerable = 1.5;
+    emit(r, { kind: "revive", to: b.id, amount: b.hp, at: { x: b.x, z: b.z } });
+  }
   if (!b.hp && b.team === "wild") {
     r.defeated++;
     r.xp += 12;
@@ -104,8 +118,29 @@ export function hit(
   }
 }
 
+/** Empurra ou avança em passos curtos, respeitando colisão e água. */
+const shove = (r: Run, a: Actor, dir: Point, meters: number) =>
+  moveActor(r.world, a, { x: dir.x * meters * 60, z: dir.z * meters * 60 }, 1 / 60);
+
+export const powerOf = (r: Run, a: Actor) => r.power + (a.power || 0);
+export const rangeBonusOf = (r: Run, a: Actor) => Math.min(4, (r.rangeBonus || 0) + (a.rangeBonus || 0));
+export const speedOf = (r: Run, a: Actor, base: number) =>
+  (base + (r.speedBonus || 0) + (a.speedBonus || 0)) * (passiveOf(a.species).speed || 1);
+
+/** Recarga e alcance da técnica equipada, já com a passiva. Mesmos números para o núcleo e para o HUD. */
+export function techniqueOf(a: Pick<Actor, "species" | "move">) {
+  const move = technique(a.species, a.move),
+    p = passiveOf(a.species);
+  return {
+    ...move,
+    cooldown: move.cooldown * (p.recharge?.type === move.type ? p.recharge.factor : 1),
+    range: move.range + (p.reach?.type === move.type ? p.reach.meters : 0),
+  };
+}
+
 export function strike(r: Run, a: Actor, aim: Point, skill: boolean) {
-  const tech = technique(a.species);
+  const tech = techniqueOf(a),
+    passive = passiveOf(a.species);
   const atkProf = getAttackProfile(a.species);
   const dir = unit({ x: aim.x - a.x, z: aim.z - a.z });
   if (!dir.x && !dir.z) return;
@@ -113,14 +148,15 @@ export function strike(r: Run, a: Actor, aim: Point, skill: boolean) {
   a.state = "cast";
   if (skill) a.skillCd = tech.cooldown;
   else a.cooldown = atkProf.basicCooldown;
-  const cappedRangeBonus = Math.min(4, r.rangeBonus || 0);
-  const basicRange = atkProf.basicRange + cappedRangeBonus;
-  const range = skill ? tech.range + cappedRangeBonus : basicRange;
+  const from = { x: a.x, z: a.z };
+  if (skill && tech.dash) shove(r, a, dir, tech.dash);
+  const range = (skill ? tech.range : atkProf.basicRange) + rangeBonusOf(r, a);
   emit(r, {
     kind: "cast",
     from: a.id,
-    at: { x: a.x, z: a.z },
+    at: from,
     type: skill ? tech.type : "normal",
+    ...(skill ? { move: tech.id } : {}),
     toAt: {
       x: a.x + dir.x * range,
       z: a.z + dir.z * range,
@@ -141,29 +177,27 @@ export function strike(r: Run, a: Actor, aim: Point, skill: boolean) {
         ((b.x - a.x) * dir.x + (b.z - a.z) * dir.z) /
         Math.max(0.01, distance(a, b)),
     }))
-    .filter((v) => v.dot > 0.82)
-    .sort((u, v) => u.d - v.d);
-  const selected =
-    skill && tech.type === "grass"
-      ? targets.filter((v) => v.dot > 0.65).slice(0, 3)
-      : targets.slice(0, 1);
-  for (const { b } of selected) {
+    .filter((v) => v.dot >= (skill ? tech.arc : 0.82) - 1e-9 || (skill && !!tech.dash && v.d < 1.2))
+    .sort((u, v) => u.d - v.d)
+    .slice(0, skill ? tech.targets : 1);
+  let landed = false;
+  for (const { b } of targets) {
+    const before = b.hp;
     hit(
       r,
       a,
       b,
-      (skill ? tech.power : atkProf.basicPower) + r.power,
+      (skill ? tech.power : atkProf.basicPower) + powerOf(r, a),
       skill ? tech.type : "normal",
-      skill ? "special" : "physical",
+      skill ? tech.category : "physical",
     );
-    if (skill && b.hp > 0 && random(r) < 0.35) {
-      b.status = 2;
-      b.statusKind =
-        tech.type === "fire"
-          ? "burn"
-          : tech.type === "water"
-            ? "slow"
-            : "poison";
+    if (!skill || b.hp >= before) continue;
+    landed = true;
+    if (b.hp <= 0) continue;
+    if (tech.push && !b.boss) shove(r, b, unit({ x: b.x - a.x, z: b.z - a.z }), tech.push);
+    if (tech.status && random(r) < tech.status.chance) {
+      b.status = tech.status.seconds * (tech.status.kind === "burn" ? passive.burn || 1 : 1);
+      b.statusKind = tech.status.kind;
       b.statusSource = a.id;
       emit(r, {
         kind: "status",
@@ -171,6 +205,17 @@ export function strike(r: Run, a: Actor, aim: Point, skill: boolean) {
         type: b.statusKind,
         at: { x: b.x, z: b.z },
       });
+    }
+  }
+  if (landed && a.team === "party" && passive.mend && r.tick >= (a.mendAt || 0)) {
+    const hurt = r.actors
+      .filter((v) => v.team === "party" && v.hp > 0 && v.hp < v.maxHp)
+      .sort((u, v) => u.hp / u.maxHp - v.hp / v.maxHp)[0];
+    if (hurt) {
+      const amount = Math.min(passive.mend.amount, hurt.maxHp - hurt.hp);
+      hurt.hp += amount;
+      a.mendAt = r.tick + passive.mend.seconds * 60;
+      emit(r, { kind: "mend", from: a.id, to: hurt.id, amount, at: { x: hurt.x, z: hurt.z } });
     }
   }
 }
@@ -234,10 +279,10 @@ export function resolveCapture(r: Run, player: Actor) {
   }
 }
 
-export function offer(r: Run): Upgrade[] {
+export function offer(r: Run, taken = r.upgrades): Upgrade[] {
   const pool: Upgrade[] = (
     ["power", "heal", "range", "speed"] as Upgrade[]
-  ).filter((k) => (r.upgrades?.[k] || 0) < 5);
+  ).filter((k) => (taken?.[k] || 0) < 5);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(random(r) * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];

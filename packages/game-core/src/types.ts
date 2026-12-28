@@ -1,5 +1,5 @@
 import type { Deck, SupportSurface, TerrainField } from "./grounding";
-import type { RunResult } from "../../contracts/src/index";
+import type { RunResult, Supplies } from "../../contracts/src/progress";
 import type { Rarity } from "../../game-content/src/encounters";
 
 export type { RunResult };
@@ -36,6 +36,8 @@ export type Command = {
   capture?: boolean;
   swap?: number;
   upgrade?: number;
+  /** Oferta a que `upgrade` responde, em sessão cooperativa. */
+  offer?: number;
 };
 export type Actor = Point & {
   id: number;
@@ -63,6 +65,18 @@ export type Actor = Point & {
   statusSource?: number;
   /** Tick até o qual a criatura está contida na esfera: não age e não sofre dano. */
   containedUntil?: number;
+  /** Técnica equipada, definida na partida. */
+  move?: string;
+  /** Melhorias individuais, usadas em sessão cooperativa. */
+  power?: number;
+  rangeBonus?: number;
+  speedBonus?: number;
+  upgrades?: Partial<Record<Upgrade, number>>;
+  offers?: Offer[];
+  /** Vezes que ainda pode se levantar ao cair (preparo clínico). */
+  breath?: number;
+  /** Tick em que a cura da passiva volta a valer. */
+  mendAt?: number;
 };
 export type Event = {
   tick: number;
@@ -75,7 +89,10 @@ export type Event = {
   toAt?: Point;
   /** Eficácia de tipo aplicada pelo núcleo ao dano deste golpe. */
   mult?: number;
+  /** Técnica usada, em eventos de lançamento. */
+  move?: string;
 };
+export type Offer = { id: number; options: Upgrade[]; until: number };
 export type Upgrade = "power" | "heal" | "range" | "speed";
 export const upgradeLabels: Record<Upgrade, string> = {
   power: "Potência +3",
@@ -92,7 +109,18 @@ export type Mode =
 export type Run = {
   mode?: Mode;
   contentVersion?: number;
-  missionId?: string;
+  /** Definida na partida e copiada para o resultado; nada no jogo a altera depois. */
+  readonly missionId?: string;
+  coop?: boolean;
+  /** Espécies que partiram, antes de evoluir em campo. */
+  crew?: number[];
+  /** O que saiu na mochila. Em sessão cooperativa, um por participante. */
+  supplies?: Supplies[];
+  /** Vezes que a equipe local ainda pode se levantar. */
+  breath?: number;
+  /** Coletas por participante. */
+  lootBy?: Record<number, Record<string, number>>;
+  offerSeq?: number;
   offers?: Upgrade[];
   upgrades?: Partial<Record<Upgrade, number>>;
   rerolls?: number;

@@ -33,3 +33,7 @@ Os pacotes preservam os nomes e a ordem das fases. Os índices dos pacotes defin
 - [Checksums](v6/FIELD-ATLAS-PROMPTS-V6/CHECKSUMS-SHA256.txt)
 
 Os diretórios numerados dentro dos pacotes separam referências, fases e modelos. A P54A segue a P54 e a P64A segue a P64. As expansões V4 e V5 têm gates próprios. Os estados de implementação ficam no [registro de produção](../production/phase-status.md).
+
+## Estabilização V6.2 · ST01–ST12
+
+- [Prompt de estabilização](stabilization/PROMPT-V6.2-ESTABILIZACAO.md)

@@ -23,12 +23,18 @@ export type NpcDefinition = {
   service?: "clinic" | "shop" | "training";
 };
 
+export type SupplyId = "capture_orb_plus" | "field_kit" | "research_tonic" | "clinic_prep";
 export type ShopItem = {
-  id: string;
+  id: SupplyId;
   name: string;
   description: string;
   cost: number;
-  maxStack: number;
+  /** Quanto cabe no estoque da base, venha da loja ou de coleta. */
+  stockMax: number;
+  /** Quanto pode sair em uma expedição. O que sai é gasto na partida. */
+  carryMax: number;
+  /** Serviço da clínica: não é vendido no posto nem revendido. */
+  service?: "clinic";
 };
 
 export type EndgameChallenge = {
@@ -45,25 +51,38 @@ export const shopCatalog: ShopItem[] = [
   {
     id: "capture_orb_plus",
     name: "Esfera de Campo+",
-    description: "Concede +2 esferas de captura extras no início da expedição.",
+    description: "Cada uma levada soma 2 esferas de captura à saída.",
     cost: 15,
-    maxStack: 5,
+    stockMax: 99,
+    carryMax: 5,
   },
   {
     id: "field_kit",
     name: "Kit de Primeiros Socorros",
-    description: "Concede +15 de HP máximo inicial para a equipe na expedição.",
+    description: "Cada um levado soma 15 de vida máxima à equipe na saída.",
     cost: 25,
-    maxStack: 3,
+    stockMax: 99,
+    carryMax: 3,
   },
   {
     id: "research_tonic",
     name: "Tônico de Pesquisa",
-    description: "Concede +20% de pesquisa acumulada ao extrair com sucesso.",
+    description: "Levado na saída, soma 20% à pesquisa se a equipe extrair.",
     cost: 30,
-    maxStack: 3,
+    stockMax: 99,
+    carryMax: 1,
+  },
+  {
+    id: "clinic_prep",
+    name: "Preparo clínico",
+    description: "Na próxima saída, o primeiro da equipe a cair se levanta com 40% da vida.",
+    cost: 10,
+    stockMax: 1,
+    carryMax: 1,
+    service: "clinic",
   },
 ];
+export const supply = (id: string) => shopCatalog.find((i) => i.id === id);
 
 export const npcs: NpcDefinition[] = [
   {
@@ -83,9 +102,9 @@ export const npcs: NpcDefinition[] = [
     name: "Enfermeiro Caio",
     role: "Clínica de Campo",
     regionId: "base-ambar",
-    greeting: "Sua equipe pode descansar aqui entre expedições sem custo adicional.",
+    greeting: "Toda saída já começa com a equipe em plena vida. O que faço aqui é o preparo para o pior momento.",
     lines: [
-      { text: "Mantenha a equipe recuperada antes de enfrentar guardiões de ruína." },
+      { text: "Com o preparo clínico, quem cair primeiro se levanta uma vez." },
     ],
     service: "clinic",
   },
@@ -96,7 +115,7 @@ export const npcs: NpcDefinition[] = [
     regionId: "base-ambar",
     greeting: "Troque créditos de expedição por esferas extras e kits de campo.",
     lines: [
-      { text: "Todos os itens adquiridos são aplicados automaticamente nas próximas expedições." },
+      { text: "Escolha o que levar antes de sair. O que vai na mochila é gasto na partida; o resto fica guardado." },
     ],
     service: "shop",
   },

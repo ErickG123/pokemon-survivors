@@ -1,45 +1,46 @@
-import { spawn } from "node:child_process";
-import { writeFile } from "node:fs/promises";
-
-const targetMinutes = Number(process.env.SOAK_MINUTES || "90");
-const deadline = Date.now() + targetMinutes * 60_000;
-const rounds = [];
-let round = 0;
-
-function runCoop4() {
-  return new Promise((resolve) => {
-    const started = Date.now();
-    const child = spawn("node", ["tools/qa-coop4.mjs"], {
-      stdio: "inherit",
-      shell: false,
-    });
-    child.on("close", (code) => {
-      resolve({
-        round: ++round,
-        exitCode: code ?? 1,
-        durationMs: Date.now() - started,
-        finishedAt: new Date().toISOString(),
-      });
-    });
-  });
-}
-
-while (Date.now() < deadline) {
-  const res = await runCoop4();
-  rounds.push(res);
-  if (res.exitCode !== 0) break;
-}
-
-const report = {
-  targetMinutes,
-  roundsExecuted: rounds.length,
-  allPassed: rounds.length > 0 && rounds.every((r) => r.exitCode === 0),
-  rounds,
+// Soak de cooperação: sessões seguidas de quatro clientes contra o mesmo processo da API, com memória, CPU e ritmo da simulação.
+// Uso: SOAK_MINUTES=90 node tools/qa-coop4-soak.mjs            (clientes por protocolo, sem renderização)
+//      SOAK_BROWSERS=1 SOAK_MINUTES=90 node tools/qa-coop4-soak.mjs   (quatro navegadores; exige GPU)
+import { execFileSync, spawn } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+const minutes = Number(process.env.SOAK_MINUTES || 90),
+  browsers = !!process.env.SOAK_BROWSERS,
+  begin = Date.now(),
+  rounds = [];
+const sample = () => {
+  if (process.platform !== "linux") return null;
+  try {
+    const pid = execFileSync("sh", ["-c", "pgrep -f 'src/server.ts' | while read p; do echo \"$(ps -o rss= -p $p) $p\"; done | sort -n | tail -1"]).toString().trim().split(/\s+/)[1];
+    const [rss, cpu] = execFileSync("ps", ["-o", "rss=,cputimes=", "-p", pid]).toString().trim().split(/\s+/).map(Number);
+    return { rssMb: Math.round(rss / 1024), cpuSeconds: cpu };
+  } catch {
+    return null;
+  }
 };
-
-await writeFile(
-  "docs/qa/v6.1/coop4-soak-report.json",
-  JSON.stringify(report, null, 2),
-);
-
-if (!report.allPassed) process.exit(1);
+const once = () =>
+  new Promise((done) => {
+    const child = browsers ? spawn("node", ["tools/qa-coop-playthrough.mjs", "4"]) : spawn("pnpm", ["-s", "qa:coop:protocol", "4"], { shell: process.platform === "win32" });
+    let tail = "";
+    const keep = (d) => (tail = (tail + d).slice(-1500));
+    child.stdout.on("data", keep);
+    child.stderr.on("data", keep);
+    child.on("close", (code) => done({ code, tail }));
+  });
+await mkdir("docs/qa/stabilization", { recursive: true });
+const save = () => writeFile("docs/qa/stabilization/coop4-soak.json", JSON.stringify({ kind: browsers ? "4 navegadores" : "4 clientes por protocolo (sem renderização)", targetMinutes: minutes, elapsedMinutes: Math.round((Date.now() - begin) / 6000) / 10, rounds: rounds.length, failures: rounds.filter((r) => r.exitCode).length, samples: rounds }, null, 1));
+while (Date.now() - begin < minutes * 60_000) {
+  const t = Date.now(),
+    { code, tail } = await once();
+  const round = { at: Math.round((t - begin) / 1000), exitCode: code, ...sample() };
+  if (!code && !browsers) {
+    const r = JSON.parse(await readFile("docs/qa/coop-protocol-4.json", "utf8"));
+    round.ticksPerSecond = [r.first, r.second].map((s) => Math.round((s.ticks / s.seconds) * 10) / 10);
+  }
+  if (code) round.error = tail.match(/Error: .*/)?.[0]?.slice(0, 300) || "sem mensagem";
+  rounds.push(round);
+  await save();
+  // O cadastro aceita 8 contas por minuto; cada rodada cria cinco.
+  await new Promise((r) => setTimeout(r, Math.max(0, 62_000 - (Date.now() - t))));
+}
+await save();
+process.exit(rounds.some((r) => r.exitCode) ? 1 : 0);

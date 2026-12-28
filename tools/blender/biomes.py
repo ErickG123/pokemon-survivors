@@ -47,6 +47,7 @@ class World:
         self.colliders, self.decks, self.landmarks, self.decals = [], [], [], []
         self.spec = {}
         self.objective = (3.5, -16)
+        self.pedestal = 1.5  # lado da base da relíquia; define também o colisor
         self.make_kit = k_factory
 
     # -- registro ------------------------------------------------------------
@@ -258,6 +259,7 @@ def ruin(w, x, z):
             w.hit(bx, z - 4.6, .55, "ruin")
             k.shade(bx, z - 4.6, .6, rows * .3)
             k.blob(bx, y + rows * .56 - .08, z - 4.55, .46, .1, .34, MOSS, 0, .2)
+    w.pedestal = 1.9
     k.box(x, y - .15, z, 1.9, .36, 1.9, (.55, .55, .52), bevel=.12)
     k.box(x, y + .2, z, 1.25, .34, 1.25, (.66, .65, .58), bevel=.1)
     for sx in (-1, 1):
@@ -368,6 +370,7 @@ def canopy(w):
     k.shade(hx, hz, 3.4, 5.5)
     k.shade(hx, hz, 2.4, .3)
     w.hit(hx, hz, 2.1, "tree")
+    w.pedestal = 1.5
     k.box(ox, t.height(ox, oz) - .1, oz, 1.5, .5, 1.5, (.44, .32, .22), bevel=.14)
     for sx in (-2.4, 2.4):
         k.lamp(ox + sx, oz + 2.2, (.75, 1, .72))
@@ -417,6 +420,7 @@ def autumn(w):
         k.box(q[0], q[1] - .05, q[2], .75, .1, .42, (.58, .42, .26), bevel=.02, tilt=-a)
     w.hit(wx, wz, 1.2, "building")
     w.mark(hx, hz, "watermill")
+    w.pedestal = 1.4
     k.box(ox, t.height(ox, oz) - .1, oz, 1.4, .5, 1.4, (.55, .53, .48), bevel=.12)
     # lavoura e fardos
     def crop(x, z, blend, mid, fine):
@@ -494,6 +498,7 @@ def coast(w):
         pass
     for x, z, yaw, col in ((9.0, 12.8, .5, (.78, .34, .26)), (16.2, 7.6, -.3, (.28, .50, .62)), (17.5, -7.5, .9, (.90, .72, .34))):
         boat(w, x, z, yaw, col)
+    w.pedestal = 1.4
     k.box(ox, t.height(ox, oz) - .1, oz, 1.4, .5, 1.4, (.62, .58, .50), bevel=.12)
     tidepools = [(-26, 2)]
     for x, z in tidepools:
@@ -655,6 +660,7 @@ def base(w):
         k.shade(x, z, .5, .4)
         w.hit(x, z, .45, "building")
     # Torre-farol da pesquisa
+    w.pedestal = 1.7
     k.box(ox, t.height(ox, oz) - .1, oz, 1.7, .5, 1.7, (.62, .60, .55), bevel=.14)
     for sx in (-1, 1):
         k.pillar(ox + sx * 3.0, oz - 1.6, 2.6, .38, (.72, .69, .62), None)
@@ -712,6 +718,7 @@ def caldera(w):
         k.shade(x, z, .8, h * .4)
         k.shade(x, z, .7, .1)
         w.hit(x, z, .72, "ruin")
+    w.pedestal = 1.8
     k.box(ox, t.height(ox, oz) - .1, oz, 1.8, .48, 1.8, ob, bevel=.16)
     w.mark(ox, oz, "obsidian_shrine")
     for sx in (-1, 1):
@@ -816,6 +823,7 @@ def observatory(w):
         k.shade(hx, hz, 3.8 - q * .35, q * 1.2)
     w.mark(hx, hz, "dome")
     # astrolábio e colunata
+    w.pedestal = 1.7
     k.box(ox, t.height(ox, oz) - .1, oz, 1.7, .5, 1.7, (.56, .57, .62), bevel=.14)
     for i in range(10):
         a = i * math.tau / 10 + math.pi / 10

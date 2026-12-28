@@ -1,29 +1,69 @@
 {
-  "date": "2026-12-26T21:42:39.532Z",
+  "date": "2026-12-27T23:23:43.990Z",
   "clients": 2,
-  "seconds": 22,
-  "outcome": "success",
-  "captured": [
-    906
-  ],
-  "reconnected": true,
-  "maxSnapshotBytes": 16879,
-  "concurrentCapture": {
-    "target": 5,
-    "attempts": 2,
-    "captures": 1,
-    "balls": 1,
-    "pending": 1
-  },
-  "sameResult": true,
-  "profiles": [
-    {
-      "credits": 30,
-      "history": 1
+  "maxSnapshotBytes": 19183,
+  "first": {
+    "seed": 12345,
+    "seconds": 21,
+    "ticks": 1302,
+    "balls": 5,
+    "reconnected": true,
+    "concurrentCapture": {
+      "target": 5,
+      "attempts": 2,
+      "captures": 1,
+      "balls": 1,
+      "pending": 1
     },
-    {
-      "credits": 30,
-      "history": 1
-    }
-  ]
+    "picks": [
+      [
+        "heal",
+        "speed"
+      ],
+      [
+        "heal",
+        "range"
+      ]
+    ],
+    "upgrades": [
+      {
+        "heal": 1,
+        "speed": 1
+      },
+      {
+        "heal": 1,
+        "range": 1
+      }
+    ]
+  },
+  "second": {
+    "seed": 12346,
+    "seconds": 28,
+    "ticks": 1692,
+    "balls": 7,
+    "picks": [
+      [
+        "range",
+        "range"
+      ],
+      [
+        "power",
+        "heal"
+      ]
+    ],
+    "upgrades": [
+      {
+        "range": 2
+      },
+      {
+        "power": 1,
+        "heal": 1
+      }
+    ]
+  },
+  "refusedInvalidRequests": 4,
+  "ineligibleGuest": {
+    "flags": [],
+    "credits": 32
+  }
 }

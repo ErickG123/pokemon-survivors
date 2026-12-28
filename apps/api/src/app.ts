@@ -8,6 +8,7 @@ import { authRoutes } from "./modules/auth/presentation/auth.routes";
 import { playersRoutes } from "./modules/players/presentation/players.routes";
 import { rankingsRoutes } from "./modules/rankings/presentation/rankings.routes";
 import { RoomService } from "./modules/multiplayer/application/room.service";
+import { ProgressRepository } from "./modules/players/infrastructure/progress.repository";
 import { multiplayerRoutes } from "./modules/multiplayer/presentation/multiplayer.routes";
 
 export async function buildApp() {
@@ -50,12 +51,16 @@ export async function buildApp() {
   await app.register(rankingsRoutes());
   await app.register(multiplayerRoutes(authService, roomService));
 
+  await new ProgressRepository()
+    .refundOrphans()
+    .catch((err) => app.log.warn({ err }, "Devolução de suprimentos pendentes adiada"));
+
   const gc = setInterval(() => roomService.cleanup(), 30_000);
   gc.unref();
 
   app.addHook("onClose", async () => {
     clearInterval(gc);
-    roomService.shutdown();
+    await roomService.shutdown();
     await pool.end();
   });
 

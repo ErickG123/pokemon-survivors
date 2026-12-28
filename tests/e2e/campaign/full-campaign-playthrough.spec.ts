@@ -24,7 +24,8 @@ test("FULL CAMPAIGN PLAYTHROUGH — perfil novo, base, Cap. 1 completo, extraç�
   await page.getByRole("tab", { name: "Base & Serviços" }).click();
   await page.getByRole("button", { name: "Dra. Helena" }).click();
   await expect(page.getByText(/Coordenadora da Base Âmbar/)).toBeVisible();
-  await page.getByRole("button", { name: /Descansar na Clínica/ }).click();
+  // Sem créditos, a clínica recusa e diz por quê.
+  await expect(page.getByRole("button", { name: /Fazer preparo/ })).toBeDisabled();
 
   // 2. Selecionar Missão Cap. 1 + Equipe + Entrar
   await page.getByRole("tab", { name: "Expedição" }).click();

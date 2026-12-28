@@ -19,7 +19,16 @@ export const credentialsSchema = jsonObject({
 });
 
 export const roomCodeSchema = { type: "string", pattern: "^[A-F0-9]{10}$" };
-export const speciesSchema = { type: "integer", enum: [906, 909, 912] };
+export const speciesSchema = { type: "integer", enum: [906, 909, 912, 930] };
+export const setupSchema = jsonObject(
+  {
+    world: { type: "string", maxLength: 40 },
+    mode: { type: "string", enum: ["expedition", "survivors", "bossrush"] },
+    contract: { type: "string", enum: ["research", "defense"] },
+    missionId: { type: "string", maxLength: 40 },
+  },
+  ["world", "mode", "contract"],
+);
 export const errorResponseSchema = jsonObject({
   error: { type: "string" },
 });

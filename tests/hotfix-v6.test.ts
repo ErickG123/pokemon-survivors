@@ -94,7 +94,7 @@ describe("V6 P90A/B/C — Auto-ataque, Captura, Esquiva, Drops e Conquistas", ()
       seed: 12345,
       contract: "research",
     };
-    const next = consolidate(p, res, undefined, { capture_orb_plus: 2 });
+    const next = consolidate(p, res, { capture_orb_plus: 2 });
     expect(next.inventory.capture_orb_plus).toBe(2);
     expect(next.achievements).toContain("first_expedition");
     expect(next.achievements).toContain("first_capture");

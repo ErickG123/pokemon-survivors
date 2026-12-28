@@ -16,7 +16,7 @@ describe("API — Unidade (Auth Password e RoomService)", () => {
     expect(await verifyPassword("secret-pass-123", "malformed")).toBe(false);
   });
 
-  it("gerencia ciclo de vida da sala cooperativa com invariantes", () => {
+  it("gerencia ciclo de vida da sala cooperativa com invariantes", async () => {
     const svc = new RoomService(new ExpeditionsRepository());
     const room = svc.createRoom("user-1", 906, true);
     expect(room.code).toMatch(/^[A-F0-9]{10}$/);
@@ -33,13 +33,13 @@ describe("API — Unidade (Auth Password e RoomService)", () => {
     expect(ready.members[1].ready).toBe(true);
 
     // Cannot start without active sockets & all ready
-    expect(() => svc.startRoom(room.code, "user-1")).toThrow();
+    await expect(svc.startRoom(room.code, "user-1")).rejects.toThrow();
 
     // Host transfer on leave
     svc.leaveRoom(room.code, "user-1");
     expect(svc.listPublicRooms()[0].host).toBe("user-2");
     svc.leaveRoom(room.code, "user-2");
     expect(svc.listPublicRooms()).toHaveLength(0);
-    svc.shutdown();
+    await svc.shutdown();
   });
 });

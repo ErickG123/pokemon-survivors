@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { captureBlocker, captureTarget, CAPTURE_TICKS, type Actor, type Event, type Run } from "../../../../packages/game-core/src/index";
-import { elements, names, technique } from "../../../../packages/game-content/src/index";
+import { captureBlocker, captureTarget, CAPTURE_TICKS, techniqueOf, upgradeLabels, type Actor, type Event, type Run } from "../../../../packages/game-core/src/index";
+import { elements, names } from "../../../../packages/game-content/src/index";
+import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
 import { getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
 import type { Profile } from "../../../../packages/contracts/src/index";
 import { FieldMap } from "../FieldMap";
@@ -17,7 +18,7 @@ const rejections: Record<string, string> = {
 };
 
 /** Avisos curtos. Captura só anuncia o desfecho quando a esfera termina de se mover. */
-function notice(r: Run): { text: string; tone: string; key: string } | undefined {
+function notice(r: Run, me?: number): { text: string; tone: string; key: string } | undefined {
   const reveal = CAPTURE_TICKS - 8;
   const read = (e: Event): [string, string] | undefined => {
     const age = r.tick - e.tick;
@@ -30,6 +31,8 @@ function notice(r: Run): { text: string; tone: string; key: string } | undefined
     if (e.kind === "capture_reject") return [rejections[e.type || ""] || "Captura indisponível", "bad"];
     if (e.kind === "objective") return ["Relíquia registrada · volte ao círculo", "good"];
     if (e.kind === "evolve") return [`Evoluiu para ${names[e.amount || 0] || "nova forma"} nesta expedição`, "good"];
+    if (e.kind === "revive") return ["Preparo clínico: a criatura se levantou", "good"];
+    if (e.kind === "upgrade" && e.to === me) return [`${e.amount ? "Melhoria" : "Tempo esgotado"}: ${upgradeLabels[e.type as keyof typeof upgradeLabels]}`, "good"];
     if (e.kind === "pickup") return [e.type === "field_kit" ? "Kit de Primeiros Socorros coletado" : "Esfera de Campo+ coletada", "good"];
   };
   for (let i = r.events.length - 1; i >= 0; i--) {
@@ -71,11 +74,12 @@ function Slot({ icon, name, hotkey, cd = 0, max = 1, count, tone, state, title, 
 }
 
 export function HudRoot({
-  run: r, party, active, profile, paused, blocked, remote, tutorialStep, mapOpen, setMapOpen, onPause, onDismissTutorial, onToggleAutoAttack, onTriggerAction,
+  run: r, party, active, profile, paused, blocked, remote, tutorialStep, mapOpen, setMapOpen, onPause, onDismissTutorial, onToggleAutoAttack, onTriggerAction, onChooseOffer,
 }: {
   run: Run; party: Actor[]; active?: Actor; profile: Profile; paused: boolean; blocked: boolean; remote: boolean; tutorialStep: number; mapOpen: boolean;
   setMapOpen: (v: boolean) => void; onPause: (v: boolean) => void; onDismissTutorial: () => void; onToggleAutoAttack: () => void;
   onTriggerAction: (action: HudAction) => void;
+  onChooseOffer: (offer: number, index: number) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const bind = profile.settings.bindings,
@@ -91,10 +95,12 @@ export function HudRoot({
     atExit = expedition && ready && gap(r.world.exit) < 3 && r.phase === "active";
   const target = active ? captureTarget(r, active) : undefined,
     capturable = !!target && !captureBlocker(target) && r.balls > 0;
-  const tech = technique(active?.species || 906),
+  const passive = passiveOf(active?.species || 906),
+    offer = remote ? active?.offers?.[0] : undefined,
+    tech = techniqueOf(active || { species: 906 }),
     basic = getAttackProfile(active?.species || 906);
   const xp = Math.min(100, Math.round((r.xp / (r.level * 30)) * 100));
-  const message = notice(r);
+  const message = notice(r, active?.id);
   const hp = active ? active.hp / active.maxHp : 0;
   const hpTone = (v: number) => (v <= 0.3 ? "low" : v <= 0.6 ? "mid" : "");
   const steps = [
@@ -123,6 +129,7 @@ export function HudRoot({
               <div className="xpBar" title={`${r.xp} de ${r.level * 30} XP`}>
                 <i style={{ width: xp + "%" }} />
               </div>
+              <small className="passiveTag" title={passiveText(passive)}>{passive.title}</small>
             </div>
           </div>
         )}
@@ -186,13 +193,25 @@ export function HudRoot({
         </div>
       </aside>
 
+      {offer && (
+        <div className="hud offerCard" role="group" aria-label="Escolha uma melhoria">
+          <strong>Nível {r.level} · escolha uma melhoria <small>{Math.max(0, Math.ceil((offer.until - r.tick) / 60))} s</small></strong>
+          <div>
+            {offer.options.map((o, i) => (
+              <button key={o} type="button" onClick={(e) => { e.currentTarget.blur(); onChooseOffer(offer.id, i); }}><kbd>{i + 2}</kbd> {upgradeLabels[o]}</button>
+            ))}
+          </div>
+          <small>A luta continua. Sem escolha, vale a primeira.</small>
+        </div>
+      )}
+
       {(atRelic || atExit) && (
         <div className="prompt"><kbd>{keyLabel(bind.interact)}</kbd>{atRelic ? "Investigar relíquia" : "Iniciar extração"}</div>
       )}
 
       <div className="hud actionbar" aria-label="Barra de ações">
         <Slot icon="attack" name="Ataque" hotkey="Clique" cd={active?.cooldown} max={basic.basicCooldown} title="Ataque básico na direção do cursor" onUse={() => onTriggerAction("attack")} />
-        <Slot icon={typeIcon(tech.type)} name={tech.name} hotkey={keyLabel(bind.skill)} cd={active?.skillCd} max={tech.cooldown} tone={elements[tech.type]} title={`${tech.name} · ${typeNames[tech.type] || tech.type} · poder ${tech.power} · alcance ${tech.range} m`} onUse={() => onTriggerAction("skill")} />
+        <Slot icon={typeIcon(tech.type)} name={tech.name} hotkey={keyLabel(bind.skill)} cd={active?.skillCd} max={tech.cooldown} tone={elements[tech.type]} title={`${tech.name} · ${typeNames[tech.type] || tech.type} · poder ${tech.power} · alcance ${tech.range} m · ${tech.text}`} onUse={() => onTriggerAction("skill")} />
         <Slot icon="dodge" name="Esquiva" hotkey={keyLabel(bind.dodge)} cd={active?.dodgeCd} max={2} title="Avanço curto com invulnerabilidade" onUse={() => onTriggerAction("dodge")} />
         {party.length > 1 && !remote && (
           <Slot icon="swap" name="Trocar" hotkey={`${keyLabel(bind.previous)} ${keyLabel(bind.next)}`} cd={r.swapCd} max={5} title="Trocar quem lidera a equipe" onUse={() => onTriggerAction("swap")} />

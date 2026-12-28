@@ -1,4 +1,5 @@
 // Coop autoritativo por protocolo real (HTTP + WebSocket + PostgreSQL), sem renderização: não depende de FPS.
+// Cadeia completa: Cap. 1 na floresta, compra e mochila na conta, Cap. 2 na Trilha Norte, com melhoria escolhida e um jogador inelegível.
 // Uso: pnpm qa:coop:protocol [2|4]   (API ativa em 127.0.0.1:3174 e banco migrado)
 import { writeFileSync } from "node:fs";
 import { captureBlocker, distance, nextWaypoint, type Run } from "../packages/game-core/src/index";
@@ -14,6 +15,9 @@ class Client {
   cookie = "";
   run?: Run;
   result?: { outcome: string; captured: number[]; credits: number };
+  gains?: { credits: number; research: number; mission?: string };
+  picks: string[] = [];
+  answered = 0;
   actor = 1;
   seq = 0;
   bytes = 0;
@@ -42,7 +46,7 @@ class Client {
         if (m.seq !== undefined) this.seq = Math.max(this.seq, m.seq);
         if (m.run) this.run = { ...m.run, world: m.run.world ?? this.run?.world };
         this.bytes = Math.max(m.type === "snapshot" ? String(e.data).length : 0, this.bytes);
-        if (m.type === "result") this.result = m.result;
+        if (m.type === "result") [this.result, this.gains] = [m.result, m.gains];
         if (m.type === "lobby") done();
       };
       ws.onerror = () => reject(new Error("socket " + this.name));
@@ -58,64 +62,122 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const clients = Array.from({ length: size }, (_, i) => new Client(`qa_${stamp}_${i}`, [906, 909, 912, 906][i]));
 const [host] = clients;
 for (const c of clients) await c.call("register", { name: c.name, password: "qa-" + stamp + "-senha-longa" });
-const { code } = await host.call("rooms", { species: host.species, public: false });
-await host.connect(code);
-for (const c of clients.slice(1)) {
-  await c.call(`rooms/${code}/join`, { species: c.species });
-  await c.connect(code);
+type Setup = { world: string; mode: string; contract: string; missionId?: string };
+const profileOf = (c: Client) => c.call("profile");
+const act = (c: Client, action: unknown) => c.call("profile/actions", { op: crypto.randomUUID(), action });
+
+/** Uma sessão completa, do lobby à extração. */
+async function session(crew: Client[], setup: Setup, options: { reconnect?: boolean; capture?: boolean } = {}) {
+  for (const c of crew) Object.assign(c, { run: undefined, result: undefined, gains: undefined, seq: 0, picks: [], answered: 0 });
+  const [lead] = crew;
+  const { code } = await lead.call("rooms", { species: lead.species, public: false, setup });
+  await lead.connect(code);
+  for (const c of crew.slice(1)) {
+    await c.call(`rooms/${code}/join`, { species: c.species });
+    await c.connect(code);
+  }
+  for (const c of crew) await c.call(`rooms/${code}/ready`, { ready: true });
+  await lead.call(`rooms/${code}/start`, {});
+  while (!crew.every((c) => c.run)) await sleep(20);
+  const start = structuredClone(lead.run!) as Run,
+    t0 = Date.now();
+  let concurrent: { target: number; attempts: number; captures: number; throws: number; balls: number; pending: number } | undefined, attempt: { id: number; at: number; balls: number; pending: number } | undefined, reconnected = !options.reconnect;
+  while (Date.now() - t0 < 240_000 && !crew.every((c) => c.result)) {
+    await sleep(50);
+    const r = lead.run;
+    if (!r || lead.result) continue;
+    if (!reconnected && r.tick > 240) {
+      // Queda e volta no meio da sessão: o estado chega completo e a sequência continua.
+      const last = crew[crew.length - 1],
+        before = r.tick;
+      last.ws!.close();
+      await sleep(600);
+      last.run = undefined; // só volta a existir se o servidor reenviar tudo
+      await last.connect(code);
+      if (!last.run || (last.run as Run).tick <= before) fail("Reconexão sem estado atual");
+      reconnected = true;
+    }
+    if (attempt && r.tick > attempt.at + 100 && !concurrent)
+      concurrent = { target: attempt.id, attempts: crew.length, captures: r.events.filter((e) => ["capture", "escape"].includes(e.kind) && e.to === attempt!.id).length, throws: r.events.filter((e) => ["capture", "escape"].includes(e.kind) && e.tick > attempt!.at).length, balls: attempt.balls - r.balls, pending: r.pending.length - attempt.pending };
+    const research = r.contract === "research",
+      exitReady = research ? r.progress >= 1 : r.defeated >= 5;
+    const prey = options.capture && !attempt && r.actors.find((a) => a.team === "wild" && a.hp > 0 && !captureBlocker(a) && crew.every((c) => c.me() && distance(c.me()!, a) < 5));
+    if (prey) {
+      attempt = { id: prey.id, at: r.tick, balls: r.balls, pending: r.pending.length };
+      for (const c of crew) c.send({ capture: true });
+      continue;
+    }
+    for (const c of crew) {
+      const p = c.me();
+      if (!p || p.hp <= 0 || !c.run) continue;
+      const foe = r.actors.filter((a) => a.team === "wild" && a.hp > 0).sort((a, b) => distance(a, p) - distance(b, p))[0];
+      const goal = exitReady ? r.world.exit : research || !foe ? r.world.objective : foe,
+        near = distance(p, goal),
+        to = nextWaypoint(r.world, p, goal),
+        stop = exitReady || research ? 1.6 : 3,
+        go = near > stop ? { x: Math.max(-1, Math.min(1, to.x - p.x)), z: Math.max(-1, Math.min(1, to.z - p.z)) } : { x: 0, z: 0 };
+      // Escolhe de propósito a última opção: provar que o servidor não decide pela primeira.
+      const open = p.offers?.[0],
+        pick = open && open.id !== c.answered ? { offer: open.id, upgrade: open.options.length - 1 } : {};
+      if (open && open.id !== c.answered) {
+        c.answered = open.id;
+        c.picks.push(open.options[open.options.length - 1]);
+      }
+      // Antes da captura combinada, poupa quem já está fraco.
+      const spare = options.capture && !attempt && foe && !foe.boss && !captureBlocker(foe);
+      c.send({ move: spare && distance(p, foe) < 4.5 ? { x: 0, z: 0 } : spare && distance(p, foe) < 9 ? { x: Math.sign(foe.x - p.x), z: Math.sign(foe.z - p.z) } : go, aim: foe ? { x: foe.x, z: foe.z } : goal, autoAttack: !spare, skill: !spare && !!foe && distance(foe, p) < 7, dodge: p.hp < 60, interact: near < 2.8 && (exitReady || research) && r.phase === "active", ...pick });
+    }
+  }
+  await sleep(200);
+  const end = lead.run!;
+  for (const c of crew) c.ws?.close();
+  if (!crew.every((c) => c.result?.outcome === "success")) fail(`Sessão ${setup.world} não concluída: ` + JSON.stringify(crew.map((c) => c.result?.outcome)));
+  const upgrades = crew.map((c) => end.actors.find((a) => a.id === c.actor)?.upgrades || {});
+  // A escolha pode estar em voo no último instante; todas as demais têm de constar.
+  crew.forEach((c, i) => {
+    const applied = Object.values(upgrades[i]).reduce((a, b) => a + (b || 0), 0);
+    if (applied < c.picks.length - 1 || c.picks.slice(0, applied).some((k) => !upgrades[i][k as keyof (typeof upgrades)[0]])) fail("Melhoria aplicada difere da escolhida");
+  });
+  return { start, end, seconds: Math.round((Date.now() - t0) / 1000), ticks: end.tick, concurrent, reconnected, picks: crew.map((c) => c.picks), upgrades };
 }
-for (const c of clients) await c.call(`rooms/${code}/ready`, { ready: true });
-await host.call(`rooms/${code}/start`, {});
-const t0 = Date.now();
-let concurrent: { target: number; attempts: number; captures: number; balls: number; pending: number } | undefined, attempt: { id: number; at: number; balls: number; pending: number } | undefined, reconnected = false;
-while (Date.now() - t0 < 180_000 && !clients.every((c) => c.result)) {
-  await sleep(50);
-  const r = host.run;
-  if (!r || host.result) continue;
-  if (!reconnected && r.tick > 240) {
-    // Queda e volta no meio da sessão: o estado chega completo e a sequência continua.
-    const last = clients[size - 1],
-      before = r.tick;
-    last.ws!.close();
-    await sleep(600);
-    last.run = undefined; // só volta a existir se o servidor reenviar tudo
-    await last.connect(code);
-    if (!last.run || (last.run as Run).tick <= before) fail("Reconexão sem estado atual");
-    reconnected = true;
-  }
-  if (attempt && r.tick > attempt.at + 100 && !concurrent)
-    concurrent = { target: attempt.id, attempts: size, captures: r.events.filter((e) => ["capture", "escape"].includes(e.kind) && e.to === attempt!.id).length, balls: attempt.balls - r.balls, pending: r.pending.length - attempt.pending };
-  const exitReady = r.progress >= 1;
-  const prey = !attempt && r.actors.find((a) => a.team === "wild" && a.hp > 0 && !captureBlocker(a) && clients.every((c) => c.me() && distance(c.me()!, a) < 5));
-  if (prey) {
-    attempt = { id: prey.id, at: r.tick, balls: r.balls, pending: r.pending.length };
-    for (const c of clients) c.send({ capture: true });
-    continue;
-  }
-  for (const c of clients) {
-    const p = c.me();
-    if (!p || p.hp <= 0 || !c.run) continue;
-    const goal = exitReady ? r.world.exit : r.world.objective,
-      near = distance(p, goal),
-      to = nextWaypoint(r.world, p, goal),
-      go = near > 1.6 ? { x: Math.max(-1, Math.min(1, to.x - p.x)), z: Math.max(-1, Math.min(1, to.z - p.z)) } : { x: 0, z: 0 };
-    const foe = r.actors.filter((a) => a.team === "wild" && a.hp > 0).sort((a, b) => distance(a, p) - distance(b, p))[0];
-    // Antes da captura combinada, poupa quem já está fraco.
-    const spare = !attempt && foe && !foe.boss && !captureBlocker(foe);
-    c.send({ move: spare && distance(p, foe) < 4.5 ? { x: 0, z: 0 } : spare && distance(p, foe) < 9 ? { x: Math.sign(foe.x - p.x), z: Math.sign(foe.z - p.z) } : go, aim: foe ? { x: foe.x, z: foe.z } : goal, autoAttack: !spare, skill: !spare && !!foe && distance(foe, p) < 7, dodge: p.hp < 60, interact: near < 2.8 && r.phase === "active" });
-  }
-}
-await sleep(300);
-const profiles = await Promise.all(clients.map((c) => c.call("profile")));
-const report = {
-  date: new Date().toISOString(), clients: size, seconds: Math.round((Date.now() - t0) / 1000), outcome: host.result?.outcome, captured: host.result?.captured, reconnected, maxSnapshotBytes: host.bytes, concurrentCapture: concurrent,
-  sameResult: clients.every((c) => JSON.stringify(c.result) === JSON.stringify(host.result)),
-  profiles: profiles.map((p) => ({ credits: p.credits, history: p.history?.length })),
-};
+
+// 1ª sessão: Cap. 1 para todos.
+const first = await session(clients, { world: "forest", mode: "expedition", contract: "research", missionId: "m1-base-sinal" }, { reconnect: true, capture: true });
+if (!first.concurrent) fail("A captura simultânea não chegou a acontecer: o grupo não se reuniu em volta de um alvo fraco");
+if (first.concurrent!.captures !== 1 || first.concurrent!.balls !== first.concurrent!.throws || first.concurrent!.pending > first.concurrent!.throws) fail("Captura concorrente duplicada: " + JSON.stringify(first.concurrent));
+const after = await Promise.all(clients.map(profileOf));
+after.forEach((p, i) => {
+  if (!p.campaignFlags.includes("ch1_cleared") || clients[i].gains?.mission !== "m1-base-sinal") fail("Capítulo 1 não avançou para todos");
+  if (p.credits !== clients[i].result!.credits + 25) fail("Recompensa persistida diverge do resultado");
+});
+
+// Compras na conta, com tentativas inválidas.
+await act(host, { type: "buy", item: "capture_orb_plus" });
+await act(host, { type: "carry", item: "capture_orb_plus", quantity: 1 });
+await act(host, { type: "buy", item: "clinic_prep" });
+const refused = await Promise.allSettled([
+  act(host, { type: "carry", item: "field_kit", quantity: 3 }),
+  act(host, { type: "equip", species: 906, move: "garra-verde" }),
+  host.call("rooms", { species: 906, public: false, setup: { world: "caldera", mode: "expedition", contract: "research" } }),
+  host.call("rooms", { species: 906, public: false, setup: { world: "forest", mode: "expedition", contract: "research", missionId: "m2-bosque-copas" } }),
+]);
+if (refused.some((r) => r.status === "fulfilled")) fail("O servidor aceitou um pedido inválido");
+
+// 2ª sessão: outro mapa e contrato; entra um jogador novo, sem o Cap. 1.
+const guest = new Client(`qa_${stamp}_g`, 912);
+await guest.call("register", { name: guest.name, password: "qa-" + stamp + "-senha-longa" });
+const crew2 = [...clients.slice(0, size - 1), guest];
+const second = await session(crew2, { world: "forest-12346", mode: "expedition", contract: "defense", missionId: "m2-bosque-copas" });
+if (second.start.world.seed !== 12346 || first.start.world.seed !== 12345) fail("Mapa diferente do escolhido");
+if (second.start.balls !== 7 || first.start.balls !== 5) fail("Esferas da mochila não entraram na sessão");
+if (second.start.actors[0].breath !== 1 || second.start.actors[1].breath) fail("Preparo clínico no jogador errado");
+const final = await Promise.all(crew2.map(profileOf));
+if (final[0].inventory.clinic_prep || (final[0].inventory.capture_orb_plus || 0) !== (second.end.lootBy?.[1]?.capture_orb_plus || 0)) fail("Suprimento não foi gasto uma única vez");
+if (!final[0].campaignFlags.includes("ch2_cleared")) fail("Capítulo 2 não avançou para o anfitrião");
+if (final[final.length - 1].campaignFlags.length || guest.gains?.mission) fail("Jogador inelegível avançou a campanha");
+
+const brief = (s: Awaited<ReturnType<typeof session>>) => ({ seed: s.start.world.seed, seconds: s.seconds, ticks: s.ticks, balls: s.start.balls, ...(s === first ? { reconnected: s.reconnected } : {}), concurrentCapture: s.concurrent, picks: s.picks, upgrades: s.upgrades });
+const report = { date: new Date().toISOString(), clients: size, maxSnapshotBytes: host.bytes, first: brief(first), second: brief(second), refusedInvalidRequests: refused.length, ineligibleGuest: { flags: final[final.length - 1].campaignFlags, credits: final[final.length - 1].credits } };
 console.log(JSON.stringify(report));
-for (const c of clients) c.ws?.close();
-if (report.outcome !== "success" || !reconnected || !report.sameResult) fail("Sessão não concluída corretamente");
-if (!concurrent || concurrent.captures !== 1 || concurrent.balls !== 1 || concurrent.pending > 1) fail("Captura concorrente duplicada ou não exercitada");
-if (report.profiles.some((p) => p.credits !== host.result!.credits)) fail("Recompensa persistida diverge do resultado");
 writeFileSync(new URL(`../docs/qa/coop-protocol-${size}.json`, import.meta.url), JSON.stringify(report, null, 2));
 process.exit(0);

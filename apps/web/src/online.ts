@@ -4,24 +4,27 @@ import type {
   Command,
   RunResult,
 } from "../../../packages/game-core/src/index";
-import world from "./world.json";
-type Room = {
+import { newProgress, type Action, type Gains, type Progress } from "../../../packages/contracts/src/index";
+import type { SessionSetup } from "../../../packages/game-content/src/worlds";
+export type Room = {
   code: string;
   host: string;
   public: boolean;
   started: boolean;
   daily?: string;
+  setup: SessionSetup;
   members: {
     user: string;
     species: number;
     ready: boolean;
     connected: boolean;
+    eligible: boolean;
   }[];
 };
-type Account = { id: string; name: string; credits?: number };
+type Account = { id: string; name: string; progress: Progress };
 export function useOnline(
   onRun: (r: Run) => void,
-  onResult: (result: RunResult) => void,
+  onResult: (result: RunResult, gains: Gains | undefined, loot: Record<string, number>) => void,
 ) {
   const [account, setAccount] = useState<Account | null>(null),
     [room, setRoom] = useState<Room | null>(null),
@@ -31,7 +34,7 @@ export function useOnline(
   const socket = useRef<WebSocket | null>(null),
     seq = useRef(0),
     actor = useRef(1),
-    lastWorld = useRef<unknown>(world),
+    lastWorld = useRef<Run["world"] | null>(null),
     code = useRef(""),
     retry = useRef<ReturnType<typeof setTimeout> | null>(null),
     intentional = useRef(false),
@@ -100,6 +103,7 @@ export function useOnline(
           if (m.run) {
             // Snapshots omitem o mundo: vale o recebido ao entrar na sessão.
             m.run.world ??= lastWorld.current;
+            if (!m.run.world) return;
             lastWorld.current = m.run.world;
             m.run.active = actor.current - 1;
             runCallback.current(m.run);
@@ -107,8 +111,9 @@ export function useOnline(
         }
         if (m.type === "result") {
           setStatus("Concluído");
-          resultCallback.current(m.result);
+          resultCallback.current(m.result, m.gains, m.loot || {});
           close();
+          void reload();
         }
         if (m.type === "error") setError(m.message);
       } catch {
@@ -125,13 +130,25 @@ export function useOnline(
     ws.onerror = () => setStatus("Falha de conexão");
   }
 
+  /** O servidor é a fonte do progresso da conta; a tela só mostra o que ele devolve. */
+  async function reload() {
+    const p = await request("profile");
+    setAccount({ id: p.id, name: p.name, progress: { ...newProgress(), ...p } });
+  }
+  async function act(a: Action) {
+    await action(async () => {
+      const progress = await request("profile/actions", { op: crypto.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2), action: a });
+      setAccount((v) => v && { ...v, progress });
+    });
+  }
+
   async function restore() {
     await action(async () => {
       const res = await fetch("/v1/profile");
       if (res.status === 401) return;
       if (!res.ok) throw Error("Serviço online indisponível");
       const p = await res.json();
-      setAccount({ id: p.id, name: p.name, credits: p.credits });
+      setAccount({ id: p.id, name: p.name, progress: { ...newProgress(), ...p } });
       setStatus("Conta conectada");
       const c = sessionStorage.getItem("expeditions-room");
       if (c) connect(c);
@@ -139,11 +156,11 @@ export function useOnline(
   }
   async function auth(name: string, password: string, register: boolean) {
     await action(async () => {
-      const data = await request(register ? "register" : "login", {
+      await request(register ? "register" : "login", {
         name,
         password,
       });
-      setAccount({ id: data.id, name });
+      await reload();
       setStatus("Conta conectada");
     });
   }
@@ -154,9 +171,9 @@ export function useOnline(
       setAccount(null);
     });
   }
-  async function create(species: number, publicRoom: boolean, daily = false) {
+  async function create(species: number, publicRoom: boolean, daily: boolean, setup: SessionSetup) {
     await action(async () => {
-      const r = await request("rooms", { species, public: publicRoom, daily });
+      const r = await request("rooms", { species, public: publicRoom, daily, setup });
       setRoom(r);
       connect(r.code);
     });
@@ -179,6 +196,9 @@ export function useOnline(
       if (kind === "leave") close();
       else if (kind === "ready") setRoom(r);
     });
+  }
+  async function changeSetup(setup: SessionSetup) {
+    await action(async () => setRoom(await request("rooms/" + code.current + "/setup", setup)));
   }
   async function refresh() {
     await action(async () => {
@@ -212,6 +232,8 @@ export function useOnline(
     auth,
     logout,
     create,
+    changeSetup,
+    act,
     join,
     roomAction,
     refresh,

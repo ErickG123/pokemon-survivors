@@ -1,8 +1,11 @@
 import { evolution, playable, starters } from "../../game-content/src/index";
 import { dodgeProfile, getAttackProfile } from "../../game-content/src/progression-v6";
-import { contained, hit, offer, resolveCapture, strike } from "./combat";
+import { canLearn } from "../../game-content/src/moves";
+import { missionProblem, modeProblem } from "../../game-content/src/worlds";
+import type { Supplies } from "../../contracts/src/progress";
+import { contained, hit, offer, rangeBonusOf, resolveCapture, speedOf, strike } from "./combat";
 import { spawnExclusive, spawnNormal } from "./encounters";
-import { clearLine, moveActor } from "./movement";
+import { clearLine, moveActor, openSpot } from "./movement";
 import {
   DT,
   distance,
@@ -16,6 +19,7 @@ import {
   type Point,
   type Run,
   type RunResult,
+  type Upgrade,
   type World,
 } from "./types";
 
@@ -29,13 +33,14 @@ export {
   type Command,
   type Event,
   type Mode,
+  type Offer,
   type Point,
   type Run,
   type RunResult,
   type Upgrade,
   type World,
 } from "./types";
-export { moveActor, nextWaypoint, route, walkable } from "./movement";
+export { moveActor, nextWaypoint, openSpot, route, walkable } from "./movement";
 export { environment, spawnNormal } from "./encounters";
 export {
   CAPTURE_TICKS,
@@ -43,8 +48,13 @@ export {
   captureTarget,
   contained,
   reroll,
+  techniqueOf,
 } from "./combat";
 export { groundAt } from "./grounding";
+
+/** Espécie que pode ir a campo: as jogáveis e as evoluções das iniciais. */
+const fielded = (id: number) =>
+  playable.includes(id) || starters.some((s) => evolution[s] === id || evolution[evolution[s]] === id);
 
 export function createRun(
   world: World,
@@ -57,21 +67,16 @@ export function createRun(
     cooperative
       ? team.length < 2 ||
         team.length > 4 ||
-        team.some((id) => !starters.includes(id))
+        team.some((id) => !fielded(id))
       : !team.length ||
         team.length > 3 ||
         new Set(team).size !== team.length ||
-        team.some(
-          (i) =>
-            !playable.includes(i) &&
-            !starters.some(
-              (s) => evolution[s] === i || evolution[evolution[s]] === i,
-            ),
-        )
+        team.some((id) => !fielded(id))
   )
     throw new Error("Equipe inválida");
   const r: Run = {
     ...(mode ? { mode } : {}),
+    ...(cooperative ? { coop: true } : {}),
     contentVersion: 1,
     id: "run-" + world.seed + "-" + Date.now(),
     tick: 0,
@@ -104,7 +109,7 @@ export function createRun(
     spawnExclusive(
       r,
       "ruin-guardian",
-      world.objective,
+      openSpot(world, { x: world.objective.x, z: world.objective.z + 1.6 }),
       "objective",
       "objective",
       true,
@@ -133,8 +138,57 @@ export function finish(r: Run, outcome: RunResult["outcome"]) {
     defeated: r.defeated,
     seed: r.world.seed,
     contract: r.contract,
+    ...(r.mode ? { mode: r.mode } : {}),
+    ...(r.missionId ? { missionId: r.missionId } : {}),
+    team: r.crew || r.actors.filter((a) => a.team === "party").map((a) => a.species),
+    ...(!r.coop && r.supplies?.[0]?.research_tonic ? { tonic: true } : {}),
   };
   return r.result;
+}
+
+/** Aplica uma melhoria à equipe toda (jogo local) ou a um participante (cooperação). */
+function boost(r: Run, to: Run | Actor, choice: Upgrade, healed: Actor[]) {
+  to.upgrades = { ...to.upgrades, [choice]: (to.upgrades?.[choice] || 0) + 1 };
+  if (choice === "power") to.power = (to.power || 0) + 3;
+  if (choice === "range") to.rangeBonus = (to.rangeBonus || 0) + 1;
+  if (choice === "speed") to.speedBonus = (to.speedBonus || 0) + 0.3;
+  if (choice === "heal") for (const a of healed) a.hp = Math.min(a.maxHp, a.hp + 25);
+}
+
+/** Sobe o nível da saída; no nível 3 a equipe evolui. O evento pertence ao próximo tick para não ser engolido pela apresentação. */
+function levelUp(r: Run) {
+  r.level++;
+  if (r.level !== 3) return;
+  for (const a of r.actors) {
+    if (a.team !== "party" || a.hp <= 0 || !evolution[a.species]) continue;
+    a.species = evolution[a.species];
+    const ratio = a.hp / a.maxHp;
+    a.maxHp += 12;
+    a.hp = Math.round(a.maxHp * ratio);
+    r.events.push({
+      tick: r.tick + 1,
+      kind: "evolve",
+      from: a.id,
+      amount: a.species,
+      at: { x: a.x, z: a.z },
+    });
+  }
+}
+
+/** Prazo para escolher a melhoria em cooperação; depois vale a primeira opção. */
+export const OFFER_TICKS = 20 * 60;
+function resolveOffers(r: Run, party: Actor[], remote: Record<number, Command>) {
+  for (const a of party) {
+    const next = a.offers?.[0],
+      c = remote[a.id];
+    if (!next) continue;
+    const picked = c?.offer === next.id && c.upgrade !== undefined ? next.options[c.upgrade] : undefined,
+      choice = picked || (r.tick >= next.until ? next.options[0] : undefined);
+    if (!choice) continue;
+    boost(r, a, choice, a.hp > 0 ? [a] : []);
+    a.offers = a.offers!.slice(1);
+    emit(r, { kind: "upgrade", to: a.id, type: choice, amount: picked ? 1 : 0 });
+  }
 }
 
 export function step(r: Run, c: Command, remote?: Record<number, Command>) {
@@ -142,33 +196,8 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
   if (r.choices && c.upgrade !== undefined) {
     const choice = r.offers?.[c.upgrade];
     if (!choice) return;
-    r.upgrades ??= {};
-    r.upgrades[choice] = (r.upgrades[choice] || 0) + 1;
-    if (choice === "power") r.power += 3;
-    if (choice === "heal")
-      for (const a of r.actors.filter((a) => a.team === "party" && a.hp > 0))
-        a.hp = Math.min(a.maxHp, a.hp + 25);
-    if (choice === "range") r.rangeBonus = (r.rangeBonus || 0) + 1;
-    if (choice === "speed") r.speedBonus = (r.speedBonus || 0) + 0.3;
-    r.level++;
-    if (r.level === 3) {
-      for (const a of r.actors.filter((a) => a.team === "party" && a.hp > 0)) {
-        if (evolution[a.species]) {
-          a.species = evolution[a.species];
-          const ratio = a.hp / a.maxHp;
-          a.maxHp += 12;
-          a.hp = Math.round(a.maxHp * ratio);
-          // A escolha não avança o tick; o evento pertence ao próximo para não ser engolido pela apresentação.
-          r.events.push({
-            tick: r.tick + 1,
-            kind: "evolve",
-            from: a.id,
-            amount: a.species,
-            at: { x: a.x, z: a.z },
-          });
-        }
-      }
-    }
+    boost(r, r, choice, r.actors.filter((a) => a.team === "party" && a.hp > 0));
+    levelUp(r);
     r.choices = false;
     r.offers = [];
     return;
@@ -199,6 +228,7 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
     if (a.status === 0) a.statusKind = undefined;
   }
   const party = r.actors.filter((a) => a.team === "party");
+  if (remote) resolveOffers(r, party, remote);
   let player = party[r.active];
   if (!remote && c.swap !== undefined && r.swapCd === 0) {
     const next = (r.active + c.swap + party.length) % party.length;
@@ -246,8 +276,8 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
           r.world,
           player,
           {
-            x: dir.x * (5 + (r.speedBonus || 0)),
-            z: dir.z * (5 + (r.speedBonus || 0)),
+            x: dir.x * speedOf(r, player, 5),
+            z: dir.z * speedOf(r, player, 5),
           },
           dt,
         );
@@ -275,7 +305,7 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
         strike(r, player, c.aim, false);
       } else if (c.autoAttack && player.cooldown === 0) {
         const atkProf = getAttackProfile(player.species);
-        const autoRange = atkProf.autoRange + Math.min(4, r.rangeBonus || 0);
+        const autoRange = atkProf.autoRange + rangeBonusOf(r, player);
         const suspendedId =
           r.captureSuspend && r.tick < r.captureSuspend.untilTick
             ? r.captureSuspend.targetId
@@ -302,6 +332,8 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
           if (distance(d, player) <= 1.8) {
             r.lootSatchel ??= {};
             r.lootSatchel[d.itemId] = (r.lootSatchel[d.itemId] || 0) + 1;
+            const own = ((r.lootBy ??= {})[player.id] ??= {});
+            own[d.itemId] = (own[d.itemId] || 0) + 1;
             emit(r, {
               kind: "pickup",
               to: d.id,
@@ -467,15 +499,12 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
     if (!r.actors.some((a) => a.team === "wild" && a.hp > 0)) {
       if ((r.wave || 1) >= 3) finish(r, "success");
       else {
-        r.wave = (r.wave || 1) + 1;
-        spawnExclusive(
-          r,
-          "guardian-trial",
-          { x: r.world.spawn.x, z: r.world.spawn.z - 8 },
-          "arena",
-          "wave",
-          r.wave <= 3,
+        // A onda só conta quando o guardião nasce: com alguém em cima do ponto, ele surge ao lado.
+        const { x, z } = r.world.spawn;
+        const born = [0, 3, -3, 5, -5].some((dx) =>
+          spawnExclusive(r, "guardian-trial", { x: x + dx, z: z - 8 }, "arena", "wave", true),
         );
+        if (born) r.wave = (r.wave || 1) + 1;
       }
     }
   } else if (r.mode === "survivors" && r.tick >= 180 * 60) {
@@ -489,12 +518,19 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
     !r.choices &&
     !capturing
   ) {
-    const options = offer(r);
-    if (options.length) {
+    const options = r.coop ? [] : offer(r);
+    if (r.coop) {
+      for (const a of party) {
+        const own = offer(r, a.upgrades);
+        if (own.length)
+          a.offers = [...(a.offers || []), { id: (r.offerSeq = (r.offerSeq || 0) + 1), options: own, until: r.tick + OFFER_TICKS }];
+      }
+      levelUp(r);
+    } else if (options.length) {
       r.choices = true;
       r.offers = options;
       r.rerolls = 1;
-    } else r.level++;
+    } else levelUp(r);
   }
   if (r.actors.length > 100)
     r.actors = r.actors.filter((a) => a.hp > 0 || a.team === "party");
@@ -543,7 +579,7 @@ function followLeader(r: Run, a: Actor, player: Actor, side: number) {
   const pull = Math.min(1, d);
   const v = unit({ x: w.x * pull + sx, z: w.z * pull + sz });
   // Recupera terreno quando fica para trás; perto do lugar, desacelera sem deslizar.
-  const speed = (gap > 5 || d > 3 ? 6.8 : d > 0.8 ? 5.4 : 4) + (r.speedBonus || 0);
+  const speed = speedOf(r, a, gap > 5 || d > 3 ? 6.8 : d > 0.8 ? 5.4 : 4);
   moveActor(
     r.world,
     a,
@@ -581,18 +617,12 @@ export function createCoopRun(
   species: number[],
   contract: Run["contract"] = "research",
 ): Run {
-  if (
-    species.length < 2 ||
-    species.length > 4 ||
-    species.some((id) => !starters.includes(id))
-  )
-    throw new Error("Equipe cooperativa inválida");
   return createRun(world, species, contract, undefined, true);
 }
 
-export function createMode(world: World, team: number[], mode: Mode): Run {
-  if (mode === "expedition") return createRun(world, team, "research");
-  const r = createRun(world, team, "defense", mode);
+export function createMode(world: World, team: number[], mode: Mode, cooperative = false): Run {
+  if (mode === "expedition") return createRun(world, team, "research", undefined, cooperative);
+  const r = createRun(world, team, "defense", mode, cooperative);
   const point = { x: world.spawn.x, z: world.spawn.z - 8 };
   if (mode === "bossrush")
     spawnExclusive(r, "guardian-trial", point, "arena", "wave", true);
@@ -601,5 +631,51 @@ export function createMode(world: World, team: number[], mode: Mode): Run {
   else spawnNormal(r, point);
   r.spawnCd = 1;
   r.wave = 1;
+  return r;
+}
+
+export type Setup = {
+  team: number[];
+  mode?: Mode;
+  contract?: Run["contract"];
+  missionId?: string;
+  /** Capítulos do jogador (no coop, do anfitrião). */
+  flags?: string[];
+  /** Técnica equipada de cada membro. */
+  moves?: (string | undefined)[];
+  /** Um conjunto para a equipe local; um por participante no coop. */
+  supplies?: Supplies[];
+  coop?: boolean;
+};
+/** Partida: valida a combinação e grava nela missão, técnicas e mochila. Usada pelo jogo local e pelo servidor. */
+export function createExpedition(world: World, s: Setup): Run {
+  const mode = s.mode || "expedition",
+    contract = mode === "expedition" ? s.contract || "research" : "defense";
+  const quiet = modeProblem(world.biome, mode, contract);
+  if (quiet) throw new Error(quiet);
+  if (s.missionId) {
+    const problem = missionProblem(s.missionId, { seed: world.seed, contract, mode }, s.flags || []);
+    if (problem) throw new Error(problem);
+  }
+  const base =
+    mode === "expedition"
+      ? createRun(world, s.team, contract, undefined, s.coop)
+      : createMode(world, s.team, mode, s.coop);
+  const r: Run = { ...base, ...(s.missionId ? { missionId: s.missionId } : {}), crew: [...s.team], supplies: s.supplies || [] };
+  const party = r.actors.filter((a) => a.team === "party");
+  party.forEach((a, i) => {
+    const move = s.moves?.[i];
+    if (!move) return;
+    if (!canLearn(a.species, move)) throw new Error("Técnica incompatível com a espécie");
+    a.move = move;
+  });
+  r.supplies!.forEach((bag, i) => {
+    r.balls += (bag.capture_orb_plus || 0) * 2;
+    for (const a of s.coop ? [party[i]] : party) {
+      a.maxHp += (bag.field_kit || 0) * 15;
+      a.hp = a.maxHp;
+    }
+    if (bag.clinic_prep) (s.coop ? party[i] : r).breath = 1;
+  });
   return r;
 }

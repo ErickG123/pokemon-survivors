@@ -23,7 +23,6 @@ test("P64A/P65/P66/P54A — preparação responsiva, HUD, manual, serviços e en
 
   // Base & Serviços tab
   await page.getByRole("tab", { name: "Base & Serviços" }).click();
-  await page.getByRole("button", { name: /Descansar na Clínica/ }).click();
   await expect(page.getByText(/Clínica de Campo/)).toBeVisible();
 
   // Manual de Campo + 12 lessons + spoiler filter

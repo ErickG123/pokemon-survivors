@@ -72,7 +72,7 @@ export const exclusiveEncounters = [
    gate:"objective", location:"objective", limit:1, cooldown:0, capturable:false},
   {id:"guardian-trial", species:900, biomes:["forest","coast","caldera","observatory"], modes:["bossrush"],
    gate:"wave", location:"arena", limit:3, cooldown:0, capturable:false},
-  {id:"training-target", species:930, biomes:["forest","coast","caldera","observatory"], modes:["training"],
+  {id:"training-target", species:930, biomes:["forest","coast","caldera","observatory","base"], modes:["training"],
    gate:"practice", location:"training", limit:1000000, cooldown:0, capturable:false},
 ] as const;
 export function authorizeExclusive(input: {

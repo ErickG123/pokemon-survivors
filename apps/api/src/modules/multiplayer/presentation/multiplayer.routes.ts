@@ -3,14 +3,18 @@ import { UnauthorizedError } from "../../../shared/errors";
 import {
   jsonObject,
   roomCodeSchema,
+  setupSchema,
   speciesSchema,
 } from "../../../shared/schemas";
+import type { SessionSetup } from "../../../../../../packages/game-content/src/worlds";
+import { ProgressRepository } from "../../players/infrastructure/progress.repository";
 import type { AuthService } from "../../auth/application/auth.service";
 import type { RoomService } from "../application/room.service";
 
 export function multiplayerRoutes(
   authService: AuthService,
   roomService: RoomService,
+  progress = new ProgressRepository(),
 ): FastifyPluginAsync {
   return async (app) => {
     const requireUser = async (token?: string): Promise<string> => {
@@ -23,7 +27,7 @@ export function multiplayerRoutes(
       rooms: roomService.listPublicRooms(),
     }));
 
-    app.post<{ Body: { species: number; public: boolean; daily?: boolean } }>(
+    app.post<{ Body: { species: number; public: boolean; daily?: boolean; setup?: SessionSetup } }>(
       "/v1/rooms",
       {
         schema: {
@@ -33,6 +37,7 @@ export function multiplayerRoutes(
               species: speciesSchema,
               public: { type: "boolean" },
               daily: { type: "boolean" },
+              setup: setupSchema,
             },
             ["species", "public"],
           ),
@@ -45,6 +50,8 @@ export function multiplayerRoutes(
           req.body.species,
           req.body.public,
           req.body.daily,
+          await progress.get(id),
+          req.body.setup,
         );
       },
     );
@@ -60,7 +67,22 @@ export function multiplayerRoutes(
       },
       async (req) => {
         const id = await requireUser(req.cookies.exp_session);
-        return roomService.joinRoom(req.params.code, id, req.body.species);
+        return roomService.joinRoom(req.params.code, id, req.body.species, await progress.get(id));
+      },
+    );
+
+    app.post<{ Params: { code: string }; Body: SessionSetup }>(
+      "/v1/rooms/:code/setup",
+      {
+        schema: {
+          tags: ["multiplayer"],
+          params: jsonObject({ code: roomCodeSchema }),
+          body: setupSchema,
+        },
+      },
+      async (req) => {
+        const id = await requireUser(req.cookies.exp_session);
+        return roomService.setupRoom(req.params.code, id, req.body, (await progress.get(id)).campaignFlags);
       },
     );
 

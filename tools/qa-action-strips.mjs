@@ -23,12 +23,12 @@ const run = (scene) =>
       const view = new WorldRenderer(document.querySelector("canvas"));
       await view.load("forest", world, [906, 907, 909, 910, 912, 913, 930, 900]);
       view.inspectionCamera(0, 1.9);
-      const lead = { grass: 906, fire: 909, water: 912 }[scene.type] || 906;
+      const lead = scene.lead || { grass: 906, fire: 909, water: 912 }[scene.type] || 906;
       const r = core.createRun(world, scene.solo === false ? [906, 909, 912] : [lead], "research");
       r.actors = r.actors.filter((a) => a.team === "party");
       r.spawnCd = 1e9;
       const p = r.actors[0];
-      Object.assign(p, { x: -3, z: 17 });
+      Object.assign(p, { x: -3, z: 17, move: scene.skill });
       const wild = { ...p, id: 50, species: scene.enemy || 930, team: "wild", x: -0.2, z: 16.2, hp: scene.hp ?? 36, maxHp: scene.enemy === 900 ? 180 : 36, boss: scene.enemy === 900, capturable: true, facing: { x: -1, z: 0.3 }, cooldown: 0, attackCd: scene.attackCd ?? 99, windup: 0 };
       if (!scene.noEnemy) r.actors.push(wild);
       const idle = { move: { x: 0, z: 0 }, aim: { x: wild.x, z: wild.z } };
@@ -58,12 +58,17 @@ const scenes = {
   grass: { type: "grass", first: { skill: true }, last: 26, at: [2, 5, 8, 12, 18] },
   fire: { type: "fire", first: { skill: true }, last: 26, at: [2, 5, 8, 12, 18] },
   water: { type: "water", first: { skill: true }, last: 26, at: [2, 5, 8, 12, 18] },
+  "garra-verde": { lead: 906, skill: "garra-verde", first: { skill: true }, last: 26, at: [2, 5, 8, 12, 18] },
+  "onda-calor": { lead: 909, skill: "onda-calor", first: { skill: true }, last: 26, at: [2, 5, 8, 12, 18] },
+  "impulso-mare": { lead: 912, skill: "impulso-mare", first: { skill: true }, last: 26, at: [2, 5, 8, 12, 18] },
+  "polen-calmante": { lead: 930, skill: "polen-calmante", first: { skill: true }, last: 26, at: [2, 5, 8, 12, 18] },
   basic: { first: { attack: true }, last: 26, at: [2, 5, 8, 12, 18] },
   dodge: { first: { dodge: true }, move: { x: -1, z: 0 }, last: 30, at: [1, 4, 8, 12, 20] },
   telegraph: { enemy: 900, hp: 180, attackCd: 0, last: 75, at: [6, 20, 34, 42, 50] },
 };
 const report = {};
 for (const [name, scene] of Object.entries(scenes)) {
+  if (process.env.QA_ONLY && !process.env.QA_ONLY.split(",").includes(name)) continue;
   const r = await run(scene);
   report[name] = { log: r.log, end: r.end };
   for (const [i, f] of r.frames.entries()) await writeFile(`${out}/${name}-${String(i).padStart(2, "0")}.jpg`, Buffer.from(f.split(",")[1], "base64"));

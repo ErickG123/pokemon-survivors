@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { upgradeLabels, type Run, type Upgrade } from "../../../../packages/game-core/src/index";
-import { evolution, names } from "../../../../packages/game-content/src/index";
+import { evolution, moves, names } from "../../../../packages/game-content/src/index";
+import { campaignMissions, endgameChallenges, supply } from "../../../../packages/game-content/src/campaign";
+import type { Gains } from "../../../../packages/contracts/src/index";
 import { FieldMap } from "../FieldMap";
 import { clockText, placeOf } from "../ui-text";
 import { Icon, type IconName } from "./Icon";
@@ -81,7 +83,7 @@ export function PauseDialog({ remote, onResume, onLeave }: { remote: boolean; on
         <button className="primary" onClick={onResume}>Retomar</button>
         <button onClick={onLeave}>{remote ? "Desconectar da sessão" : "Abandonar e ver resultado"}</button>
       </div>
-      {!remote && <p className="fine">Abandonar mantém um quarto da pesquisa. Capturas e itens da saída são perdidos.</p>}
+      {!remote && <p className="fine">Abandonar mantém um quarto da pesquisa. Capturas e itens da saída são perdidos, e o que saiu na mochila já foi gasto.</p>}
     </Dialog>
   );
 }
@@ -110,10 +112,15 @@ export function MapDialog({ run: r, onClose }: { run: Run; onClose: () => void }
   );
 }
 
-const itemNames: Record<string, string> = { capture_orb_plus: "Esfera de Campo+", field_kit: "Kit de Primeiros Socorros" };
-export function ResultScreen({ run: r, known, onBack }: { run: Run; known: number[]; onBack: () => void }) {
+const itemName = (id: string) => supply(id)?.name || id;
+export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known: number[]; gains?: Gains; onBack: () => void }) {
   const res = r.result!,
     won = res.outcome === "success";
+  const credits = gains?.credits ?? res.credits,
+    research = gains?.research ?? res.research,
+    mission = campaignMissions.find((m) => m.id === gains?.mission),
+    challenge = endgameChallenges.find((c) => c.id === gains?.challenge),
+    missed = r.coop && won && res.missionId && !gains?.mission ? "capítulo já concluído ou ainda bloqueado para você" : "";
   const loot = won ? Object.entries(r.lootSatchel || {}) : [];
   const lost = !won && (r.pending.length > 0 || Object.keys(r.lootSatchel || {}).length > 0);
   return (
@@ -126,9 +133,13 @@ export function ResultScreen({ run: r, known, onBack }: { run: Run; known: numbe
         <div><Icon name="power" /><b>{res.damage}</b><span>Dano</span></div>
       </div>
       <div className="gains">
-        <span className={res.credits ? "" : "none"}><Icon name="coin" /> +{res.credits} créditos</span>
-        <span className={res.research ? "" : "none"}><Icon name="book" /> +{res.research} pesquisa</span>
+        <span className={credits ? "" : "none"}><Icon name="coin" /> +{credits} créditos</span>
+        <span className={research ? "" : "none"}><Icon name="book" /> +{research} pesquisa</span>
       </div>
+      {mission && <p className="serviceNotice">Missão cumprida: {mission.title}</p>}
+      {challenge && <p className="serviceNotice">Desafio vencido: {challenge.title} · bônus de {challenge.bonusCredits} créditos incluído</p>}
+      {missed && <p className="fine">Você ajudou na missão do grupo, mas ela não conta no seu progresso: {missed}.</p>}
+      {gains?.learned.map((l) => <p key={l.move} className="serviceNotice">{names[l.species]} aprendeu {moves[l.move].name}. Equipe na Coleção.</p>)}
       <h3>Registrados na coleção</h3>
       {res.captured.length ? (
         <div className="capturedRow">
@@ -137,7 +148,7 @@ export function ResultScreen({ run: r, known, onBack }: { run: Run; known: numbe
           ))}
         </div>
       ) : <p>Nenhuma criatura registrada nesta saída.</p>}
-      {loot.length > 0 && <p>Para a bolsa: {loot.map(([id, n]) => `${itemNames[id] || id} ×${n}`).join(", ")}</p>}
+      {loot.length > 0 && <p>Para a bolsa: {loot.map(([id, n]) => `${itemName(id)} ×${n}`).join(", ")}</p>}
       {lost && <p className="fine">Capturas e itens só são confirmados quando a equipe extrai pelo círculo.</p>}
       <button className="primary" onClick={onBack} autoFocus>Voltar à base →</button>
     </section>

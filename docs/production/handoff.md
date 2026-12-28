@@ -1,9 +1,14 @@
-# Continuidade — Field Atlas / Expeditions (Visual Polish · RV01–RV09)
+# Continuidade — Field Atlas / Expeditions (V6.2 · ST01–ST12)
 
-- **Rodada atual:** revisão independente e Visual Polish. Comece por [relatório](../qa/visual-polish/report.md) e [backlog](../qa/visual-polish/baseline.md).
+- **Rodada atual:** estabilização antes da V7. Comece pelo [relatório](../qa/stabilization/report.md) e pela [matriz funcional](../qa/stabilization/matrix.md).
 - **Classificação:** `PLAYABLE_WITH_LIMITATIONS`.
-- **Próximos passos:** medir em GPU física; ligar `learnset`/`equippedMoves` ao núcleo (B17); playtest humano; soak de 90 min.
-- **Alterações sem commit** na árvore local, para revisão do proprietário.
+- **Ao atualizar:** `pnpm install`, depois `pnpm db:migrate` (a `004_progress.sql` só acrescenta colunas e uma tabela).
+- **Próximos passos:** V7 (P128–P144) pode começar. GPU física e playtest humano seguem abertos e voltam em P143.
+
+## Visual Polish (RV01–RV09)
+
+- Revisão independente e Visual Polish: [relatório](../qa/visual-polish/report.md) e [backlog](../qa/visual-polish/baseline.md).
+- **Classificação:** `PLAYABLE_WITH_LIMITATIONS`.
 
 ## Histórico V6.1 (P116–P127)
 

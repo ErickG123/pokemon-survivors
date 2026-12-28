@@ -1,0 +1,102 @@
+{
+ "kind": "4 clientes por protocolo (sem renderização)",
+ "targetMinutes": 90,
+ "elapsedMinutes": 12.2,
+ "rounds": 12,
+ "failures": 1,
+ "samples": [
+  {
+   "at": 0,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.5,
+    61.2
+   ]
+  },
+  {
+   "at": 62,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 124,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    61.1,
+    60.2
+   ]
+  },
+  {
+   "at": 186,
+   "exitCode": 1,
+   "error": "Error: socket qa_my6igl9h_3"
+  },
+  {
+   "at": 248,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.3,
+    60.9
+   ]
+  },
+  {
+   "at": 310,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.5,
+    61.2
+   ]
+  },
+  {
+   "at": 372,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 434,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 496,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 558,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.5,
+    60.9
+   ]
+  },
+  {
+   "at": 620,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.5,
+    60.6
+   ]
+  },
+  {
+   "at": 682,
+   "exitCode": 0,
+   "ticksPerSecond": [
+    60.3,
+    61.6
+   ]
+  }
+ ]
+}

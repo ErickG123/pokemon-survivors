@@ -1,9 +1,11 @@
 import React, { useState } from "react";
-import { elements, evolution, names, species, technique } from "../../../../packages/game-content/src/index";
-import { getAttackProfile, getCombatProfile } from "../../../../packages/game-content/src/progression-v6";
-import type { Profile } from "../../../../packages/contracts/src/index";
-import { archetypes, clockText, typeNames } from "../ui-text";
+import { elements, evolution, names, species } from "../../../../packages/game-content/src/index";
+import { getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
+import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
+import { applyAction, researchBalance, TRAIN_COST, type Profile } from "../../../../packages/contracts/src/index";
+import { archetypes, clockText, decimal, typeNames } from "../ui-text";
 import { Portrait } from "./Portrait";
+import { MovePicker, refusal, type Act } from "./Preparation";
 
 const outcomes: Record<string, string> = { success: "Extração", defeat: "Derrota", abandon: "Abandono" };
 const statNames: [string, string][] = [["hp", "Vida"], ["attack", "Ataque"], ["defense", "Defesa"], ["special-attack", "Atq. esp."], ["special-defense", "Def. esp."], ["speed", "Velocidade"]];
@@ -15,12 +17,13 @@ export function CollectionPanel({ profile, updateProfile }: { profile: Profile; 
     trained = profile.trained.includes(id);
   const a = species(id)?.stats as Record<string, number> | undefined,
     b = next ? (species(next)?.stats as Record<string, number> | undefined) : undefined;
-  const tech = technique(id),
-    prof = getCombatProfile(id);
+  const passive = passiveOf(id),
+    // Os botões já vêm desabilitados quando a regra recusaria.
+    act: Act = (a) => refusal(profile, a) || updateProfile(applyAction(profile, a));
   return (
     <>
       <h2>Coleção</h2>
-      <p>{profile.collection.length} espécies registradas · {profile.credits} créditos · {profile.research} de pesquisa</p>
+      <p>{profile.collection.length} espécies registradas · {profile.credits} créditos · {researchBalance(profile)} de pesquisa disponível</p>
       <div className="dex">
         <div className="dexGrid" role="listbox" aria-label="Espécies">
           {profile.collection.map((n) => (
@@ -39,10 +42,11 @@ export function CollectionPanel({ profile, updateProfile }: { profile: Profile; 
               <div className="tags">
                 {species(id)?.types.map((t) => <span key={t} style={{ "--tone": elements[t] || "#b9ae98" } as React.CSSProperties}>{typeNames[t] || t}</span>)}
               </div>
-              <small>{archetypes[prof.archetype]} · {prof.passiveTitle}</small>
+              <small>{archetypes[getAttackProfile(id).archetype]} · {passive.title}</small>
             </div>
           </header>
-          <p><b>{tech.name}</b> · {typeNames[tech.type] || tech.type} · poder {tech.power} · alcance {tech.range} m · recarga {tech.cooldown} s<br />Golpe básico · poder {getAttackProfile(id).basicPower} · alcance {getAttackProfile(id).basicRange} m</p>
+          <p><b>{passive.title}:</b> {passiveText(passive)}<br />Golpe básico · poder {getAttackProfile(id).basicPower} · alcance {decimal(getAttackProfile(id).basicRange)} m</p>
+          <MovePicker p={profile} act={act} id={id} />
           {a && (
             <table className="compare">
               <thead><tr><th>Atributo</th><th>{names[id]}</th>{b && <th>{names[next]}</th>}</tr></thead>
@@ -60,7 +64,7 @@ export function CollectionPanel({ profile, updateProfile }: { profile: Profile; 
           {trainable && (
             <div className="trainRow">
               <span>{trained ? `Começa as expedições como ${names[next]}.` : `Treinar faz ${names[id]} iniciar cada expedição já como ${names[next]}.`}</span>
-              <button disabled={profile.credits < 10 || trained} onClick={() => updateProfile({ ...profile, credits: profile.credits - 10, trained: [...profile.trained, id] })}>
+              <button disabled={profile.credits < TRAIN_COST || trained} onClick={() => act({ type: "train", species: id })}>
                 {trained ? "Treinado" : "Treinar · 10 créditos"}
               </button>
             </div>

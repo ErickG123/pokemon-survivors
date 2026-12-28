@@ -1,16 +1,21 @@
 import { pool } from "../../../infrastructure/database/pool";
+import { ProgressRepository } from "./progress.repository";
 
 export class PlayersRepository {
   async getProfileWithHistory(userId: string) {
     const profileRes = await pool.query(
-      "SELECT u.id,u.name,u.public_ranking,p.credits,p.research,p.campaign_flags,p.completed_missions FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=$1",
+      "SELECT u.id,u.name,u.public_ranking FROM users u WHERE u.id=$1",
       [userId],
     );
     const historyRes = await pool.query(
       "SELECT run_id,outcome,score,created_at FROM verified_runs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",
       [userId],
     );
-    return { ...profileRes.rows[0], history: historyRes.rows };
+    return {
+      ...profileRes.rows[0],
+      ...(await new ProgressRepository().get(userId)),
+      history: historyRes.rows,
+    };
   }
 
   async setPublicRanking(userId: string, enabled: boolean): Promise<void> {

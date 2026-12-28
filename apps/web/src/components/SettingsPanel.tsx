@@ -1,5 +1,5 @@
 import React from "react";
-import { defaults, type Profile, type Settings } from "../../../../packages/contracts/src/index";
+import { auditCampaign, defaults, type Profile, type Settings } from "../../../../packages/contracts/src/index";
 import { actionNames, keyLabel } from "../ui-text";
 
 export function SettingsPanel({ profile, updateProfile, setError, onExport, onImport }: {
@@ -7,6 +7,7 @@ export function SettingsPanel({ profile, updateProfile, setError, onExport, onIm
 }) {
   const s = profile.settings;
   const set = (v: Partial<Settings>) => updateProfile({ ...profile, settings: { ...s, ...v } });
+  const unproven = auditCampaign(profile);
   const toggle = (key: "autoAttack" | "reducedMotion" | "highContrast", label: string, hint: string) => (
     <label className="switchRow">
       <input type="checkbox" aria-label={label} checked={s[key]} onChange={(e) => set({ [key]: e.target.checked })} />
@@ -62,6 +63,9 @@ export function SettingsPanel({ profile, updateProfile, setError, onExport, onIm
             ))}
           </div>
           <h3>Dados</h3>
+          {unproven.length > 0 && (
+            <p className="fine">Sem extração compatível no histórico: {unproven.join("; ")}. Uma versão anterior podia liberar capítulos fora da missão. Seu progresso foi mantido.</p>
+          )}
           <div className="stack">
             <button onClick={() => updateProfile({ ...profile, settings: { ...defaults, bindings: { ...defaults.bindings } } })}>Restaurar opções</button>
             <button onClick={onExport}>Exportar save</button>

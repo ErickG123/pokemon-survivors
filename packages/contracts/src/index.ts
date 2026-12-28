@@ -1,15 +1,5 @@
-export type RunResult = {
-  id: string;
-  outcome: "success" | "defeat" | "abandon";
-  ticks: number;
-  captured: number[];
-  credits: number;
-  research: number;
-  damage: number;
-  defeated: number;
-  seed: number;
-  contract: string;
-};
+import { newProgress, repairProgress, settle, type Progress, type RunResult } from "./progress";
+export * from "./progress";
 export const defaultBindings = {
   up: "KeyW",
   down: "KeyS",
@@ -31,30 +21,13 @@ export type Settings = {
   quality: "low" | "medium" | "high";
   highContrast: boolean;
 };
-export type RosterMemberMeta = {
-  permanentXp: number;
-  level: number;
-  learnedMoves: string[];
-  equippedMoves: string[];
-};
-
-export type Profile = {
+export type Profile = Progress & {
   version: 1;
-  credits: number;
-  research: number;
-  collection: number[];
   team: number[];
   history: RunResult[];
   settings: Settings;
-  trained: number[];
   tutorial: boolean;
-  campaignFlags: string[];
-  completedMissions: string[];
-  discoveries: string[];
   lessonsCompleted: string[];
-  inventory: Record<string, number>;
-  achievements: string[];
-  rosterMeta: Record<number, RosterMemberMeta>;
 };
 export const defaults: Settings = {
   bindings: { ...defaultBindings },
@@ -67,22 +40,13 @@ export const defaults: Settings = {
 };
 export function newProfile(): Profile {
   return {
+    ...newProgress(),
     version: 1,
-    credits: 0,
-    research: 0,
-    collection: [906, 909, 912],
     team: [906],
     history: [],
     settings: { ...defaults, bindings: { ...defaultBindings } },
-    trained: [],
     tutorial: false,
-    campaignFlags: [],
-    completedMissions: [],
-    discoveries: ["base-ambar", "forest-01"],
     lessonsCompleted: [],
-    inventory: {},
-    achievements: [],
-    rosterMeta: {},
   };
 }
 const validNumber = (n: unknown): n is number =>
@@ -160,103 +124,12 @@ export function validateProfile(value: unknown): Profile {
     !["low", "medium", "high"].includes(settings.quality)
   )
     throw new Error("Configurações inválidas");
-  return { ...newProfile(), ...p, settings } as Profile;
+  return { ...newProfile(), ...repairProgress(p), settings } as Profile;
 }
-export type MissionReward = {
-  id: string;
-  grantFlag: string;
-  bonusCredits: number;
-  bonusResearch: number;
-  regionId?: string;
-};
-
-export function consolidate(
-  p: Profile,
-  r: RunResult,
-  mission?: MissionReward,
-  lootSatchel?: Record<string, number>,
-): Profile {
+/** Consolida uma expedição local uma única vez. A missão vem do próprio resultado, nunca da tela. */
+export function consolidate(p: Profile, r: RunResult, loot?: Record<string, number>): Profile {
   if (p.history.some((h) => h.id === r.id)) return p;
-  const completedBefore = mission ? p.completedMissions.includes(mission.id) : false;
-  const grantMission = r.outcome === "success" && mission && !completedBefore;
-  const bonusCredits = grantMission ? mission.bonusCredits : 0;
-  const bonusResearch = grantMission ? mission.bonusResearch : 0;
-  // Tônico de Pesquisa: +20% sobre a pesquisa de uma extração bem-sucedida, como a loja descreve.
-  const tonic =
-    r.outcome === "success" && (p.inventory?.research_tonic || 0) > 0
-      ? Math.round((r.research + bonusResearch) * 0.2)
-      : 0;
-  const campaignFlags =
-    grantMission && !p.campaignFlags.includes(mission.grantFlag)
-      ? [...p.campaignFlags, mission.grantFlag]
-      : p.campaignFlags;
-  const completedMissions = grantMission
-    ? [...p.completedMissions, mission.id]
-    : p.completedMissions;
-  const discoveries =
-    mission?.regionId && !p.discoveries.includes(mission.regionId)
-      ? [...p.discoveries, mission.regionId]
-      : p.discoveries;
-
-  const collection = [...new Set([...p.collection, ...r.captured])];
-  const inventory = { ...p.inventory };
-  if (r.outcome === "success" && lootSatchel) {
-    for (const [itemId, qty] of Object.entries(lootSatchel)) {
-      if (qty > 0) inventory[itemId] = Math.min(99, (inventory[itemId] || 0) + qty);
-    }
-  }
-
-  const achievements = new Set(p.achievements || []);
-  if (r.outcome === "success") achievements.add("first_expedition");
-  if (r.captured.length > 0) achievements.add("first_capture");
-  if (collection.length >= 5) achievements.add("collector_5");
-  if (campaignFlags.includes("ch1_cleared")) achievements.add("campaign_ch1");
-  if (campaignFlags.includes("ch5_cleared")) achievements.add("campaign_complete");
-
-  return {
-    ...p,
-    credits: p.credits + r.credits + bonusCredits,
-    research: p.research + r.research + bonusResearch + tonic,
-    collection,
-    history: [r, ...p.history],
-    campaignFlags,
-    completedMissions,
-    discoveries,
-    inventory,
-    achievements: [...achievements],
-  };
-}
-
-export function purchaseItem(
-  p: Profile,
-  itemId: string,
-  cost: number,
-  maxStack: number,
-): Profile {
-  const current = p.inventory[itemId] || 0;
-  if (cost < 0 || p.credits < cost || current >= maxStack) return p;
-  return {
-    ...p,
-    credits: p.credits - cost,
-    inventory: { ...p.inventory, [itemId]: current + 1 },
-  };
-}
-
-export function sellItem(
-  p: Profile,
-  itemId: string,
-  refundCredits: number,
-): Profile {
-  if (itemId.startsWith("key_") || itemId.startsWith("quest_")) return p;
-  const current = p.inventory[itemId] || 0;
-  if (current <= 0 || refundCredits < 0) return p;
-  const inventory = { ...p.inventory, [itemId]: current - 1 };
-  if (inventory[itemId] === 0) delete inventory[itemId];
-  return {
-    ...p,
-    credits: p.credits + refundCredits,
-    inventory,
-  };
+  return { ...settle(p, r, loot), history: [r, ...p.history] };
 }
 
 export function completeLesson(p: Profile, lessonId: string): Profile {

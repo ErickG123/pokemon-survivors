@@ -12,6 +12,8 @@ export type DebugState = {
   swapCd: number;
   mode?: string;
   missionId?: string;
+  balls: number;
+  events: { tick: number; kind: string; from?: number; type?: string; move?: string }[];
   world: {
     seed: number;
     bounds: number[];
@@ -30,6 +32,7 @@ export type DebugState = {
     hp: number;
     maxHp: number;
     skillCd: number;
+    move?: string;
     dodgeCd: number;
     boss?: boolean;
     capturable?: boolean;
@@ -122,3 +125,10 @@ export async function holdUntil(
 /** Para onde um jogador andaria agora: rota do próprio núcleo, somente leitura. */
 export const waypoint = (page: Page, to: { x: number; z: number }) =>
   page.evaluate((goal) => window.__expeditionsDebug!.waypoint(goal), to);
+
+/** Abandona pela pausa, como um jogador, e volta à base. */
+export async function abandon(page: Page) {
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Abandonar e ver resultado" }).click();
+  await page.getByRole("button", { name: /Voltar à base/ }).click();
+}

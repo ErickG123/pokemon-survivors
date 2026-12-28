@@ -134,8 +134,10 @@ chart.file_format = "JPEG"
 chart.save(filepath=str((out / "map.jpg").resolve()), quality=82)
 
 ox, oz = world.objective
+# A base da relíquia é sólida. Entra por último para não alterar o sorteio da vegetação.
+world.hit(ox, oz, world.pedestal * .55, "relic")
 manifest = {
-    "schemaVersion": 1, "worldVersion": 3, "id": cfg["id"], "seed": args.seed, "generator": "field-atlas-v3",
+    "schemaVersion": 1, "worldVersion": 4, "id": cfg["id"], "seed": args.seed, "generator": "field-atlas-v3",
     "biome": cfg["biome"], "layout": layout, "category": args.category, "blender": bpy.app.version_string,
     "units": "meters", "axes": "glTF Y-up; world x=Blender x, world z=-Blender y",
     "license": "Original procedural geometry", "visualStatus": "reviewed-in-browser",

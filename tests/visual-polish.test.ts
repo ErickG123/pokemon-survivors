@@ -203,10 +203,11 @@ describe("equipe e progressão", () => {
 describe("contratos com o jogador", () => {
   const result: RunResult = { id: "t1", outcome: "success", ticks: 1, captured: [], credits: 0, research: 50, damage: 0, defeated: 0, seed: 1, contract: "research" };
   it("o Tônico de Pesquisa entrega os 20% anunciados na loja, só na extração", () => {
-    const p = { ...newProfile(), inventory: { research_tonic: 1 } };
-    expect(consolidate(p, result).research).toBe(60);
-    expect(consolidate(p, { ...result, outcome: "abandon" }).research).toBe(50);
-    expect(consolidate(newProfile(), result).research).toBe(50);
+    const p = newProfile();
+    expect(consolidate(p, { ...result, tonic: true }).research).toBe(60);
+    expect(consolidate(p, { ...result, tonic: true, outcome: "abandon" }).research).toBe(50);
+    // Tônico só no estoque, sem ter saído na mochila, não vale.
+    expect(consolidate({ ...p, inventory: { research_tonic: 1 } }, result).research).toBe(50);
   });
   it("saves antigos ganham qualidade e contraste padrão; valores inválidos são recusados", () => {
     const old = JSON.parse(JSON.stringify(newProfile()));

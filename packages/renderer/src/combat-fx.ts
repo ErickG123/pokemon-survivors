@@ -1,6 +1,6 @@
 import type { Event, Point, Run } from "../../game-core/src/index";
 import { CAPTURE_TICKS } from "../../game-core/src/index";
-import { elements } from "../../game-content/src/index";
+import { elements, moves } from "../../game-content/src/index";
 import { rgb, Shape, type FxBatch, type RGB } from "./fx";
 
 type Ground = (p: Point) => number;
@@ -34,7 +34,34 @@ export class CombatFx {
     const y = this.ground(at) + 0.75,
       color = tone(e.type),
       heading = Math.atan2(uz, ux);
-    if (e.type === "grass") {
+    const shape = (e.move && moves[e.move]?.fx) || "element";
+    if (shape === "claw") {
+      // Três riscos paralelos na cor do tipo.
+      for (let i = -1; i < 2; i++)
+        this.fx.spawn({ x: at.x + ux * 1.3 - uz * i * 0.42, y: y - 0.05 + i * 0.12, z: at.z + uz * 1.3 + ux * i * 0.42, vx: ux * 7, vz: uz * 7, drag: 6, delay: (i + 1) * 0.035, life: 0.24, size: 1.05, grow: 0.7, rot: heading - Math.PI / 2, color: i ? color : WHITE, shape: Shape.slash, flat: true, alpha: 0.95, add: 0.4 });
+    } else if (shape === "wave") {
+      // Frente aberta: o desenho cobre o mesmo cone que o golpe alcança.
+      for (let i = 0; i < (this.reduced ? 9 : 26); i++) {
+        const a = heading + rand(-1.4, 1.4),
+          v = rand(0.8, 1.05) * len * 3.2;
+        this.fx.spawn({ x: at.x, y: y - 0.3 + rand(-0.1, 0.3), z: at.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(0, 1.2), drag: 3, life: rand(0.35, 0.55), size: 0.3, grow: 1.6, rot: rand(0, 6), color: [1, 0.8, 0.36], to: [0.9, 0.26, 0.08], shape: Shape.smoke, param: rand(0, 1) });
+      }
+      this.fx.spawn({ x: at.x + ux, y: y - 0.68, z: at.z + uz, life: 0.45, size: 0.8, grow: len, color: [1, 0.55, 0.2], shape: Shape.ring, param: 0.1, flat: true, alpha: 0.8, add: 0.6 });
+    } else if (shape === "cloud") {
+      for (let i = 0; i < (this.reduced ? 8 : 24); i++) {
+        const a = i * 2.4,
+          d = (len * Math.sqrt((i + 1) / 24)) * 0.95;
+        this.fx.spawn({ x: at.x + Math.cos(a) * d * 0.3, y: y + rand(-0.4, 0.5), z: at.z + Math.sin(a) * d * 0.3, vx: Math.cos(a) * d * 1.6, vz: Math.sin(a) * d * 1.6, vy: rand(0, 0.6), drag: 2, delay: i * 0.008, life: rand(0.7, 1.1), size: 0.22, grow: 0.8, color: [0.97, 0.9, 0.5], to: [0.6, 0.85, 0.45], shape: i % 3 ? Shape.glow : Shape.star, alpha: 0.75 });
+      }
+      this.fx.spawn({ x: at.x, y: y - 0.7, z: at.z, life: 0.5, size: 0.6, grow: len, color, shape: Shape.ring, param: 0.08, flat: true, alpha: 0.8 });
+    } else if (shape === "rush") {
+      // Esteira do ponto de partida até onde o núcleo levou o atacante.
+      for (let i = 0; i < (this.reduced ? 8 : 22); i++) {
+        const k = i / 22;
+        this.fx.spawn({ x: at.x + ux * 3 * k, y: y - 0.45, z: at.z + uz * 3 * k, vx: -uz * rand(-2.6, 2.6), vz: ux * rand(-2.6, 2.6), vy: rand(1.5, 3.6), gravity: 10, delay: k * 0.05, life: 0.45, size: 0.15, stretch: 1.6, color: i % 3 ? color : WHITE, shape: Shape.streak, add: 0.25 });
+      }
+      this.fx.spawn({ x: at.x + ux * 3.4, y: y - 0.3, z: at.z + uz * 3.4, life: 0.3, size: 1.5, grow: 1, rot: heading - Math.PI / 2, color, shape: Shape.slash, flat: true, alpha: 0.9, add: 0.4 });
+    } else if (e.type === "grass") {
       // Leque de folhas que corta o ar em espiral.
       for (let i = 0; i < (this.reduced ? 5 : 13); i++) {
         const spread = (i - 6) * 0.055,
@@ -111,6 +138,8 @@ export class CombatFx {
       this.burst(p, y, 10, (a) => ({ x: p.x, y: y + 0.6, z: p.z, vx: Math.cos(a) * 2.4, vz: Math.sin(a) * 1.8, vy: rand(0.6, 2), drag: 2.5, life: 0.6, size: 0.28, grow: 0.8, color: [0.95, 0.93, 0.86], alpha: 0.85, shape: Shape.smoke, param: rand(0, 1) }));
     else if (e.kind === "pickup")
       this.burst(p, y, 8, (a) => ({ x: p.x + Math.cos(a) * 0.4, y: y + 0.2, z: p.z + Math.sin(a) * 0.3, vy: rand(1.6, 3), life: 0.55, size: 0.16, color: [1, 0.86, 0.45], shape: Shape.star, add: 0.6 }));
+    else if (e.kind === "mend" || e.kind === "revive")
+      this.burst(p, y, e.kind === "mend" ? 7 : 20, (a, i) => ({ x: p.x + Math.cos(a) * 0.55, y: y + 0.15, z: p.z + Math.sin(a) * 0.45, vy: rand(1.2, 2.8), delay: i * 0.02, life: 0.7, size: 0.17, color: [0.66, 1, 0.6], to: [1, 0.95, 0.6], shape: Shape.star, add: 0.6 }));
     else if (e.kind === "capture_reject")
       this.fx.spawn({ x: p.x, y: y + 0.05, z: p.z, life: 0.45, size: 1.1, grow: -0.35, color: [1, 0.46, 0.38], shape: Shape.ring, param: 0.1, flat: true });
     else if (e.kind === "objective" || e.kind === "extract")

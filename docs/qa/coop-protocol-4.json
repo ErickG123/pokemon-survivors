@@ -1,37 +1,100 @@
 {
-  "date": "2026-12-26T21:42:15.906Z",
+  "date": "2026-12-28T00:09:19.622Z",
   "clients": 4,
-  "seconds": 23,
-  "outcome": "success",
-  "captured": [
-    906
-  ],
-  "reconnected": true,
-  "maxSnapshotBytes": 16867,
-  "concurrentCapture": {
-    "target": 7,
-    "attempts": 4,
-    "captures": 1,
-    "balls": 1,
-    "pending": 1
+  "maxSnapshotBytes": 23998,
+  "first": {
+    "seed": 12345,
+    "seconds": 22,
+    "ticks": 1326,
+    "balls": 5,
+    "reconnected": true,
+    "concurrentCapture": {
+      "target": 6,
+      "attempts": 4,
+      "captures": 1,
+      "throws": 2,
+      "balls": 2,
+      "pending": 1
+    },
+    "picks": [
+      [
+        "range",
+        "heal"
+      ],
+      [
+        "heal",
+        "range"
+      ],
+      [
+        "speed",
+        "power"
+      ],
+      [
+        "speed",
+        "speed"
+      ]
+    ],
+    "upgrades": [
+      {
+        "range": 1,
+        "heal": 1
+      },
+      {
+        "heal": 1,
+        "range": 1
+      },
+      {
+        "speed": 1,
+        "power": 1
+      },
+      {
+        "speed": 2
+      }
+    ]
   },
-  "sameResult": true,
-  "profiles": [
-    {
-      "credits": 28,
-      "history": 1
-    },
-    {
-      "credits": 28,
-      "history": 1
-    },
-    {
-      "credits": 28,
-      "history": 1
-    },
-    {
-      "credits": 28,
-      "history": 1
-    }
-  ]
+  "second": {
+    "seed": 12346,
+    "seconds": 27,
+    "ticks": 1662,
+    "balls": 7,
+    "picks": [
+      [
+        "heal",
+        "heal"
+      ],
+      [
+        "speed",
+        "range"
+      ],
+      [
+        "speed",
+        "speed"
+      ],
+      [
+        "range",
+        "speed"
+      ]
+    ],
+    "upgrades": [
+      {
+        "heal": 2
+      },
+      {
+        "speed": 1,
+        "range": 1
+      },
+      {
+        "speed": 2
+      },
+      {
+        "range": 1,
+        "speed": 1
+      }
+    ]
+  },
+  "refusedInvalidRequests": 4,
+  "ineligibleGuest": {
+    "flags": [],
+    "credits": 32
+  }
 }

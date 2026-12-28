@@ -1,4 +1,7 @@
-import { catalog, evolution, names, techniques } from "./index";
+import { catalog, evolution, names } from "./index";
+import { learnsets, moves } from "./moves";
+import { passiveOf, passiveText } from "./passives";
+import { shopCatalog } from "./campaign";
 import { regions } from "./world-graph";
 
 export type ManualCategory =
@@ -23,9 +26,13 @@ export type ManualPage = {
 export const manualContentVersion = 2;
 
 export function buildManualPages(): ManualPage[] {
-  const techLines = Object.entries(techniques)
-    .map(([id, t]) => `${names[Number(id)]}: ${t.name} (${t.type}, poder ${t.power}, alcance ${t.range} m, recarga ${t.cooldown} s)`)
+  const techLines = Object.entries(learnsets)
+    .map(([id, set]) => `${names[Number(id)]}: ${set.map(({ level, move }) => `${moves[move].name} (nível ${level}, poder ${moves[move].power}, alcance ${moves[move].range} m, recarga ${moves[move].cooldown} s). ${moves[move].text}`).join(" ")}`)
     .join(" | ");
+  const passiveLines = Object.keys(learnsets)
+    .map((id) => `${names[Number(id)]}: ${passiveOf(Number(id)).title}. ${passiveText(passiveOf(Number(id)))}`)
+    .join(" | ");
+  const itemLines = shopCatalog.map((i) => `${i.name}: ${i.description} Até ${i.carryMax} por saída.`).join(" ");
 
   const evoLines = Object.entries(evolution)
     .map(([from, to]) => `${names[Number(from)]} → ${names[Number(to)]}`)
@@ -61,6 +68,14 @@ export function buildManualPages(): ManualPage[] {
           body: techLines,
         },
         {
+          heading: "Aprender e equipar",
+          body: "A pesquisa de cada saída também vira experiência para quem participou. No nível indicado, a linha aprende o golpe para sempre. Escolha a técnica equipada na Coleção, antes de sair; a evolução não muda a escolha.",
+        },
+        {
+          heading: "Passivas",
+          body: passiveLines,
+        },
+        {
           heading: "Esquiva",
           body: "A esquiva concede breve invulnerabilidade (0,35 s) e entra em recarga de 2 s. Use para atravessar ataques telegrafados.",
         },
@@ -75,7 +90,7 @@ export function buildManualPages(): ManualPage[] {
       sections: [
         {
           heading: "Vantagens Elementais",
-          body: "Ataques com vantagem causam 1,5× de dano; ataques resistidos causam 0,75×. Técnicas elementais também aplicam estados como lentidão (grama/água) ou dano contínuo (fogo).",
+          body: "Cada tipo do alvo com fraqueza dobra o dano, cada resistência corta pela metade e a imunidade anula. Queimadura (fogo) e veneno (planta) ferem a cada segundo; lentidão (água e pólen) reduz a velocidade.",
         },
       ],
     },
@@ -141,8 +156,12 @@ export function buildManualPages(): ManualPage[] {
       keywords: ["loja", "clinica", "itens", "creditos", "servicos"],
       sections: [
         {
-          heading: "Serviços da Base",
-          body: "Na Base Âmbar você pode recuperar a equipe, adquirir esferas extras e kits de campo com créditos obtidos em expedições válidas, e treinar espécies iniciais.",
+          heading: "Pesquisa",
+          body: "O total de pesquisa é o seu histórico e nunca diminui. O saldo é o que ainda pode ser usado no laboratório da base: relatórios de habitat mostram quem aparece, quando e onde; o estudo de técnica dá experiência a uma espécie.",
+        },
+        {
+          heading: "Suprimentos e clínica",
+          body: `${itemLines} O que você leva é gasto na partida, com ou sem sucesso; o que fica no estoque não faz efeito. Treino livre não gasta nada.`,
         },
       ],
     },

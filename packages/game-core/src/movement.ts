@@ -15,6 +15,19 @@ export function walkable(w: World, p: Point, r = 0.45) {
   );
 }
 
+/** Ponto livre mais próximo: objetivos podem ser sólidos, e quem chega ou nasce ali precisa de chão. */
+export function openSpot(w: World, p: Point, r = 0.45): Point {
+  if (walkable(w, p, r)) return p;
+  for (let d = 0.25; d <= 4; d += 0.25)
+    for (let i = 0; i < 16; i++) {
+      // Começa pelo sul, de onde as trilhas chegam.
+      const a = Math.PI / 2 + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 8,
+        at = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d };
+      if (walkable(w, at, r)) return at;
+    }
+  return p;
+}
+
 /** Contorna obstáculos redondos em vez de grudar neles. Contra parede reta não há ângulo livre, e o ator para. */
 function slide(w: World, a: Point, v: Point, step: number, r: number) {
   const heading = Math.atan2(v.z, v.x);
@@ -61,7 +74,10 @@ export function clearLine(w: World, a: Point, b: Point, r = 0.45) {
   return true;
 }
 
-export function route(w: World, start: Point, end: Point): Point[] {
+export function route(w: World, start: Point, goal: Point): Point[] {
+  // Destino sólido (a relíquia): basta uma célula de onde dê para interagir.
+  const end = openSpot(w, goal),
+    near = walkable(w, goal) ? 0 : 3.05;
   const size = 2,
     key = (x: number, z: number) => x + "," + z;
   const sx = Math.round(start.x / size),
@@ -73,7 +89,7 @@ export function route(w: World, start: Point, end: Point): Point[] {
   prev.set(key(sx, sz), "");
   for (let i = 0; i < q.length && i < 2500; i++) {
     const p = q[i];
-    if (p.x === ex && p.z === ez) {
+    if ((p.x === ex && p.z === ez) || distance({ x: p.x * size, z: p.z * size }, goal) < near) {
       let k = key(p.x, p.z);
       const out: Point[] = [];
       while (k) {
@@ -132,7 +148,8 @@ function distanceField(w: World, to: Point) {
 }
 
 /** Próximo ponto visível em linha reta no caminho até o destino (respeita sólidos, água e pontes). */
-export function nextWaypoint(w: World, from: Point, to: Point): Point {
+export function nextWaypoint(w: World, from: Point, goal: Point): Point {
+  const to = openSpot(w, goal);
   if (clearLine(w, from, to)) return to;
   const field = distanceField(w, to);
   let best: Point | undefined,

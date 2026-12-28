@@ -1,17 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { Mode } from "../../../../packages/game-core/src/index";
-import { elements, evolution, names, playable, species, technique } from "../../../../packages/game-content/src/index";
+import { elements, evolution, names, playable, species, moves } from "../../../../packages/game-content/src/index";
 import { normalEncounters } from "../../../../packages/game-content/src/encounters";
-import { regions, isRegionUnlocked } from "../../../../packages/game-content/src/world-graph";
+import { missionProblem, modeProblem, playableWorlds, worldOfRegion } from "../../../../packages/game-content/src/worlds";
+import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
 import { availableMissions, endgameChallenges, npcs, shopCatalog } from "../../../../packages/game-content/src/campaign";
-import { purchaseItem, sellItem, type Profile } from "../../../../packages/contracts/src/index";
-import { achievementsCatalog, getCombatProfile } from "../../../../packages/game-content/src/progression-v6";
+import { applyAction, equippedMove, refundOf, researchBalance, Rejected, type Action, type Profile } from "../../../../packages/contracts/src/index";
+import { achievementsCatalog, getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
 import { archetypes, chapterOf, places, typeNames } from "../ui-text";
 import { Icon, type IconName } from "./Icon";
 import { Portrait } from "./Portrait";
+import { HabitatReport, ResearchDesk, SupplyPicker, SupplyShop } from "./Preparation";
 
-/** Índice da região jogável de cada missão. */
-const missionPlace: Record<string, number> = { "forest-01": 0, "forest-north": 1, "coast-01": 3, "caldera-01": 5, "observatory-01": 6 };
 const modes: [Mode, string, string][] = [
   ["expedition", "Expedição", "Cumpra o contrato e extraia"],
   ["training", "Treino", "Alvo de treino, sem recompensa"],
@@ -22,6 +22,7 @@ const modes: [Mode, string, string][] = [
 const tabs = [
   ["expedition", "Expedição", "flag"],
   ["services", "Base & Serviços", "people"],
+  ["research", "Pesquisa", "book"],
   ["bag", "Bolsa & Conquistas", "bag"],
   ["endgame", "Desafios", "trophy"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
@@ -53,15 +54,40 @@ export function ExpeditionPreparation({
     if (body.current) body.current.scrollTop = 0;
   }, [hubTab]);
 
+  const act = (a: Action) => {
+    try {
+      updateProfile(applyAction(profile, a));
+      const bought = a.type === "buy" && shopCatalog.find((i) => i.id === a.item);
+      setServiceMsg(bought ? (bought.service ? "Preparo clínico pronto para a próxima saída" : `Adquirido: ${bought.name}`) : "");
+    } catch (e) {
+      if (!(e instanceof Rejected)) throw e;
+      setServiceMsg(e.message);
+    }
+  };
+  const [dropped, setDropped] = useState("");
+  /** Região, modo e contrato mudam por aqui: se a combinação deixar de cumprir a missão, ela sai da seleção. */
+  const choose = (to: { region?: number; mode?: Mode; contract?: "research" | "defense" }) => {
+    const next = { region, mode, contract, ...to };
+    // Entrar na base com um modo de combate volta para a pesquisa; o contrário nem é oferecido.
+    if (modeProblem(playableWorlds[next.region].biome, next.mode, next.contract)) Object.assign(next, { mode: "expedition", contract: "research" });
+    setRegion(next.region);
+    setMode(next.mode);
+    setContract(next.contract);
+    const problem = selectedMissionId && missionProblem(selectedMissionId, { seed: playableWorlds[next.region].seed, mode: next.mode, contract: next.contract }, profile.campaignFlags);
+    if (problem) {
+      setDropped(`${openMissions.find((m) => m.id === selectedMissionId)?.title} saiu da seleção. ${problem}. Esta saída é um contrato livre.`);
+      setSelectedMissionId(undefined);
+    }
+  };
   const openMissions = availableMissions(profile.campaignFlags);
   const hasEndgame = profile.campaignFlags.includes("ch5_cleared");
   const npc = npcs.find((n) => n.id === activeNpc) || npcs[0];
   const place = places[region] || places[0];
   const isLocked = (i: number) => !!places[i].flag && !profile.campaignFlags.includes(places[i].flag!);
-  const biome = ["forest", "forest", "forest", "coast", "base", "caldera", "observatory"][region];
+  const biome = playableWorlds[region].biome;
   const fauna = [...new Set(normalEncounters.filter((e) => (e.biomes as string[]).includes(biome)).map((e) => e.species))];
-  const tech = technique(inspected),
-    prof = getCombatProfile(inspected);
+  const tech = moves[equippedMove(profile, inspected)],
+    passive = passiveOf(inspected);
   const roster = profile.collection.filter((id) => playable.includes(id));
 
   return (
@@ -80,7 +106,7 @@ export function ExpeditionPreparation({
         </div>
         <div className="wallet">
           <span><Icon name="coin" size={18} /> {profile.credits}<small> créditos</small></span>
-          <span><Icon name="book" size={18} /> {profile.research}<small> pesquisa</small></span>
+          <span><Icon name="book" size={18} /> {researchBalance(profile)}<small> pesquisa</small></span>
         </div>
       </header>
       <div className="prepBody" ref={body}>
@@ -88,7 +114,7 @@ export function ExpeditionPreparation({
           <div className="prepSpread">
             <div className="regionList" aria-label="Regiões">
               {places.map((p, i) => (
-                <button key={p.file} type="button" disabled={isLocked(i)} className={"regionCard " + (region === i ? "selected" : "")} aria-pressed={region === i} onClick={() => setRegion(i)}>
+                <button key={p.file} type="button" disabled={isLocked(i)} className={"regionCard " + (region === i ? "selected" : "")} aria-pressed={region === i} onClick={() => choose({ region: i })}>
                   <img src={`/regions/${p.file}.jpg`} alt="" loading="lazy" />
                   <span>
                     <strong>{p.name}</strong>
@@ -110,20 +136,20 @@ export function ExpeditionPreparation({
                 <div className="label">Contrato</div>
                 <div className="pillRow">
                   {modes.map(([m, label, hint]) => (
-                    <button key={m} type="button" title={hint} className={mode === m ? "selected" : ""} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>
+                    <button key={m} type="button" title={modeProblem(biome, m) || hint} disabled={!!modeProblem(biome, m)} className={mode === m ? "selected" : ""} aria-pressed={mode === m} onClick={() => choose({ mode: m })}>{label}</button>
                   ))}
                 </div>
                 {mode === "expedition" ? (
                   <div className="pillRow">
-                    <button type="button" className={contract === "research" ? "selected" : ""} aria-pressed={contract === "research"} onClick={() => setContract("research")}>Pesquisa · Ruína</button>
-                    <button type="button" className={contract === "defense" ? "selected" : ""} aria-pressed={contract === "defense"} onClick={() => setContract("defense")}>Combate · 5 alvos</button>
+                    <button type="button" className={contract === "research" ? "selected" : ""} aria-pressed={contract === "research"} onClick={() => choose({ contract: "research" })}>Pesquisa · Ruína</button>
+                    <button type="button" disabled={!!modeProblem(biome, mode, "defense")} title={modeProblem(biome, mode, "defense")} className={contract === "defense" ? "selected" : ""} aria-pressed={contract === "defense"} onClick={() => choose({ contract: "defense" })}>Combate · 5 alvos</button>
                   </div>
                 ) : <p className="fine">{modes.find(([m]) => m === mode)?.[2]}</p>}
               </div>
               <div className="briefRow">
                 <div className="label">Missão de Campanha ({profile.completedMissions.length}/5)</div>
                 <div className="pillRow">
-                  <button type="button" className={!selectedMissionId ? "selected" : ""} aria-pressed={!selectedMissionId} onClick={() => setSelectedMissionId(undefined)}>Contrato livre</button>
+                  <button type="button" className={!selectedMissionId ? "selected" : ""} aria-pressed={!selectedMissionId} onClick={() => { setSelectedMissionId(undefined); setDropped(""); }}>Contrato livre</button>
                   {openMissions.map((m) => (
                     <button
                       key={m.id}
@@ -135,8 +161,8 @@ export function ExpeditionPreparation({
                         setSelectedMissionId(m.id);
                         setMode("expedition");
                         setContract(m.contract);
-                        const i = missionPlace[m.regionId];
-                        if (i !== undefined) setRegion(i);
+                        setRegion(worldOfRegion(m.regionId));
+                        setDropped("");
                       }}
                     >
                       {m.title}{profile.completedMissions.includes(m.id) ? " ✓" : ""}
@@ -144,11 +170,13 @@ export function ExpeditionPreparation({
                   ))}
                 </div>
                 {selectedMissionId && <p className="fine">{openMissions.find((m) => m.id === selectedMissionId)?.summary}</p>}
+                {dropped && !selectedMissionId && <p className="serviceNotice" role="status">{dropped}</p>}
               </div>
               {fauna.length > 0 && (
                 <div className="briefRow fauna">
                   <div className="label">Avistamentos</div>
                   <div>{fauna.map((id) => <span key={id} title={names[id]}><Portrait id={id} size={30} /></span>)}</div>
+                  {profile.reports.includes(biome) ? <HabitatReport biome={biome} /> : <p className="fine">Um relatório de habitat, na aba Pesquisa, mostra quando e onde cada um aparece.</p>}
                 </div>
               )}
             </div>
@@ -176,13 +204,14 @@ export function ExpeditionPreparation({
                   );
                 })}
               </div>
+              <SupplyPicker p={profile} act={act} training={mode === "training"} />
               <div className="inspectCard">
                 <Portrait id={inspected} animated size={64} />
                 <div>
                   <strong>{names[inspected]}</strong>
                   <div className="tags">{species(inspected)?.types.map((t) => <span key={t} style={{ "--tone": elements[t] || "#b9ae98" } as React.CSSProperties}>{typeNames[t] || t}</span>)}</div>
-                  <span>{archetypes[prof.archetype]} · {tech.name}, poder {tech.power}</span>
-                  <small>{prof.passiveTitle}: {prof.passiveEffect}</small>
+                  <span>{archetypes[getAttackProfile(inspected).archetype]} · {tech.name}, poder {tech.power}</span>
+                  <small><b>{passive.title}:</b> {passiveText(passive)}</small>
                   {evolution[inspected] && <small>Evolui para {names[evolution[inspected]]} no nível 3 da expedição</small>}
                 </div>
               </div>
@@ -194,7 +223,7 @@ export function ExpeditionPreparation({
           <div className="stack">
             <p>
               Créditos disponíveis: <strong>{profile.credits}</strong> ·
-              Pesquisa: <strong>{profile.research}</strong>
+              Pesquisa: <strong>{researchBalance(profile)}</strong>
             </p>
             {serviceMsg && <p className="serviceNotice">{serviceMsg}</p>}
             <div className="pillRow">
@@ -226,56 +255,14 @@ export function ExpeditionPreparation({
                   ))}
               </div>
             </div>
-            <div className="row itemRow">
-              <div>
-                <strong>Clínica de atendimento</strong>
-                <div className="rowText">Toda saída já começa com a equipe em plena vida.</div>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setServiceMsg("Equipe descansou na Clínica de Campo (HP máximo restaurado para a próxima saída).")
-                }
-              >
-                Descansar na Clínica (Grátis)
-              </button>
-            </div>
-            <div className="label">Posto de Suprimentos</div>
-            <div className="stack">
-              {shopCatalog.map((item) => {
-                const owned = profile.inventory[item.id] || 0;
-                const canBuy =
-                  profile.credits >= item.cost && owned < item.maxStack;
-                return (
-                  <div className="row itemRow" key={item.id}>
-                    <div>
-                      <strong>
-                        {item.name} ({owned}/{item.maxStack})
-                      </strong>
-                      <div className="rowText">
-                        {item.description}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!canBuy}
-                      onClick={() => {
-                        const next = purchaseItem(
-                          profile,
-                          item.id,
-                          item.cost,
-                          item.maxStack,
-                        );
-                        updateProfile(next);
-                        setServiceMsg(`Adquirido: ${item.name}`);
-                      }}
-                    >
-                      {item.cost} créd.
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+            <SupplyShop p={profile} act={act} />
+          </div>
+        )}
+
+        {hubTab === "research" && (
+          <div className="stack">
+            {serviceMsg && <p className="serviceNotice">{serviceMsg}</p>}
+            <ResearchDesk p={profile} act={act} species={roster} />
           </div>
         )}
 
@@ -288,10 +275,10 @@ export function ExpeditionPreparation({
               <p>Bolsa vazia. Colete drops em expedições ou compre no Posto de Suprimentos.</p>
             ) : (
               shopCatalog
-                .filter((item) => (profile.inventory[item.id] || 0) > 0)
+                .filter((item) => !item.service && (profile.inventory[item.id] || 0) > 0)
                 .map((item) => {
                   const qty = profile.inventory[item.id] || 0;
-                  const refund = Math.floor(item.cost * 0.5);
+                  const refund = refundOf(item.cost);
                   return (
                     <div className="row itemRow" key={item.id}>
                       <div>
@@ -302,12 +289,7 @@ export function ExpeditionPreparation({
                           {item.description}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateProfile(sellItem(profile, item.id, refund))
-                        }
-                      >
+                      <button type="button" onClick={() => act({ type: "sell", item: item.id })}>
                         Vender (+{refund} créd.)
                       </button>
                     </div>
@@ -347,24 +329,21 @@ export function ExpeditionPreparation({
                 : "Conclua os 5 capítulos da campanha para liberar os desafios avançados."}
             </p>
             {endgameChallenges.map((c) => {
-              const unlocked = isRegionUnlocked(
-                regions.find((r) => r.id === c.regionId) || regions[0],
-                profile.campaignFlags,
-              );
+              const unlocked = profile.campaignFlags.includes(c.requiresFlag),
+                done = profile.completedChallenges.includes(c.id);
               return (
                 <div className="row itemRow" key={c.id}>
                   <div>
-                    <strong>{c.title}</strong>
+                    <strong>{c.title}{done ? " ✓" : ""}</strong>
                     <div className="rowText">
-                      {c.description}
+                      {c.description} {done ? "Bônus já recebido." : `Primeira vitória: +${c.bonusCredits} créditos.`}
                     </div>
                   </div>
                   <button
                     type="button"
                     disabled={!unlocked}
                     onClick={() => {
-                      setMode(c.mode);
-                      setRegion(c.regionId === "caldera-01" ? 5 : 6);
+                      choose({ mode: c.mode, region: worldOfRegion(c.regionId) });
                       setHubTab("expedition");
                     }}
                   >

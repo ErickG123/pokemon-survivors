@@ -2,10 +2,12 @@ import { describe, it, expect, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
 import { buildApp } from "../apps/api/src/app";
 import { pool } from "../apps/api/src/infrastructure/database/pool";
+import { ProgressRepository } from "../apps/api/src/modules/players/infrastructure/progress.repository";
 import { ExpeditionsRepository } from "../apps/api/src/modules/expeditions/infrastructure/expeditions.repository";
 
 const app = await buildApp();
 const expeditionsRepo = new ExpeditionsRepository();
+const progressRepo = new ProgressRepository();
 const name = "qa_" + randomUUID().slice(0, 12);
 const origin = "http://127.0.0.1:5173";
 let user = "";
@@ -88,36 +90,58 @@ describe("API e PostgreSQL real", () => {
     });
     expect(left.statusCode).toBe(200);
 
-    // Concurrent reward idempotency + campaign mission flag
+    // Recompensa concorrente idempotente + missão
     const result = {
-      outcome: "success",
+      id: randomUUID(),
+      seed: 12345,
+      contract: "research",
+      missionId: "m1-base-sinal",
+      captured: [930],
+      team: [906],
+      outcome: "success" as const,
       credits: 20,
-      research: 4,
+      research: 40,
       damage: 50,
       defeated: 2,
       ticks: 60,
     };
-    const runId = randomUUID();
-    await Promise.all(
-      Array.from({ length: 4 }, () =>
-        expeditionsRepo.awardRunRewards(
-          runId,
-          user,
-          12345,
-          result,
-          undefined,
-          "m1-base-sinal",
-        ),
-      ),
-    );
-    const balance = await pool.query(
-      "SELECT credits,research,campaign_flags,completed_missions FROM profiles WHERE user_id=$1",
-      [user],
-    );
-    expect(balance.rows[0].credits).toBe(20 + 25);
-    expect(balance.rows[0].research).toBe(4 + 30);
-    expect(balance.rows[0].campaign_flags).toEqual(["ch1_cleared"]);
-    expect(balance.rows[0].completed_missions).toEqual(["m1-base-sinal"]);
+    const gains = await Promise.all(Array.from({ length: 4 }, () => expeditionsRepo.settleRun(user, result, { field_kit: 1 })));
+    expect(gains.filter(Boolean)).toHaveLength(1);
+    const read = async () => (await app.inject({ url: "/v1/profile", headers: { cookie } })).json();
+    expect(await read()).toMatchObject({
+      credits: 45, research: 70, campaignFlags: ["ch1_cleared"], completedMissions: ["m1-base-sinal"], collection: [906, 909, 912, 930],
+      inventory: { field_kit: 1 }, rosterMeta: { 906: { permanentXp: 40, level: 2 } },
+    });
+    // Missão de outro mapa, mesmo gravada no resultado, não conta.
+    await expeditionsRepo.settleRun(user, { ...result, id: randomUUID(), missionId: "m2-bosque-copas" });
+    expect((await read()).campaignFlags).toEqual(["ch1_cleared"]);
+
+    // Ações do perfil: mesmo pedido repetido em paralelo cobra uma vez; pedidos concorrentes não furam o saldo.
+    const act = (action: unknown, op: string = randomUUID()) =>
+      app.inject({ method: "POST", url: "/v1/profile/actions", headers: { origin, cookie }, payload: { op, action } });
+    const before = await read(),
+      op = randomUUID();
+    const same = await Promise.all([1, 2, 3].map(() => act({ type: "buy", item: "field_kit" }, op)));
+    expect(same.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+    expect(await read()).toMatchObject({ credits: before.credits - 25, inventory: { field_kit: 2 } });
+    const rush = await Promise.all(Array.from({ length: 5 }, () => act({ type: "buy", item: "capture_orb_plus" })));
+    expect(rush.filter((r) => r.statusCode === 200)).toHaveLength(Math.floor((before.credits - 25) / 15));
+    expect(rush.find((r) => r.statusCode === 400)?.json().error).toBe("Créditos insuficientes");
+    for (const bad of [{ type: "buy", item: "field_kit", quantity: -3 }, { type: "carry", item: "field_kit", quantity: 50 }, { type: "equip", species: 906, move: "garra-verde" }, { type: "grant", item: "x" }])
+      expect((await act(bad)).statusCode).toBe(400);
+    expect((await act({ type: "carry", item: "field_kit", quantity: 2 })).statusCode).toBe(200);
+
+    // Partida em grupo: debita uma vez por sessão e devolve só o que não foi concluído.
+    const run = randomUUID();
+    await Promise.all([1, 2, 3].map(() => progressRepo.departAll(run, [user], "expedition")));
+    expect((await read()).inventory.field_kit).toBeUndefined();
+    await Promise.all([1, 2].map(() => progressRepo.refundRun(run)));
+    expect((await read()).inventory.field_kit).toBe(2);
+    const done = randomUUID();
+    await progressRepo.departAll(done, [user], "expedition");
+    await expeditionsRepo.settleRun(user, { ...result, id: done, outcome: "defeat" });
+    await progressRepo.refundRun(done);
+    expect((await read()).inventory.field_kit).toBeUndefined();
 
     await app.inject({
       method: "POST",

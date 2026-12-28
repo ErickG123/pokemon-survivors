@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import {
+  abandon,
   attachErrorCollector,
   getDebugState,
   slow,
@@ -105,13 +106,41 @@ test("P120 — loja bloqueia sem saldo, permite compra após expedição real, v
     page.getByText(new RegExp(`Créditos:\\s*${creditsBefore - 13}`)),
   ).toBeVisible();
 
+  // 4. Mochila: a esfera comprada entra na saída, é gasta uma vez e não volta na próxima
+  await page.getByRole("tab", { name: "Base & Serviços" }).click();
+  await page.getByRole("button", { name: "15 créd." }).click();
+  await page.getByRole("tab", { name: "Expedição" }).click();
+  const orbs = page.getByLabel(/Esfera de Campo\+: \d na mochila/);
+  const less = page.getByRole("button", { name: "Levar menos: Esfera de Campo+" });
+  while (await less.isEnabled()) await less.click();
+  await page.getByRole("button", { name: "Levar mais: Esfera de Campo+" }).click();
+  await expect(orbs).toHaveText("1");
+  const stock = async () => Number((await page.getByText(/\d+ no estoque/).first().innerText()).match(/\d+/)![0]);
+  const had = await stock();
+  await page.getByRole("button", { name: /Entrar na floresta/ }).click();
+  await expect(page.getByLabel("Barra de ações")).toBeVisible();
+  expect((await getDebugState(page))!.balls).toBe(7);
+  await abandon(page);
+  if (had > 1) expect(await stock()).toBe(had - 1);
+  else await expect(orbs).toHaveCount(0);
+  if (had > 1) while (await less.isEnabled()) await less.click();
+  await page.getByRole("button", { name: /Entrar na floresta/ }).click();
+  await expect(page.getByLabel("Barra de ações")).toBeVisible();
+  expect((await getDebugState(page))!.balls).toBe(5);
+  await abandon(page);
+
+  // 5. Pesquisa ganha em campo vira relatório de habitat
+  await page.getByRole("tab", { name: "Pesquisa" }).click();
+  await page.getByRole("button", { name: "Concluir · 30 pesquisa" }).click();
+  await expect(page.getByText(/só de dia, sem chuva/)).toBeVisible();
+
   await page.waitForTimeout(300);
   await page.reload();
   await page.locator('canvas[data-world-ready="forest"]').waitFor();
   await page.getByRole("button", { name: "Iniciar expedição" }).click();
   await page.getByRole("tab", { name: "Base & Serviços" }).click();
   await expect(
-    page.getByText(new RegExp(`Créditos disponíveis:\\s*${creditsBefore - 13}`)),
+    page.getByText(new RegExp(`Créditos disponíveis:\\s*${creditsBefore - 13 - 15}`)),
   ).toBeVisible();
 
   expect(errors).toEqual([]);

@@ -1,18 +1,12 @@
 {
-  "date": "2026-12-26T16:06:35.256Z",
+  "date": "2026-12-27T23:52:26.108Z",
   "clients": 2,
+  "seconds": 56,
   "reconnected": true,
-  "result": {
-    "id": "run-12345-1798301150900",
-    "outcome": "success",
-    "ticks": 1571,
-    "captured": [],
-    "credits": 20,
-    "research": 15,
-    "damage": 96,
-    "defeated": 0,
-    "seed": 12345,
-    "contract": "research"
-  },
+  "missionForAll": true,
+  "chosenUpgrades": [
+    2,
+    2
+  ],
   "errors": []
 }
