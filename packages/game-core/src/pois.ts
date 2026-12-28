@@ -1,26 +1,45 @@
 import { lootFor, stash } from "./bag";
 import { spawnNormal } from "./encounters";
-import { walkable } from "./movement";
+import { openSpot, walkable } from "./movement";
 import { distance, emit, random, tally, type Actor, type Poi, type Run } from "./types";
 import { touchVenture } from "./ventures";
 
 export const POI_REACH = 2.2;
 export const SAMPLE_XP = 8;
 const services = ["lab", "clinic", "supply", "training"];
-const devices = ["sign", "lantern", "crystal"];
+const devices = ["sign", "lantern", "crystal", "lever", "dial", "valve"];
+/** Serviços que só abrem uma tela: no coop a sessão não para, então ficam de fora. */
 /** Janela para puxar a linha depois da fisgada. */
 const HOOK_TICKS = 55;
 /** Ponto utilizável ao alcance. Coleta e baú servem uma vez por saída; serviços, sempre; luzes, quando a etapa pede. */
 export function poiNear(r: Run, a: { x: number; z: number }): Poi | undefined {
   const stage = r.venture;
   return r.world.pois
-    ?.filter((p) => distance(p, a) <= POI_REACH && !r.opened?.includes(p.id) && (!r.coop || !services.includes(p.kind)) && (!devices.includes(p.kind) || (!!stage && !stage.lit.includes(p.id))))
+    ?.filter((p) => distance(p, a) <= POI_REACH && !r.opened?.includes(p.id) && (!r.coop || !(services.includes(p.kind) || (p.kind === "dock" && r.world.biome === "base"))) && (!devices.includes(p.kind) || (!!stage && !stage.lit.includes(p.id))))
     .sort((p, q) => distance(p, a) - distance(q, a))[0];
+}
+/** Porta: leva quem entra e, no jogo local, a equipe toda junto. */
+function pass(r: Run, a: Actor, p: Poi) {
+  const to = p.to!;
+  r.actors.filter((v) => v.team === "party" && (v === a || !r.coop)).forEach((v, i) => {
+    const q = openSpot(r.world, { x: to.x + (v === a ? 0 : i % 2 ? 1.1 : -1.1), z: to.z });
+    Object.assign(v, { x: q.x, z: q.z });
+    delete v.action;
+  });
+  if (!r.coop) r.trail = [{ ...to }];
+  emit(r, { kind: "door", from: a.id, type: p.id, at: { ...to } });
 }
 const close = (r: Run, p: Poi) => void (r.opened ??= []).push(p.id);
 export function usePoi(r: Run, a: Actor, p: Poi) {
   const at = { x: p.x, z: p.z };
+  if (p.kind === "dock") {
+    // Na base o cais escolhe destino; no porto ele só embarca quem já cumpriu o contrato.
+    if (r.world.biome === "base") emit(r, { kind: "service", from: a.id, type: "dock", at });
+    else if (!(r.contract === "research" ? r.progress >= 1 : r.defeated >= 5)) emit(r, { kind: "ferry_wait", from: a.id, at });
+    return;
+  }
   if (services.includes(p.kind)) return emit(r, { kind: "service", from: a.id, type: p.kind, at });
+  if (p.kind === "door") return pass(r, a, p);
   if (devices.includes(p.kind)) return touchVenture(r, a, p);
   if (p.kind === "fishing") return fish(r, a, p);
   close(r, p);

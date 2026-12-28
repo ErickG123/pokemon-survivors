@@ -1,6 +1,7 @@
 import { species, technique, typeChart } from "../../game-content/src/index";
 import { foeOf } from "../../game-content/src/foes";
 import { passiveOf } from "../../game-content/src/passives";
+import { gearOf } from "../../game-content/src/items";
 import { lootFor } from "./bag";
 import { applyEffect, modOf } from "./effects";
 import { blocks, moveActor, openSpot, sees } from "./movement";
@@ -21,11 +22,18 @@ import {
 export const contained = (r: Run, a: Actor) =>
   (a.containedUntil || 0) > r.tick;
 
+/** Ritmo tranquilo: quanto do dano chega, quanto o aviso dos golpes demora a mais e quanto da recompensa fica. */
+export const ASSIST = { taken: 0.5, warning: 1.35, reward: 0.7 } as const;
 type Blow = { from?: number; type: string; mult?: number; cast?: number };
 /** Porta única da perda de vida: golpe, efeito contínuo e área passam por aqui, e a queda conta uma vez só. */
 export function wound(r: Run, b: Actor, damage: number, blow: Blow) {
   if (b.hp <= 0) return;
   const a = blow.from === undefined ? undefined : r.actors.find((v) => v.id === blow.from);
+  if (b.team === "party") {
+    if (r.assist && damage > 0) damage = Math.max(1, Math.round(damage * ASSIST.taken));
+    const key = a ? "s" + a.species : "t" + blow.type;
+    (r.hurtBy ??= {})[key] = (r.hurtBy[key] || 0) + Math.min(damage, b.hp);
+  }
   b.hp = Math.max(0, b.hp - damage);
   b.state = b.hp ? "hurt" : "down";
   if (a?.team === "party") r.damage += damage;
@@ -111,13 +119,13 @@ export const speedOf = (r: Run, a: Actor, base: number) =>
   (base + (r.speedBonus || 0) + (a.speedBonus || 0)) * (passiveOf(a.species).speed || 1) * modOf(a, "speed");
 
 /** Recarga e alcance da técnica equipada, já com a passiva. Mesmos números para o núcleo e para o HUD. */
-export function techniqueOf(a: Pick<Actor, "species" | "move">) {
+export function techniqueOf(a: Pick<Actor, "species" | "move" | "gear">) {
   const move = technique(a.species, a.move),
     p = passiveOf(a.species);
   return {
     ...move,
     cooldown: move.cooldown * (p.recharge?.type === move.type ? p.recharge.factor : 1),
-    range: move.range + (p.reach?.type === move.type ? p.reach.meters : 0),
+    range: move.range + (p.reach?.type === move.type ? p.reach.meters : 0) + (gearOf(a.gear)?.reach || 0),
   };
 }
 

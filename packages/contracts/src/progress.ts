@@ -1,7 +1,7 @@
-import { evolution, names, species as speciesOf, starters } from "../../game-content/src/index";
+import { evolution, evolutionsOf, names, restricted, species as speciesOf, starters } from "../../game-content/src/index";
 import { achievement, achievementsCatalog, type Metric } from "../../game-content/src/achievements";
 import { campaignMissions } from "../../game-content/src/campaign";
-import { item as itemOf, itemList } from "../../game-content/src/items";
+import { gearOf, item as itemOf, itemList } from "../../game-content/src/items";
 import { requirementText, venture } from "../../game-content/src/ventures";
 import type { Habitat } from "../../game-content/src/encounters";
 import { canLearn, familyOf, learnsetOf, levelForXp, MAX_LEVEL, moves, technique, xpForLevel } from "../../game-content/src/moves";
@@ -28,6 +28,8 @@ export type RunResult = {
   /** Incursão ou evento concluído nesta saída. */
   venture?: string;
   coop?: boolean;
+  /** Jogada em ritmo tranquilo. */
+  assist?: boolean;
   /** Fatos do participante: avistamentos por espécie, formas alcançadas e contagens. */
   facts?: { seen: Record<number, number>; evolved: number[]; stats: Record<string, number> };
 };
@@ -74,6 +76,10 @@ export type Progress = {
   clears: Record<string, number>;
   /** Linhas que saem já na última forma. */
   mastered: number[];
+  /** Peça equipada em cada criatura da coleção. Ela sai do estoque enquanto está em uso. */
+  gear: Record<number, string>;
+  /** Forma escolhida onde a linha se divide. */
+  paths: Record<number, number>;
   /** Por linha evolutiva. */
   rosterMeta: Record<number, RosterMemberMeta>;
   /** Biomas com relatório de habitat. */
@@ -97,6 +103,8 @@ export const newProgress = (): Progress => ({
   stats: {},
   clears: {},
   mastered: [],
+  gear: {},
+  paths: {},
   rosterMeta: {},
   reports: [],
 });
@@ -129,6 +137,18 @@ export function repairProgress<T extends Partial<Progress>>(p: T): T & Progress 
       equippedMoves: strings(m.equippedMoves).filter((x) => canLearn(species, x)).slice(0, 1),
     };
   }
+  const collection = p.collection || starters,
+    gear: Progress["gear"] = {},
+    loose: Record<string, number> = {};
+  for (const [id, piece] of Object.entries(p.gear || {})) {
+    if (typeof piece !== "string" || !gearOf(piece)) continue;
+    // Peça de quem não está mais na coleção volta ao estoque, nunca some.
+    if (collection.includes(Number(id))) gear[Number(id)] = piece;
+    else loose[piece] = (loose[piece] || 0) + 1;
+  }
+  const inventory = amounts(p.inventory);
+  for (const [id, n] of Object.entries(loose)) inventory[id] = (inventory[id] || 0) + n;
+  const paths = Object.fromEntries(Object.entries(p.paths || {}).filter(([from, to]) => nextForms(Number(from)).includes(to)));
   const base = newProgress(),
     research = count(p.research) ? p.research : 0;
   return {
@@ -147,7 +167,9 @@ export function repairProgress<T extends Partial<Progress>>(p: T): T & Progress 
     stats: amounts(p.stats),
     clears: amounts(p.clears),
     mastered: Array.isArray(p.mastered) ? p.mastered.filter((x) => typeof x === "number" && !!speciesOf(x)) : [],
-    inventory: amounts(p.inventory),
+    inventory,
+    gear,
+    paths,
     loadout: amounts(p.loadout),
     rosterMeta,
   };
@@ -175,10 +197,14 @@ function gainXp(p: Progress, id: number, xp: number): Progress["rosterMeta"] {
   return { ...p.rosterMeta, [familyOf(id)]: { ...m, permanentXp, level, learnedMoves: [...new Set([...m.learnedMoves, ...learned])] } };
 }
 
+/** Formas seguintes que o jogador pode alcançar. */
+export const nextForms = (id: number) => evolutionsOf(id).map((b) => b.to).filter((to) => !restricted(to));
+/** Próxima forma permanente: a escolhida na base; sem escolha, a primeira da fonte. */
+const nextForm = (p: Progress, id: number) => p.paths[id] || evolution[id];
 /** Forma com que a linha começa a saída: a registrada, a seguinte se treinada, a última se dominada. */
 export function startForm(p: Progress, id: number): number {
-  const next = p.trained.includes(id) || p.mastered.includes(id) ? evolution[id] || id : id;
-  return p.mastered.includes(id) ? evolution[next] || next : next;
+  const next = p.trained.includes(id) || p.mastered.includes(id) ? nextForm(p, id) || id : id;
+  return p.mastered.includes(id) ? nextForm(p, next) || next : next;
 }
 
 /** Quanto sairia agora: o desejo, limitado pelo estoque e pela mochila. */
@@ -190,7 +216,7 @@ const without = (inventory: Record<string, number>, id: string, n: number) => {
   return out;
 };
 /** Partida: tira do estoque o que vai na mochila e o custo do evento, uma única vez. Treino não leva nem gasta nada. */
-export function depart<T extends Progress>(p: T, mode = "expedition", eventId?: string): { progress: T; supplies: Supplies } {
+export function depart<T extends Progress>(p: T, mode = "expedition", eventId?: string, pays = true): { progress: T; supplies: Supplies } {
   const supplies: Supplies = {};
   let inventory = { ...p.inventory };
   if (mode !== "training")
@@ -204,7 +230,7 @@ export function depart<T extends Progress>(p: T, mode = "expedition", eventId?: 
     const v = venture(eventId),
       why = ventureProblem(eventId, v?.world || "", p.campaignFlags);
     if (why) refuse(why);
-    if (v!.cost) {
+    if (v!.cost && pays) {
       if ((inventory[v!.cost.item] || 0) < v!.cost.quantity) refuse(`Faltam ${v!.cost.quantity} × ${itemOf(v!.cost.item)!.name}`);
       inventory = without(inventory, v!.cost.item, v!.cost.quantity);
     }
@@ -348,6 +374,8 @@ export type Action =
   | { type: "annotate"; species: number }
   | { type: "deliver"; item: string; quantity?: number }
   | { type: "claim"; achievement: string }
+  | { type: "gear"; species: number; item?: string }
+  | { type: "path"; species: number; to: number }
   | { type: "report"; biome: string };
 /** Recusa com motivo legível; a tela e a API mostram a mesma frase. */
 export class Rejected extends Error {}
@@ -416,7 +444,7 @@ function perform<T extends Progress>(p: T, a: Action): T {
     }
     case "master": {
       if (!p.trained.includes(a.species)) refuse("Treine a linha primeiro");
-      if (!evolution[evolution[a.species]]) refuse("Esta linha não tem outra forma");
+      if (!evolution[nextForm(p, a.species)]) refuse("Esta linha não tem outra forma");
       if (p.mastered.includes(a.species)) refuse("Linha já dominada");
       if (memberMeta(p, a.species).level < MASTER_LEVEL) refuse(`Exige técnica nível ${MASTER_LEVEL}`);
       if (!p.inventory.lineage_crystal) refuse("Exige um Cristal de Linhagem");
@@ -432,6 +460,28 @@ function perform<T extends Progress>(p: T, a: Action): T {
       if (!moves[a.move] || !canLearn(a.species, a.move)) refuse("Esta linha não aprende esse golpe");
       if (!knownMoves(p, a.species).includes(a.move)) refuse("Golpe ainda não aprendido");
       return { ...p, rosterMeta: { ...p.rosterMeta, [familyOf(a.species)]: { ...memberMeta(p, a.species), equippedMoves: [a.move] } } };
+    }
+    case "gear": {
+      if (!p.collection.includes(a.species)) refuse("Espécie fora da coleção");
+      const worn = p.gear[a.species];
+      if ((a.item || undefined) === worn) refuse(worn ? "Já está em uso" : "Nenhum equipamento em uso");
+      let inventory = p.inventory;
+      const gear = { ...p.gear };
+      delete gear[a.species];
+      if (a.item) {
+        if (!gearOf(a.item)) refuse("Este item não é um equipamento");
+        if (!inventory[a.item]) refuse("Estoque insuficiente");
+        inventory = without(inventory, a.item, 1);
+        gear[a.species] = a.item;
+      }
+      if (worn) inventory = { ...inventory, [worn]: (inventory[worn] || 0) + 1 };
+      return { ...p, inventory, gear };
+    }
+    case "path": {
+      const from = a.species;
+      if (nextForms(from).length < 2) refuse("Esta forma tem um só caminho");
+      if (!nextForms(from).includes(a.to)) refuse("Forma inválida");
+      return { ...p, paths: { ...p.paths, [from]: a.to } };
     }
     case "study": {
       if (!p.collection.includes(a.species)) refuse("Espécie fora da coleção");

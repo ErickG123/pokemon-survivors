@@ -1,13 +1,13 @@
 import React from "react";
 import { elements, names } from "../../../../packages/game-content/src/index";
-import { item, itemList } from "../../../../packages/game-content/src/items";
+import { gearList, gearOf, item, itemList } from "../../../../packages/game-content/src/items";
 import { normalEncounters, type Habitat } from "../../../../packages/game-content/src/encounters";
 import { learnsetOf, MAX_LEVEL, moves, xpForLevel } from "../../../../packages/game-content/src/moves";
 import { reportCost } from "../../../../packages/game-content/src/worlds";
 import {
   applyAction, carried, equippedMove, knownMoves, memberMeta, Rejected, researchBalance, STUDY, type Action, type Progress,
 } from "../../../../packages/contracts/src/index";
-import { decimal, habitatNames, typeNames } from "../ui-text";
+import { decimal, gearText, habitatNames, typeNames } from "../ui-text";
 import { ItemIcon } from "./ItemIcon";
 
 /** Executa uma ação no save local ou na conta online; quem usa não precisa saber qual. */
@@ -56,6 +56,27 @@ export function SupplyPicker({ p, act, training = false }: { p: Progress; act: A
       })}
       {!training && owned.length > 0 && <p className="fine">Frutas e tônicos usam as teclas de item; o que sobrar volta na extração. O resto é gasto na partida.</p>}
     </div>
+  );
+}
+
+/** Uma peça por criatura. Mostra o que muda antes de confirmar; a regra e o estoque são do domínio. */
+export function GearPicker({ p, act, id }: { p: Progress; act: Act; id: number }) {
+  const worn = p.gear[id],
+    owned = gearList.filter((g) => p.inventory[g.id]);
+  return (
+    <section className="lineCard" aria-label={`Equipamento de ${names[id]}`}>
+      <h4>Equipamento <small>1 peça</small></h4>
+      <div className="gearRow">
+        {worn ? <><ItemIcon id={worn} size={40} /><span><b>{item(worn)!.name}</b><small>{gearText(gearOf(worn)!)}</small></span><ActionButton p={p} act={act} a={{ type: "gear", species: id }}>Retirar</ActionButton></> : <span><small>Nada equipado. Peças vêm do posto, de baús, de guardiões e das incursões.</small></span>}
+      </div>
+      {owned.map((g) => (
+        <div className="gearRow" key={g.id}>
+          <ItemIcon id={g.id} size={34} />
+          <span><b>{g.name}</b><small>{gearText(g.gear!)}{worn ? ` · sai ${item(worn)!.name}` : ""}</small></span>
+          <ActionButton p={p} act={act} a={{ type: "gear", species: id, item: g.id }}>{worn ? "Trocar" : "Equipar"}</ActionButton>
+        </div>
+      ))}
+    </section>
   );
 }
 

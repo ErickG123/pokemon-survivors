@@ -15,7 +15,7 @@ class Walk:
     def __init__(self, world, spawn, bounds):
         self.t, self.world, self.bounds = world.t, world, bounds
         solid = [(c["x"], c["z"], c["r"]) for c in world.colliders]
-        solid += [(g["x"] - g["w"] / 2 + g["w"] * i / 6, g["z"], .6) for g in world.gates for i in range(7)]
+        solid += [(g["x"] + (0 if g.get("axis") else s), g["z"] + (s if g.get("axis") else 0), .6) for g in world.gates for i in range(7) for s in [g["w"] * (i / 6 - .5)]]
         self.solid = solid
         self.steps, queue = {spawn: 0}, deque([spawn])
         while queue:
@@ -36,7 +36,7 @@ class Walk:
 
 def grass_zones(world, spawn, exit_, bounds):
     """Três manchas de capim alto perto das trilhas, sem cobrir entrada, saída ou objetivo."""
-    if world.indoor or world.spec.get("services"):
+    if world.indoor or world.spec.get("services") or world.biome not in NODES:
         return []
     walk, pts = Walk(world, spawn, bounds), [p for path, _ in world.t.paths for p in path]
     rng = random.Random(world.seed * 13 + 5)
@@ -68,7 +68,15 @@ def place(world, spawn, exit_, bounds, grass=()):
             if kind:
                 door = (m["x"], m["z"] + 3.6)
                 x, z = min(steps, key=lambda q: math.hypot(q[0] - door[0], q[1] - door[1]))
-                out.append({"id": kind, "kind": kind, "x": x, "z": z})
+                room = next((r for r in world.rooms if r["id"] == kind), None)
+                if not room:
+                    out.append({"id": kind, "kind": kind, "x": x, "z": z})
+                    continue
+                # Porta na fachada, balcão lá dentro e a volta pelo mesmo lugar.
+                south = room["z"] + room["d"] / 2
+                out += [{"id": f"{kind}-in", "kind": "door", "x": x, "z": z, "to": {"x": room["x"], "z": south - 1.6}},
+                        {"id": kind, "kind": kind, "x": room["x"], "z": room["z"] - room["d"] / 2 + 3.4},
+                        {"id": f"{kind}-out", "kind": "door", "x": room["x"], "z": south - .7, "to": {"x": x, "z": z + 1.2}}]
     else:
         side = [p for pts, _ in t.paths[1:] for p in pts]
         far = [(exit_, 9), (world.objective, 6), (spawn, 9)]
@@ -83,7 +91,7 @@ def place(world, spawn, exit_, bounds, grass=()):
         while len(chosen) < 4:
             chosen.append(max(spots, key=lambda s: min(math.hypot(s[0] - c[0], s[1] - c[1]) for c in chosen)))
         out = [{"id": "cache" if i == 0 else f"sample-{i}", "kind": "cache" if i == 0 else "sample", "x": x, "z": z} for i, (x, z, _) in enumerate(chosen)]
-    if world.indoor:
+    if world.indoor or world.biome not in NODES:
         return out + lines(world, walk, out, rng)
     kinds = NODES[world.biome]
     pts = [p for path, _ in t.paths for p in path]

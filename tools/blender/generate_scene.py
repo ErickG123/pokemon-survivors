@@ -32,12 +32,13 @@ layout = cfg.get("variants", {}).get(str(args.seed), cfg["biome"])
 assert layout in WORLDS and cfg["dimensions"] == {"width": 80, "depth": 80}
 out = Path(args.output)
 out.mkdir(parents=True, exist_ok=True)
-BOUNDS = [-39, 21, -39, 39]
 
 world = World(Kit, args.seed)
 world.finish = lambda: None
 world.biome = cfg["biome"]
 WORLDS[layout](world)
+BOUNDS = world.bounds
+CHART = [-39, 21, -39, 39]  # o minimapa mostra só o lado de fora
 pixels = world.finish_paint(args.texture)
 world.finish()  # grama usa a cor já pintada do chão
 t, kit = world.t, world.k
@@ -81,7 +82,7 @@ if cell.any():
     wv = ground[ids].copy()
     depth = np.clip((WATER_Y - wv[:, 1]) / .36, 0, 1)
     wv[:, 1] = WATER_Y
-    make("Environment_Water", wv, quads, [True] * len(quads), material("Lava" if layout == "caldera" else "Water", color=(.1, .4, .45)),
+    make("Environment_Water", wv, quads, [True] * len(quads), material("Lava" if layout in ("caldera", "ember") else "Water", color=(.1, .4, .45)),
          np.zeros((len(wv), 2)), np.stack([depth, depth, depth], 1))
 
 # geometria fundida
@@ -96,7 +97,7 @@ pack(out / "forest.glb")
 
 # minimapa: recorte da mesma pintura, nos limites jogáveis
 k = args.texture / (2 * HALF)
-crop = pixels[int((BOUNDS[2] + HALF) * k):int((BOUNDS[3] + HALF) * k), int((BOUNDS[0] + HALF) * k):int((BOUNDS[1] + HALF) * k)]
+crop = pixels[int((CHART[2] + HALF) * k):int((CHART[3] + HALF) * k), int((CHART[0] + HALF) * k):int((CHART[1] + HALF) * k)]
 f = 3
 crop = crop[:crop.shape[0] // f * f, :crop.shape[1] // f * f]
 crop = crop.reshape(crop.shape[0] // f, f, crop.shape[1] // f, f, 3).mean((1, 3))
@@ -110,20 +111,21 @@ chart.save(filepath=str((out / "map.jpg").resolve()), quality=82)
 ox, oz = world.objective
 # A base da relíquia é sólida. Entra por último para não alterar o sorteio da vegetação.
 world.hit(ox, oz, world.pedestal * .55, "relic")
-pois = place(world, SPAWN, world.exit, BOUNDS, grass)
+pois = place(world, SPAWN, world.exit, BOUNDS, grass) + world.extra
 manifest = {
-    "schemaVersion": 1, "worldVersion": 6, "id": cfg["id"], "seed": args.seed, "generator": "field-atlas-v3",
+    "schemaVersion": 1, "worldVersion": 7, "id": cfg["id"], "seed": args.seed, "generator": "field-atlas-v3",
     "biome": cfg["biome"], "layout": layout, "category": args.category, "blender": bpy.app.version_string,
     "units": "meters", "axes": "glTF Y-up; world x=Blender x, world z=-Blender y",
     "license": "Original procedural geometry", "visualStatus": "reviewed-in-browser",
     "colliders": world.colliders, "bounds": BOUNDS,
     "spawn": {"x": SPAWN[0], "z": SPAWN[1]}, "objective": {"x": ox, "z": oz}, "exit": {"x": world.exit[0], "z": world.exit[1]},
     "terrain": t.export_field(BOUNDS), "decks": world.decks,
-    "liquid": "lava" if layout == "caldera" else "water",
+    "liquid": "lava" if layout in ("caldera", "ember") else "water",
     "paths": [{"width": w, "points": [{"x": round(float(q[0]), 1), "z": round(float(q[1]), 1)} for q in pts[::4]] + [{"x": round(float(pts[-1][0]), 1), "z": round(float(pts[-1][1]), 1)}]} for pts, w in t.paths],
     "landmarks": world.landmarks, "pois": pois,
     **({"grass": grass} if grass else {}), **({"gates": world.gates} if world.gates else {}), **({"anchors": world.anchors} if world.anchors else {}),
-    **({"hazards": world.hazards} if world.hazards else {}), **({"indoor": True} if world.indoor else {}),
+    **({"hazards": world.hazards} if world.hazards else {}), **({"indoor": True} if world.indoor else {}), **({"vents": world.vents} if world.vents else {}), **({"winds": world.winds} if world.winds else {}),
+    **({"rooms": world.rooms, "chart": CHART} if world.rooms else {}),
 }
 manifest["sha256"] = hashlib.sha256((out / "forest.glb").read_bytes()).hexdigest()
 (out / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")), encoding="utf8")

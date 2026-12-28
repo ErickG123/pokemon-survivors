@@ -1,6 +1,6 @@
 import { bulkOf, foeOf, foeScale, riskOf } from "../../game-content/src/foes";
 import { species } from "../../game-content/src/index";
-import { afflict, contained, hit } from "./combat";
+import { ASSIST, afflict, contained, hit } from "./combat";
 import { modOf, stunned } from "./effects";
 import { moveActor, sees, stepToward } from "./movement";
 import { distance, emit, nextId, random, unit, type Actor, type Mind, type Point, type Run } from "./types";
@@ -48,6 +48,8 @@ function rouse(r: Run, a: Actor) {
 
 function telegraph(r: Run, a: Actor, kind: "slam" | "shot" | "charge" | "fan", target: Point, reach: number, full: number) {
   const dir = unit({ x: target.x - a.x, z: target.z - a.z });
+  if (r.assist) full *= ASSIST.warning;
+  if (!a.boss) r.strikeAt = r.tick + STAGGER;
   a.attack = { kind, dir, reach, full };
   a.windup = full;
   a.facing = dir;
@@ -85,6 +87,18 @@ function unleash(r: Run, a: Actor, party: Actor[], power: number) {
       (r.shots ??= []).push({ id: nextId(r), from: a.id, team: "wild", x: a.x, z: a.z, dir: { x: dir.x * c - dir.z * s, z: dir.x * s + dir.z * c }, speed: 8.5, left: reach + 3, type: p.type, power: kind === "fan" ? power * 0.8 : power, category: "special", skill: false, cast });
     }
   }
+}
+
+/** Folga entre dois avisos de selvagens comuns, para dar tempo de ler cada um. */
+const STAGGER = 16;
+/** Vez de atacar: poucos avisos ao mesmo tempo, menos ainda com um guardião na luta. Mais participantes, mais vezes. */
+function mayStrike(r: Run, a: Actor) {
+  if (a.boss) return true;
+  if (r.tick < (r.strikeAt || 0)) return false;
+  const foes = r.actors.filter((v) => v.team === "wild" && v.hp > 0),
+    crew = r.coop ? r.actors.filter((v) => v.team === "party" && v.hp > 0).length : 1,
+    limit = (foes.some((v) => v.boss && v.mind?.mode === "hunt") ? 1 : 2) + Math.floor((crew - 1) / 2);
+  return foes.filter((v) => !v.boss && (v.windup > 0 || v.charge)).length < limit;
 }
 
 /** Um selvagem por tick: percebe, avisa, persegue contornando obstáculos, ataca com aviso e desiste longe de casa. */
@@ -171,7 +185,7 @@ export function foeStep(r: Run, a: Actor, party: Actor[], dt: number) {
     return;
   }
   const rage = enraged(a),
-    ready = a.attackCd === 0,
+    ready = a.attackCd === 0 && mayStrike(r, a),
     clear = d < 9 && sees(r.world, a, target);
   if (p.style === "guardian") {
     const reach = rage ? 3.5 : p.reach;

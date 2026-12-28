@@ -12,7 +12,9 @@ for (const world of worlds) {
   if (source !== (await readFile(`apps/web/src/${world.manifest}.json`, "utf8")))
     throw Error("Manifesto do jogo diverge do gerado " + name);
   const f = manifest.terrain;
-  if (!f || f.data.length !== f.cols * f.rows || f.cols !== 61 || f.rows !== 79)
+  // O campo cobre exatamente os limites do mundo; o da base é mais comprido por causa das salas internas.
+  const [x0, x1, z0, z1] = manifest.bounds;
+  if (!f || f.data.length !== f.cols * f.rows || f.x !== x0 || f.z !== z0 || f.cols !== x1 - x0 + 1 || f.rows !== z1 - z0 + 1 || f.cols < 61 || f.rows < 79)
     throw Error("Campo de altura inválido " + name);
   if (
     hash(await readFile("apps/web/public/world/" + publicName + ".glb")) !==

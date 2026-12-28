@@ -47,8 +47,10 @@ class World:
         self.colliders, self.decks, self.landmarks, self.decals = [], [], [], []
         self.spec = {}
         self.pois, self.gates, self.anchors, self.hazards = [], [], {}, []
+        self.vents, self.winds, self.rooms, self.bounds, self.keep = [], [], [], [-39, 21, -39, 39], None
         self.exit, self.indoor = EXIT, False
         self.objective = (3.5, -16)
+        self.extra = []  # pontos fixos somados aos sorteados
         self.pedestal = 1.5  # lado da base da relíquia; define também o colisor
         self.make_kit = k_factory
 
@@ -87,6 +89,8 @@ class World:
         return lambda t: y + arch * math.sin(math.pi * min(1, max(0, t)))
 
     def free(self, x, z, pad=1.2, water=1.0):
+        if self.keep and self.keep(x, z):
+            return False
         t = self.t
         a = (np.array([float(x)]), np.array([float(z)]))
         if t.path_dist(*a)[0] < pad or t.water_dist(*a)[0] < water:
@@ -490,7 +494,9 @@ def coast(w):
         pads=[(ox, oz, 4.6, .2), (*EXIT, 3.6, 0), (*SPAWN, 3.2, 0), (-3, 18, 3.4, 0), (8.6, -20, 3.2, .9), (-26, 2, 4.2, .1), (-13, 2, 6.5, .1)])
     f = w.deck(10.2, 20.9, .4, 3.6, .22, "x")
     k.bridge(2.0, 10.2, 21.6, 3.2, f, (.62, .47, .32), axis="x")
-    pier_end = 21.6
+    interiors.ferry(k, 17.4, 5.2)
+    w.extra.append({"id": "dock", "kind": "dock", "x": 17.4, "z": 2.2})
+    w.mark(17.4, 2.2, "ferry_pier")
     k.box(20.2, .22, .8, .7, .55, .7, (.60, .42, .25), yaw=.2)
     k.box(19.3, .22, .7, .55, .42, .55, (.66, .48, .30), yaw=-.3)
     for x, z in ((20.2, .8), (19.3, .7)):
@@ -613,9 +619,11 @@ def base(w):
         services=True, ground=GREEN, relief=.7, rim=2.4, inner=.6,
         paths=[([(-3, 33), (-3, 26), (-3, 14), (-3, 4), (-3, -6), (-3, -16)], 3.4),
                ([(-15, 6.6), (-9, 6), (-3, 5), (3, 6), (10, 6.6)], 2.4),
-               ([(-15, -7.4), (-9, -8), (-3, -8), (3, -8), (9.5, -8)], 2.4)],
-        lakes=[shoreline(lambda z: 20.5 + 2.2 * np.sin(z * .13) + 1.2 * np.sin(z * .37))],
-        pads=[(-3, 0, 6.4, .05), (ox, oz, 4.4, .25), (*EXIT, 3.6, 0), (*SPAWN, 3.2, 0), (-3, 18, 3.2, 0), (-14.5, 3, 4.6, .1), (10.5, 3, 4.6, .1), (-14.5, -11, 4.8, .1), (10.5, -11, 4.8, .1)])
+               ([(-15, -7.4), (-9, -8), (-3, -8), (3, -8), (9.5, -8)], 2.4),
+               ([(-3, 13), (4, 15), (13, 16)], 2.2)],
+        lakes=[shoreline(lambda z: np.where(z < -38, 60, 0) + 20.5 - 4.6 * np.exp(-((z - 16) / 5.0) ** 2) + 2.2 * np.sin(z * .13) + 1.2 * np.sin(z * .37))],
+        pads=[(-3, 0, 6.4, .05), (ox, oz, 4.4, .25), (*EXIT, 3.6, 0), (*SPAWN, 3.2, 0), (-3, 18, 3.2, 0), (-14.5, 3, 4.6, .1), (10.5, 3, 4.6, .1), (-14.5, -11, 4.8, .1), (10.5, -11, 4.8, .1), *interiors.PADS])
+    w.bounds, w.keep = [-39, 21, -62, 39], interiors.keep_out
     w.tiles(-3, 0, 13.6, 12.4, (.70, .67, .59), (.50, .52, .38), 1.25)
     w.tiles(ox, oz, 8.4, 7.4, (.68, .66, .60), (.48, .50, .40), 1.1, True)
     wood, glow = (.42, .29, .19), (1, .88, .55)
@@ -673,6 +681,13 @@ def base(w):
         k.pillar(ox + sx * 3.0, oz - 1.6, 2.6, .38, (.72, .69, .62), None)
         w.hit(ox + sx * 3.0, oz - 1.6, .6, "ruin")
         banner(w, ox + sx * 3.0, oz - 1.1)
+    # cais a leste e salas por dentro dos prédios
+    f = w.deck(13.6, 20.9, 14.4, 17.6, .22, "x")
+    k.bridge(16.0, 13.6, 21.6, 3.2, f, (.62, .47, .32), axis="x")
+    interiors.ferry(k, 18.6, 19.3)
+    w.extra.append({"id": "dock", "kind": "dock", "x": 18.4, "z": 16})
+    w.mark(18.4, 16, "ferry_pier")
+    interiors.furnish(w)
     # canteiros, lampiões e bancos
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -869,5 +884,7 @@ def armillary(w, x, z):
 
 
 from dungeons import echo, memorial, veil  # noqa: E402
+from incursions import ember, horizon, tide, wind  # noqa: E402
+import interiors  # noqa: E402
 
-WORLDS = {"forest": forest, "canopy": canopy, "autumn": autumn, "coast": coast, "base": base, "caldera": caldera, "observatory": observatory, "memorial": memorial, "veil": veil, "echo": echo}
+WORLDS = {"forest": forest, "canopy": canopy, "autumn": autumn, "coast": coast, "base": base, "caldera": caldera, "observatory": observatory, "memorial": memorial, "veil": veil, "echo": echo, "tide": tide, "ember": ember, "wind": wind, "horizon": horizon}

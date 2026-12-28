@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-28T05:01:48.174Z",
+  "date": "2026-12-28T18:54:45.037Z",
   "clients": 4,
-  "maxSnapshotBytes": 11948,
+  "maxSnapshotBytes": 14970,
   "first": {
     "seed": 12345,
     "seconds": 22,
@@ -9,100 +9,133 @@
     "balls": 5,
     "reconnected": true,
     "concurrentCapture": {
-      "target": 7,
+      "target": 6,
       "attempts": 4,
       "captures": 1,
       "throws": 2,
       "balls": 2,
-      "pending": 1
+      "pending": 2
     },
     "picks": [
       [
+        "speed",
+        "range",
         "power"
       ],
       [
-        "heal"
+        "speed",
+        "heal",
+        "speed"
       ],
       [
-        "power"
-      ],
-      [
+        "power",
+        "heal",
         "range"
+      ],
+      [
+        "heal",
+        "speed",
+        "heal"
       ]
     ],
     "upgrades": [
       {
+        "speed": 1,
+        "range": 1,
         "power": 1
       },
       {
+        "speed": 2,
         "heal": 1
       },
       {
-        "power": 1
+        "power": 1,
+        "heal": 1,
+        "range": 1
       },
       {
-        "range": 1
+        "heal": 2,
+        "speed": 1
       }
     ]
   },
   "second": {
     "seed": 12346,
     "seconds": 26,
-    "ticks": 1596,
+    "ticks": 1602,
     "balls": 7,
     "picks": [
       [
-        "heal",
-        "speed"
-      ],
-      [
         "power",
-        "speed"
+        "range"
       ],
       [
-        "speed",
-        "range"
+        "range",
+        "speed"
       ],
       [
         "speed",
         "heal"
+      ],
+      [
+        "power"
       ]
     ],
     "upgrades": [
       {
-        "heal": 1,
-        "speed": 1
-      },
-      {
         "power": 1,
-        "speed": 1
+        "range": 1
       },
       {
-        "speed": 1,
-        "range": 1
+        "range": 1,
+        "speed": 1
       },
       {
         "speed": 1,
         "heal": 1
+      },
+      {
+        "power": 1
       }
     ]
   },
   "venture": {
-    "seconds": 35,
+    "seconds": 36,
     "order": [
+      "lantern-1",
       "lantern-3",
-      "lantern-2",
-      "lantern-1"
+      "lantern-2"
     ],
     "opened": [
       "gate-1"
     ],
     "seen": [
-      13,
-      14,
-      14,
-      8
+      16,
+      16,
+      16,
+      10
     ]
+  },
+  "dungeon": {
+    "world": "tide",
+    "seconds": 47,
+    "stages": 2,
+    "heldEvolutionTicks": 186,
+    "evolved": [
+      907,
+      913,
+      910
+    ]
+  },
+  "event": {
+    "seconds": [
+      39,
+      40
+    ],
+    "captured": true,
+    "captors": 1,
+    "bossMaxHp": 630,
+    "gearRace": 3
   },
   "concurrentClaims": 5,
   "refusedInvalidRequests": 4,

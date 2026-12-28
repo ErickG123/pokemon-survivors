@@ -20,9 +20,13 @@ import caldera from "../apps/web/src/caldera.json";
 import observatory from "../apps/web/src/observatory.json";
 import memorial from "../apps/web/src/memorial.json";
 import veil from "../apps/web/src/veil.json";
+import tide from "../apps/web/src/tide.json";
+import ember from "../apps/web/src/ember.json";
+import wind from "../apps/web/src/wind.json";
+import horizon from "../apps/web/src/horizon.json";
 import echo from "../apps/web/src/echo.json";
 
-const worlds = [forest, north, south, coast, base, caldera, observatory, memorial, veil, echo] as unknown as World[];
+const worlds = [forest, north, south, coast, base, caldera, observatory, memorial, veil, echo, tide, ember, wind, horizon] as unknown as World[];
 const world = worlds[0];
 const idle: Command = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 } };
 const m1 = campaignMissions[0];
@@ -210,7 +214,9 @@ describe("ST06 — aprender, equipar e usar golpes", () => {
     const cd = player.skillCd;
     Object.assign(r, { level: 2, choices: true, offers: ["speed"] });
     step(r, { ...idle, upgrade: 0 });
-    expect([player.species, player.move, player.skillCd]).toEqual([913, "impulso-mare", cd]);
+    step(r, idle);
+    expect([player.species, player.move]).toEqual([913, "impulso-mare"]);
+    expect(player.skillCd).toBeCloseTo(cd - 1 / 60);
   });
   it("save com golpe impossível volta ao inicial; partida recusa golpe de outra linha", () => {
     const p = repairProgress({ rosterMeta: { 906: { permanentXp: 0, level: 9, learnedMoves: ["brasa"], equippedMoves: ["garra-verde"] } } });
@@ -384,7 +390,7 @@ describe("ST10 — pedestal da relíquia", () => {
   it.each(worlds.map((w) => [w.layout!, w] as const))("%s: o guardião nasce ao lado, em chão livre", (_, w) => {
     const boss = createRun(w, [906]).actors.find((a) => a.boss)!;
     // Base segura e lugares de incursão não têm guardião solto: o chefe deles é uma etapa.
-    if (["base", "memorial", "veil", "echo"].includes(w.layout!)) return expect(boss).toBeUndefined();
+    if (["base", "memorial", "veil", "echo", "tide", "ember", "wind", "horizon"].includes(w.layout!)) return expect(boss).toBeUndefined();
     expect(walkable(w, boss)).toBe(true);
     expect(distance(boss, w.objective)).toBeLessThan(3);
     expect(walkable(w, openSpot(w, w.objective))).toBe(true);

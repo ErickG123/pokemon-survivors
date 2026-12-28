@@ -58,5 +58,29 @@
     "seed": 40001,
     "public": "echo",
     "manifest": "echo"
+  },
+  {
+    "biome": "tide",
+    "seed": 50001,
+    "public": "tide",
+    "manifest": "tide"
+  },
+  {
+    "biome": "ember",
+    "seed": 60001,
+    "public": "ember",
+    "manifest": "ember"
+  },
+  {
+    "biome": "wind",
+    "seed": 70001,
+    "public": "wind",
+    "manifest": "wind"
+  },
+  {
+    "biome": "horizon",
+    "seed": 80001,
+    "public": "horizon",
+    "manifest": "horizon"
   }
 ]

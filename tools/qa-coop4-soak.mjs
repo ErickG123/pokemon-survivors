@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 const minutes = Number(process.env.SOAK_MINUTES || 90),
   browsers = !!process.env.SOAK_BROWSERS,
   begin = Date.now(),
+  dungeons = ["tide", "ember", "wind", "horizon", "veil", "echo"],
   rounds = [];
 const sample = () => {
   if (process.platform !== "linux") return null;
@@ -19,21 +20,24 @@ const sample = () => {
 };
 const once = () =>
   new Promise((done) => {
-    const child = browsers ? spawn("node", ["tools/qa-coop-playthrough.mjs", "4"]) : spawn("pnpm", ["-s", "qa:coop:protocol", "4"], { shell: process.platform === "win32" });
+    // Cada rodada: Cap. 1 e 2, compras, Memorial, evento duas vezes com queda, equipamento disputado e uma incursão em rodízio.
+    const child = browsers ? spawn("node", ["tools/qa-coop-playthrough.mjs", "4"]) : spawn("pnpm", ["-s", "qa:coop:protocol", "4"], { env: { ...process.env, QA_DUNGEON: dungeons[rounds.length % dungeons.length] }, shell: process.platform === "win32" });
     let tail = "";
     const keep = (d) => (tail = (tail + d).slice(-1500));
     child.stdout.on("data", keep);
     child.stderr.on("data", keep);
     child.on("close", (code) => done({ code, tail }));
   });
-await mkdir("docs/qa/stabilization", { recursive: true });
-const save = () => writeFile("docs/qa/stabilization/coop4-soak.json", JSON.stringify({ kind: browsers ? "4 navegadores" : "4 clientes por protocolo (sem renderização)", targetMinutes: minutes, elapsedMinutes: Math.round((Date.now() - begin) / 6000) / 10, rounds: rounds.length, failures: rounds.filter((r) => r.exitCode).length, samples: rounds }, null, 1));
+await mkdir("docs/qa/v8.1", { recursive: true });
+const save = () => writeFile("docs/qa/v8.1/coop4-soak.json", JSON.stringify({ kind: browsers ? "4 navegadores" : "4 clientes por protocolo (sem renderização)", targetMinutes: minutes, elapsedMinutes: Math.round((Date.now() - begin) / 6000) / 10, rounds: rounds.length, failures: rounds.filter((r) => r.exitCode).length, samples: rounds }, null, 1));
 while (Date.now() - begin < minutes * 60_000) {
   const t = Date.now(),
     { code, tail } = await once();
   const round = { at: Math.round((t - begin) / 1000), exitCode: code, ...sample() };
   if (!code && !browsers) {
     const r = JSON.parse(await readFile("docs/qa/coop-protocol-4.json", "utf8"));
+    round.dungeon = r.dungeon.world;
+    round.eventCaptors = r.event.captors;
     round.ticksPerSecond = [r.first, r.second].map((s) => Math.round((s.ticks / s.seconds) * 10) / 10);
   }
   if (code) round.error = tail.match(/Error: .*/)?.[0]?.slice(0, 300) || "sem mensagem";

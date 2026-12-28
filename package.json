@@ -36,6 +36,7 @@
     "qa:coop:protocol": "pnpm --filter @expeditions/api exec tsx ../../tools/qa-coop-protocol.ts",
     "qa:strips": "node tools/qa-action-strips.mjs",
     "qa:journey": "node tools/qa-visual-journey.mjs",
+    "qa:catalog": "pnpm --filter @expeditions/api exec tsx ../../tools/qa-catalog.ts",
     "qa:balance": "pnpm --filter @expeditions/api exec tsx ../../tools/qa-balance-sim.ts",
     "qa:render": "node tools/qa-render-ab.mjs",
     "assets:cards": "node tools/capture-region-cards.mjs",

@@ -1,0 +1,328 @@
+{
+ "kind": "4 clientes por protocolo (sem renderização)",
+ "targetMinutes": 90,
+ "elapsedMinutes": 90.6,
+ "rounds": 27,
+ "failures": 1,
+ "samples": [
+  {
+   "at": 0,
+   "exitCode": 0,
+   "rssMb": 189,
+   "cpuSeconds": 8,
+   "dungeon": "tide",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60.5,
+    61.8
+   ]
+  },
+  {
+   "at": 219,
+   "exitCode": 0,
+   "rssMb": 218,
+   "cpuSeconds": 13,
+   "dungeon": "ember",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    59.7,
+    59.7
+   ]
+  },
+  {
+   "at": 418,
+   "exitCode": 0,
+   "rssMb": 233,
+   "cpuSeconds": 19,
+   "dungeon": "wind",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.1,
+    61.4
+   ]
+  },
+  {
+   "at": 624,
+   "exitCode": 0,
+   "rssMb": 235,
+   "cpuSeconds": 23,
+   "dungeon": "horizon",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.4,
+    61.2
+   ]
+  },
+  {
+   "at": 831,
+   "exitCode": 0,
+   "rssMb": 238,
+   "cpuSeconds": 29,
+   "dungeon": "veil",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.7,
+    60.2
+   ]
+  },
+  {
+   "at": 1033,
+   "exitCode": 0,
+   "rssMb": 239,
+   "cpuSeconds": 34,
+   "dungeon": "echo",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60.8,
+    62.1
+   ]
+  },
+  {
+   "at": 1230,
+   "exitCode": 0,
+   "rssMb": 239,
+   "cpuSeconds": 40,
+   "dungeon": "tide",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.4,
+    61.6
+   ]
+  },
+  {
+   "at": 1444,
+   "exitCode": 0,
+   "rssMb": 239,
+   "cpuSeconds": 46,
+   "dungeon": "ember",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.1,
+    60.7
+   ]
+  },
+  {
+   "at": 1649,
+   "exitCode": 0,
+   "rssMb": 239,
+   "cpuSeconds": 52,
+   "dungeon": "wind",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60.3,
+    62.1
+   ]
+  },
+  {
+   "at": 1858,
+   "exitCode": 0,
+   "rssMb": 239,
+   "cpuSeconds": 57,
+   "dungeon": "horizon",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60.3,
+    62.1
+   ]
+  },
+  {
+   "at": 2067,
+   "exitCode": 0,
+   "rssMb": 239,
+   "cpuSeconds": 62,
+   "dungeon": "veil",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60.5,
+    59.8
+   ]
+  },
+  {
+   "at": 2261,
+   "exitCode": 0,
+   "rssMb": 239,
+   "cpuSeconds": 68,
+   "dungeon": "echo",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    62,
+    60.8
+   ]
+  },
+  {
+   "at": 2458,
+   "exitCode": 0,
+   "rssMb": 239,
+   "cpuSeconds": 74,
+   "dungeon": "tide",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.4,
+    60.9
+   ]
+  },
+  {
+   "at": 2671,
+   "exitCode": 0,
+   "rssMb": 240,
+   "cpuSeconds": 80,
+   "dungeon": "ember",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60,
+    60.2
+   ]
+  },
+  {
+   "at": 2878,
+   "exitCode": 0,
+   "rssMb": 240,
+   "cpuSeconds": 86,
+   "dungeon": "wind",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60,
+    61.3
+   ]
+  },
+  {
+   "at": 3089,
+   "exitCode": 0,
+   "rssMb": 240,
+   "cpuSeconds": 92,
+   "dungeon": "horizon",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.4,
+    60.5
+   ]
+  },
+  {
+   "at": 3308,
+   "exitCode": 1,
+   "rssMb": 240,
+   "cpuSeconds": 93,
+   "error": "Error: Captura concorrente duplicada: {\"target\":7,\"attempts\":4,\"captures\":0,\"throws\":1,\"balls\":1,\"pending\":1}"
+  },
+  {
+   "at": 3370,
+   "exitCode": 0,
+   "rssMb": 240,
+   "cpuSeconds": 99,
+   "dungeon": "echo",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.6,
+    60.9
+   ]
+  },
+  {
+   "at": 3570,
+   "exitCode": 0,
+   "rssMb": 240,
+   "cpuSeconds": 106,
+   "dungeon": "tide",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.7,
+    61.3
+   ]
+  },
+  {
+   "at": 3790,
+   "exitCode": 0,
+   "rssMb": 241,
+   "cpuSeconds": 112,
+   "dungeon": "ember",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    59.7,
+    60.8
+   ]
+  },
+  {
+   "at": 3999,
+   "exitCode": 0,
+   "rssMb": 215,
+   "cpuSeconds": 120,
+   "dungeon": "wind",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.4,
+    60.8
+   ]
+  },
+  {
+   "at": 4213,
+   "exitCode": 0,
+   "rssMb": 222,
+   "cpuSeconds": 126,
+   "dungeon": "horizon",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60.5,
+    60
+   ]
+  },
+  {
+   "at": 4422,
+   "exitCode": 0,
+   "rssMb": 224,
+   "cpuSeconds": 132,
+   "dungeon": "veil",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60,
+    61.6
+   ]
+  },
+  {
+   "at": 4616,
+   "exitCode": 0,
+   "rssMb": 236,
+   "cpuSeconds": 136,
+   "dungeon": "echo",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    61.6,
+    60.5
+   ]
+  },
+  {
+   "at": 4807,
+   "exitCode": 0,
+   "rssMb": 238,
+   "cpuSeconds": 141,
+   "dungeon": "tide",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    62.2,
+    60.3
+   ]
+  },
+  {
+   "at": 5017,
+   "exitCode": 0,
+   "rssMb": 241,
+   "cpuSeconds": 146,
+   "dungeon": "ember",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60,
+    60.5
+   ]
+  },
+  {
+   "at": 5225,
+   "exitCode": 0,
+   "rssMb": 241,
+   "cpuSeconds": 151,
+   "dungeon": "wind",
+   "eventCaptors": 1,
+   "ticksPerSecond": [
+    60.8,
+    60.5
+   ]
+  }
+ ]
+}

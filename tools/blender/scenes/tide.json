@@ -1,0 +1,10 @@
+{
+  "id": "tide-01",
+  "biome": "tide",
+  "seed": 50001,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "venture"
+}

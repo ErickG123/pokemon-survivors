@@ -1,4 +1,4 @@
-import { evolution, evolutionsOf, restricted, species as speciesOf, speciesIds, starters } from "./index";
+import { evolutionsOf, restricted, species as speciesOf, speciesIds, starters } from "./index";
 
 export type Habitat = "forest" | "coast" | "caldera" | "observatory" | "memorial";
 export type EncounterMode = "expedition" | "training" | "survivors" | "endless" | "bossrush";
@@ -34,7 +34,7 @@ const habitatOf: Record<string, Habitat[]> = {
 const peak: Record<Habitat, number> = { forest: 2, coast: 3, caldera: 4, observatory: 5, memorial: 2 };
 /** Guardiões de região e chefes de incursão: aparecem só na própria prova. */
 export const guardians: Record<string, number> = { forest: 900, canopy: 709, autumn: 901, coast: 693, caldera: 776, observatory: 623};
-const ventureBosses = [609, 526];
+const ventureBosses = [609, 526, 851, 823, 689, 681];
 export const restrictedSpecies = new Set([...Object.values(guardians), ...ventureBosses]);
 /** Uma regra por espécie, tirada de tipo e força. Raridade é decisão do jogo; o dado da fonte entra só como atributo. */
 function entryOf(id: number): EncounterEntry | undefined {
@@ -61,7 +61,7 @@ export const normalEncounters: EncounterEntry[] = speciesIds.flatMap((id) => ent
 /** Registráveis sem evento: encontráveis em campo, mais tudo o que evolui delas. É o total mostrado na Pokédex. */
 export const obtainable: Set<number> = (() => {
   const out = new Set([...starters, ...normalEncounters.map((e) => e.species)]);
-  for (const id of out) for (const b of evolutionsOf(id)) if (evolution[id] === b.to) out.add(b.to);
+  for (const id of out) for (const b of evolutionsOf(id)) if (!restricted(b.to)) out.add(b.to);
   return out;
 })();
 /** Marca de lendário e mítico de toda espécie do elenco, como a fonte informa. */

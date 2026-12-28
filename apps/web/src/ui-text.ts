@@ -1,4 +1,4 @@
-import { item } from "../../../packages/game-content/src/items";
+import { item, type Gear } from "../../../packages/game-content/src/items";
 import { requirementText } from "../../../packages/game-content/src/ventures";
 import { missingFlag, playableWorlds } from "../../../packages/game-content/src/worlds";
 import type { World } from "../../../packages/game-core/src/index";
@@ -16,13 +16,17 @@ const texts: Omit<Place, "flags" | "diff">[] = [
   { file: "memorial", name: "Memorial das Lanternas", biome: "Incursão · jardim", mark: "mausoléu", research: "Memorial das Lanternas", hint: "Recolha o registro do mausoléu", region: "memorial-01", blurb: "Pedra, hera e luz baixa. As lanternas guardam uma ordem.", enter: "Entrar no Memorial" },
   { file: "veil", name: "Torre do Véu", biome: "Incursão · torre", mark: "candelabro", research: "Torre do Véu", hint: "Recolha o registro do candelabro", region: "veil-01", blurb: "Três salas, vitrais altos e um candelabro que ninguém apaga.", enter: "Subir a Torre do Véu" },
   { file: "echo", name: "Gruta dos Ecos", biome: "Incursão · gruta", mark: "coração", research: "Gruta dos Ecos", hint: "Recolha o registro do coração da gruta", region: "echo-01", blurb: "Túneis em anel, cristais que cantam e um teto que não gosta de barulho.", enter: "Descer à Gruta" },
+  { file: "tide", name: "Cripta das Marés", biome: "Incursão · cripta", mark: "altar", research: "Cripta das Marés", hint: "Recolha o registro do altar", region: "tide-01", blurb: "Corais, sarcófagos e passagens que o mar abre e fecha.", enter: "Descer à Cripta" },
+  { file: "ember", name: "Caverna da Brasa", biome: "Incursão · fornalha", mark: "fornalha", research: "Caverna da Brasa", hint: "Recolha o registro da fornalha", region: "ember-01", blurb: "Basalto quente e fissuras que sopram sempre no mesmo ritmo.", enter: "Entrar na Caverna da Brasa" },
+  { file: "wind", name: "Santuário dos Ventos", biome: "Incursão · alturas", mark: "pátio", research: "Santuário dos Ventos", hint: "Recolha o registro do pátio alto", region: "wind-01", blurb: "Pátios suspensos sobre as nuvens. O vento decide quem atravessa.", enter: "Subir ao Santuário" },
+  { file: "horizon", name: "Câmara do Horizonte", biome: "Incursão · pós-campanha", mark: "trono", research: "Câmara do Horizonte", hint: "Recolha o registro do trono", region: "horizon-01", blurb: "Quatro salões, anéis de bronze e o mapa de um céu extinto.", enter: "Descer à Câmara do Horizonte" },
 ];
 /** A condição de acesso vem do conteúdo, a mesma que o servidor confere. */
 export const places: Place[] = texts.map((t) => {
   const w = playableWorlds.find((x) => x.file === t.file)!;
   return { ...t, flags: w.flags, diff: w.risk };
 });
-const layouts = ["forest", "canopy", "autumn", "coast", "base", "caldera", "observatory", "memorial", "veil", "echo"];
+const layouts = ["forest", "canopy", "autumn", "coast", "base", "caldera", "observatory", "memorial", "veil", "echo", "tide", "ember", "wind", "horizon"];
 export const placeOf = (w: World): Place => places[Math.max(0, layouts.indexOf(w.layout || "forest"))];
 
 export const typeNames: Record<string, string> = {
@@ -37,7 +41,7 @@ export const lockOf = (p: Pick<Place, "flags">, flags: string[]) => requirementT
 export const actionNames: Record<string, string> = {
   up: "Mover para cima", down: "Mover para baixo", left: "Mover para a esquerda", right: "Mover para a direita",
   skill: "Usar técnica", dodge: "Esquivar", interact: "Interagir", capture: "Capturar", next: "Próximo da equipe", previous: "Anterior da equipe",
-  item1: "Item 1", item2: "Item 2", item3: "Item 3", item4: "Item 4",
+  item1: "Item 1", item2: "Item 2", item3: "Item 3", item4: "Item 4", evolve: "Evoluir",
 };
 export const keyLabel = (key: string) =>
   key === "Space" ? "Espaço" : (({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" }) as Record<string, string>)[key] || key.replace(/^Key|^Digit/, "");
@@ -50,3 +54,16 @@ export const habitatNames: Record<string, string> = { forest: "Floresta", coast:
 type Reward = { credits?: number; research?: number; items?: Record<string, number> };
 export const rewardText = (r: Reward) =>
   [r.credits && `${r.credits} créditos`, r.research && `${r.research} de pesquisa`, ...Object.entries(r.items || {}).map(([id, n]) => `${item(id)?.name} ×${n}`)].filter(Boolean).join(" · ");
+
+/** Texto do que um equipamento muda, montado com os números que o núcleo usa. */
+export const gearText = (g: Gear) =>
+  [
+    g.hp && `Vida máxima +${g.hp}`,
+    g.speed && `Velocidade +${Math.round((g.speed - 1) * 100)}%`,
+    g.dealt && `Dano causado +${Math.round((g.dealt - 1) * 100)}%`,
+    g.taken && `Dano recebido −${Math.round((1 - g.taken) * 100)}%`,
+    g.recharge && `Recarga −${Math.round((1 - g.recharge) * 100)}%`,
+    g.reach && `Alcance da técnica +${g.reach} m`,
+    g.ailment && `Efeitos ruins −${Math.round((1 - g.ailment) * 100)}% de duração`,
+    g.mendEvery && `Abaixo da metade, +1 de vida a cada ${g.mendEvery} s`,
+  ].filter(Boolean).join(" · ");

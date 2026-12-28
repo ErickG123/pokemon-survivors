@@ -5,7 +5,7 @@ import { placeOf } from "./ui-text";
 /** O fundo é o recorte da própria pintura do chão gerada com o mundo; marcadores vêm do estado da expedição. */
 export function FieldMap({ run, large = false }: { run: Run; large?: boolean }) {
   const w = run.world,
-    [x0, x1, z0, z1] = w.bounds;
+    [x0, x1, z0, z1] = w.chart || w.bounds;
   const party = run.actors.filter((a) => a.team === "party"),
     lead = party[run.active];
   // Compacto: recorte de 34 m centrado no líder. Expandido: região inteira.
@@ -24,13 +24,13 @@ export function FieldMap({ run, large = false }: { run: Run; large?: boolean }) 
   return (
     <svg className={"fieldmap " + (large ? "large" : "")} viewBox={box.join(" ")} role="img" aria-label="Mapa da expedição">
       <image href={`/world/${placeOf(w).file}-map.jpg`} x={x0} y={z0} width={x1 - x0} height={z1 - z0} preserveAspectRatio="none" />
-      {w.colliders.filter((c) => c.kind === "tree").map((c, i) => (
+      {w.colliders.filter((c) => c.kind === "tree" && c.z >= z0).map((c, i) => (
         <circle key={i} cx={c.x} cy={c.z} r={c.r * 2.4} className={"mapTree " + (w.biome || "")} />
       ))}
       {w.landmarks?.map((m, i) => (
         <path key={i} d={`M${m.x - 0.9 * k} ${m.z + 0.7 * k} v${-0.9 * k} l${0.9 * k} ${-0.8 * k} l${0.9 * k} ${0.8 * k} v${0.9 * k} Z`} className="mapMark" />
       ))}
-      {w.pois?.filter((p) => !run.opened?.includes(p.id)).map((p) => (
+      {w.pois?.filter((p) => p.z >= z0 && !run.opened?.includes(p.id)).map((p) => (
         <circle key={p.id} cx={p.x} cy={p.z} r={0.55 * k} className={"mapPoi " + p.kind} />
       ))}
       <circle cx={w.exit.x} cy={w.exit.z} r={1.5 * k} className={"mapExit " + (ready ? "ready" : "")} />

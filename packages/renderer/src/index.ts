@@ -17,7 +17,7 @@ import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import "@babylonjs/loaders/glTF/2.0/glTFLoader";
 import "@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization";
-import { captureBlocker, environment, FAN, groundAt, techniqueOf, ventureOf, type Actor, type Event, type Poi, type Point, type Run, type World } from "../../game-core/src/index";
+import { captureBlocker, environment, FAN, gateShut, groundAt, gusting, techniqueOf, ventureOf, type Actor, type Event, type Poi, type Point, type Run, type World } from "../../game-core/src/index";
 import { SpriteActors, type Look } from "./actors";
 import { CombatFx, drawCapture, drawEvolve, type CaptureScene, type EvolveScene } from "./combat-fx";
 import { FxBatch, rgb, Shape, type RGB } from "./fx";
@@ -39,7 +39,12 @@ const moods: Record<string, { shallow: string; deep: string; drift?: { color: [n
   memorial: { shallow: "#5b8a9c", deep: "#1f3550", drift: { color: [0.74, 0.86, 1, 0.8], shape: 0, size: [0.08, 0.08], motion: [0.25, 0.22, 0.12, 0.9], count: 90 } },
   veil: { shallow: "#3a3560", deep: "#17142c", drift: { color: [0.72, 0.68, 1, 0.55], shape: 0, size: [0.06, 0.06], motion: [0.12, 0.2, 0.08, 0.7], count: 60 } },
   echo: { shallow: "#4fd0d8", deep: "#0f4a66", drift: { color: [0.55, 0.95, 0.95, 0.7], shape: 0, size: [0.06, 0.06], motion: [0.1, 0.3, 0.06, 0.8], count: 80 } },
+  tide: { shallow: "#4fc0c8", deep: "#0f4a5c", drift: { color: [0.62, 0.95, 0.98, 0.7], shape: 0, size: [0.06, 0.06], motion: [0.1, 0.35, 0.06, 0.8], count: 70 } },
+  ember: { shallow: "#ff9a3c", deep: "#7a2410", drift: { color: [1, 0.56, 0.2, 0.95], shape: 0, size: [0.07, 0.07], motion: [0.25, 1.0, -0.1, 0.8], count: 120 } },
+  wind: { shallow: "#a8d4e8", deep: "#5a93b8", drift: { color: [1, 1, 1, 0.75], shape: 0, size: [0.16, 0.05], motion: [2.6, 0.05, 0.3, 0.4], count: 80 } },
+  horizon: { shallow: "#5a62b0", deep: "#1a1c48", drift: { color: [1, 0.92, 0.66, 0.8], shape: 0, size: [0.06, 0.06], motion: [0.08, 0.12, 0.05, 0.9], count: 110 } },
 };
+const DEVICES: Poi["kind"][] = ["sign", "lantern", "crystal", "dial", "valve", "lever"];
 const SUN = new Vector3(-0.45, 0.8, 0.42).normalize();
 const CAMERA_BETA = 0.96;
 const VIEW = 8.8;
@@ -582,12 +587,13 @@ export class WorldRenderer {
       stages = ventureOf(r)?.stages || [];
     for (const p of this.poiMeshes) {
       const { id, kind } = p.poi,
-        device = kind === "sign" || kind === "lantern" || kind === "crystal",
-        used = !!r.opened?.includes(id) || (device && !!v && (v.lit.includes(id) || v.read.includes(id) || stages.slice(0, v.stage).some((s) => s.targets?.includes(id)))),
+        device = DEVICES.includes(kind),
+        used = kind === "lever" ? !!v?.tide : !!r.opened?.includes(id) || (device && !!v && (v.lit.includes(id) || v.read.includes(id) || stages.slice(0, v.stage).some((s) => s.targets?.includes(id)))),
         // Fora do quadro não custa nada: a câmera mostra bem menos que isto.
         near = Math.hypot(p.poi.x - this.focus.x, p.poi.z - this.focus.z) < 24;
       p.ready?.setEnabled(near && !used);
       p.used?.setEnabled(near && used);
+      if (kind === "dial" && v?.turn) for (const m of [p.ready, p.used]) if (m) m.rotation.y += Math.atan2(Math.sin((v.turn[id] * Math.PI) / 2 - m.rotation.y), Math.cos((v.turn[id] * Math.PI) / 2 - m.rotation.y)) * 0.18;
       if (kind === "fishing" && p.ready) {
         // A boia balança; quando fisga, afunda.
         const biting = Object.values(r.lines || {}).some((l) => l.poi === id && r.tick >= l.bite),
@@ -597,8 +603,8 @@ export class WorldRenderer {
         p.ready.position.y = -0.36 + (biting ? -0.16 + Math.sin(this.clock * 26) * 0.05 : Math.sin(this.clock * 2.2) * 0.04);
         if (near && !used) this.fx.draw(at.x, -0.28, at.z, 0.5 + ((this.clock * 0.5) % 1) * (biting ? 0.9 : 0.5), 0.5 + ((this.clock * 0.5) % 1) * (biting ? 0.9 : 0.5), Shape.ring, biting ? [1, 0.86, 0.4] : [0.85, 0.96, 1], (1 - ((this.clock * 0.5) % 1)) * (biting ? 1 : 0.6), { flat: true, param: 0.08 });
       }
-      if (!near || used || (r.coop && !p.ready) || (device && !v)) continue;
-      const wanted = !device || !!stages[v!.stage]?.targets?.includes(id);
+      if (!near || (used && kind !== "lever") || (r.coop && !p.ready && kind !== "door" && kind !== "dock") || (device && !v)) continue;
+      const wanted = !device || kind === "lever" || !!stages[v!.stage]?.targets?.includes(id);
       if (!wanted) continue;
       const y = this.ground(p.poi),
         pulse = 0.6 + Math.sin(this.clock * 2.4 + p.poi.x) * 0.4,
@@ -610,10 +616,27 @@ export class WorldRenderer {
       this.fx.draw(p.poi.x, y + lift + pulse * 0.12, p.poi.z, minor ? 0.12 : 0.17, minor ? 0.12 : 0.17, p.ready ? Shape.star : Shape.pointer, c, 1, { add: 0.3 });
     }
     for (const g of this.gates) {
-      const open = !!r.opened?.includes(g.id);
-      g.sunk = Math.min(1, Math.max(0, g.sunk + (open ? 0.03 : -1)));
+      const gate = r.world.gates?.find((x) => x.id === g.id),
+        open = !gate || !gateShut(r, gate);
+      g.sunk = Math.min(1, Math.max(0, g.sunk + (open ? 0.03 : gate?.tide === undefined ? -1 : -0.05)));
       g.mesh.position.y = this.ground(g.mesh.position) - g.sunk * 2.7;
       g.mesh.setEnabled(g.sunk < 1);
+    }
+    // Vento: riscos claros na direção da rajada; parados, só o contorno da faixa.
+    for (const w of r.world.winds || []) {
+      if (Math.hypot(w.x - this.focus.x, w.z - this.focus.z) > 26) continue;
+      const on = gusting(r, w),
+        len = Math.hypot(w.dx, w.dz),
+        ux = w.dx / len,
+        uz = w.dz / len,
+        n = Math.min(26, Math.round((w.w * w.d) / 2.2));
+      for (let i = 0; i < n; i++) {
+        const h = (k: number) => Math.abs(Math.sin(i * 91.7 + k * 47.3) * 9371.13) % 1,
+          t = (h(3) + this.clock * (on ? 1.5 : 0.12)) % 1,
+          x = w.x + (Math.abs(ux) > 0.5 ? (t - 0.5) * w.w * Math.sign(ux) : (h(1) - 0.5) * w.w),
+          z = w.z + (Math.abs(uz) > 0.5 ? (t - 0.5) * w.d * Math.sign(uz) : (h(2) - 0.5) * w.d);
+        this.fx.draw(x, this.ground({ x, z }) + 0.25 + h(4) * 1.1, z, Math.abs(ux) > 0.5 ? (on ? 0.7 : 0.12) : 0.05, Math.abs(uz) > 0.5 ? (on ? 0.5 : 0.1) : 0.05, Shape.glow, [0.92, 0.98, 1], (on ? 0.85 : 0.3) * Math.sin(t * Math.PI), { add: 0.4 });
+      }
     }
     // Capim agitado: aviso discreto antes de alguém saltar.
     for (const p of r.rustles || []) {
@@ -639,12 +662,13 @@ export class WorldRenderer {
       return m;
     };
     for (const g of (world as Partial<World> | undefined)?.gates || []) {
-      const mesh = build("Gate_Closed", g.x, g.z, 1);
+      const mesh = build(g.tide === undefined ? "Gate_Closed" : "Flood_Closed", g.x, g.z, 1);
+      if (mesh && g.axis) mesh.rotation.y = Math.PI / 2;
       if (mesh) this.gates.push({ id: g.id, mesh, sunk: 0 });
     }
     const biome = world?.biome === "coast" || world?.biome === "caldera" || world?.biome === "observatory" ? world.biome : "forest";
     for (const poi of (world as { pois?: Poi[] } | undefined)?.pois || []) {
-      const pair: Partial<Record<Poi["kind"], string>> = { berry: "Berry", herb: "Herb", ore: "Ore", sign: "Sign", lantern: "Lantern", crystal: "Crystal" },
+      const pair: Partial<Record<Poi["kind"], string>> = { berry: "Berry", herb: "Herb", ore: "Ore", sign: "Sign", lantern: "Lantern", crystal: "Crystal", lever: "Lever", dial: "Dial", valve: "Valve" },
         at = poi.at || poi,
         names = poi.kind === "cache" ? ["Cache_Closed", "Cache_Open"] : poi.kind === "sample" ? [`Sample_${biome}_Ready`, `Sample_${biome}_Picked`] : poi.kind === "fishing" ? ["Buoy_Ready"] : pair[poi.kind] ? [`${pair[poi.kind]}_Ready`, `${pair[poi.kind]}_Used`] : [];
       const [ready, used] = names.map((n) => {

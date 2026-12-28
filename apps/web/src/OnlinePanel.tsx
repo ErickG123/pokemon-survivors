@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { evolution, names } from "../../../packages/game-content/src/index";
+import { ventures } from "../../../packages/game-content/src/ventures";
+import { item } from "../../../packages/game-content/src/items";
 import { availableMissions } from "../../../packages/game-content/src/campaign";
-import { defaultSetup, missionProblem, modeProblem, playableWorlds, worldOfRegion, type SessionSetup } from "../../../packages/game-content/src/worlds";
+import { defaultSetup, missionProblem, modeProblem, playableWorlds, ventureProblem, worldOfRegion, type SessionSetup } from "../../../packages/game-content/src/worlds";
 import { researchBalance, startForm, trainCost, type Progress } from "../../../packages/contracts/src/index";
 import type { useOnline } from "./online";
 import { lockOf, places } from "./ui-text";
 import { AchievementsPanel } from "./components/AchievementsPanel";
 import { Bag, Shop } from "./components/Market";
 import { Portrait } from "./components/Portrait";
-import { ActionButton, MovePicker, ResearchDesk, SupplyPicker, ClinicDesk } from "./components/Preparation";
+import { ActionButton, GearPicker, MovePicker, ResearchDesk, SupplyPicker, ClinicDesk } from "./components/Preparation";
 
 const modeNames: Record<string, string> = { expedition: "Expedição", survivors: "Defesa de 3 minutos", bossrush: "Três guardiões" };
 
@@ -18,6 +20,7 @@ function SetupForm({ setup, flags, onChange }: { setup: SessionSetup; flags: str
       { seed, biome } = playableWorlds.find((w) => w.file === next.world)!;
     if (modeProblem(biome, next.mode, next.contract)) Object.assign(next, { mode: "expedition", contract: "research" });
     if (next.missionId && missionProblem(next.missionId, { seed, contract: next.contract, mode: next.mode }, flags)) delete next.missionId;
+    if (next.eventId && (next.missionId || ventureProblem(next.eventId, next.world, flags, true) || next.mode !== "expedition")) delete next.eventId;
     onChange(next);
   };
   const here = playableWorlds.find((w) => w.file === setup.world)!.biome;
@@ -32,6 +35,20 @@ function SetupForm({ setup, flags, onChange }: { setup: SessionSetup; flags: str
         }}>
           <option value="">Contrato livre</option>
           {availableMissions(flags).map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+        </select>
+      </label>
+      <label>
+        Evento especial
+        <select value={setup.eventId || ""} onChange={(e) => {
+          const v = ventures.find((x) => x.id === e.target.value);
+          if (v) onChange({ world: v.world, mode: "expedition", contract: "research", eventId: v.id });
+          else change({ eventId: undefined });
+        }}>
+          <option value="">Nenhum</option>
+          {ventures.filter((v) => v.kind === "event" && v.coop).map((v) => {
+            const why = ventureProblem(v.id, v.world, flags, true);
+            return <option key={v.id} value={v.id} disabled={!!why}>{why ? `Bloqueado · ${why}` : `${v.title} · gasta ${v.cost!.quantity} ${item(v.cost!.item)!.name}`}</option>;
+          })}
         </select>
       </label>
       <label>
@@ -62,7 +79,7 @@ function SetupForm({ setup, flags, onChange }: { setup: SessionSetup; flags: str
 
 const describe = (s: SessionSetup, p: Progress) => {
   const mission = availableMissions([...p.campaignFlags, "ch1_cleared", "ch2_cleared", "ch3_cleared", "ch4_cleared"]).find((m) => m.id === s.missionId);
-  return `${places.find((x) => x.file === s.world)?.name} · ${modeNames[s.mode]}${s.mode === "expedition" ? ` · ${s.contract === "research" ? "Pesquisa" : "Combate"}` : ""}${mission ? ` · ${mission.title}` : ""}`;
+  return `${places.find((x) => x.file === s.world)?.name} · ${modeNames[s.mode]}${s.mode === "expedition" ? ` · ${s.contract === "research" ? "Pesquisa" : "Combate"}` : ""}${mission ? ` · ${mission.title}` : ""}${s.eventId ? ` · ${ventures.find((v) => v.id === s.eventId)?.title}` : ""}`;
 };
 
 export function OnlinePanel({
@@ -120,11 +137,12 @@ export function OnlinePanel({
                 : o.room.host === o.account.id ? <SetupForm setup={o.room.setup} flags={p.campaignFlags} onChange={(s) => void o.changeSetup(s)} />
                 : <p>O anfitrião escolheu: <b>{describe(o.room.setup, p)}</b></p>}
               {o.room.setup.missionId && mine && !mine.eligible && <p className="fine">Este capítulo está bloqueado para você. Dá para ajudar e receber a recompensa comum, sem avançar a campanha.</p>}
+              {o.room.setup.eventId && <p className="fine">Todos precisam ter aberto este encontro. O anfitrião paga o material. Uma esfera por vez: só leva a criatura quem a contiver, e os outros recebem a recompensa do evento.</p>}
               {o.room.members.map((m) => (
                 <div key={m.user} className="crewRow">
                   <Portrait id={m.species} size={36} />
                   <span><b>{names[m.species]}</b>{m.user === o.account!.id ? " · você" : ""}{m.user === o.room!.host ? " · anfitrião" : ""}
-                    <small>{m.ready ? "Pronto" : "Preparando"} · {m.connected ? "Online" : "Ausente"}{o.room!.setup.missionId ? ` · missão ${m.eligible ? "conta" : "não conta"}` : ""}</small></span>
+                    <small>{m.ready ? "Pronto" : "Preparando"} · {m.connected ? "Online" : "Ausente"}{o.room!.setup.missionId ? ` · missão ${m.eligible ? "conta" : "não conta"}` : ""}{m.blocked ? ` · não pode entrar: ${m.blocked}` : ""}</small></span>
                 </div>
               ))}
               <p className="fine" role="status">{waiting}</p>
@@ -175,8 +193,9 @@ export function OnlinePanel({
           )}
           <SupplyPicker p={p} act={act} />
           <details>
-            <summary>Técnica de {names[chosen]}</summary>
+            <summary>Técnica e equipamento de {names[chosen]}</summary>
             <MovePicker p={p} act={act} id={chosen} />
+            <GearPicker p={p} act={act} id={chosen} />
             {evolution[chosen] && (
               <div className="trainRow">
                 <span>Hoje sai como {names[startForm(p, chosen)]}.</span>

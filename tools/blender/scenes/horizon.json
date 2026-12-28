@@ -1,0 +1,10 @@
+{
+  "id": "horizon-01",
+  "biome": "horizon",
+  "seed": 80001,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "venture"
+}

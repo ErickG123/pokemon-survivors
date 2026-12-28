@@ -1,0 +1,10 @@
+{
+  "id": "wind-01",
+  "biome": "wind",
+  "seed": 70001,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "venture"
+}

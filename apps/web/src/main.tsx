@@ -6,6 +6,8 @@ import {
   createRun,
   step,
   FixedClock,
+  formsOf,
+  growthOf,
   nextWaypoint,
   finish,
   beltOf,
@@ -17,9 +19,6 @@ import {
   type World,
   type Point,
 } from "../../../packages/game-core/src/index";
-import {
-  evolution,
-} from "../../../packages/game-content/src/index";
 import {
   newProfile,
   consolidate,
@@ -44,6 +43,10 @@ import observatoryData from "./observatory.json";
 import memorialData from "./memorial.json";
 import veilData from "./veil.json";
 import echoData from "./echo.json";
+import tideData from "./tide.json";
+import emberData from "./ember.json";
+import windData from "./wind.json";
+import horizonData from "./horizon.json";
 import "./style.css";
 import { useOnline } from "./online";
 import { OnlinePanel } from "./OnlinePanel";
@@ -56,7 +59,8 @@ import { onboarding } from "./onboarding";
 import { MapDialog, PauseDialog, ResultScreen, ServiceDialog, UpgradeDialog } from "./components/GameDialogs";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { CollectionPanel } from "./components/CollectionPanel";
-import { unlockAudio, sound } from "./audio";
+import { readPad } from "./gamepad";
+import { ambience, unlockAudio, sound } from "./audio";
 import { groundingTrack } from "../../../packages/game-core/src/grounding-track";
 import { HudRoot } from "./components/HudRoot";
 import { ExpeditionPreparation } from "./components/ExpeditionPreparation";
@@ -73,6 +77,10 @@ const worlds = [
   memorialData,
   veilData,
   echoData,
+  tideData,
+  emberData,
+  windData,
+  horizonData,
 ] as unknown as World[];
 const files = places.map((p) => p.file);
 
@@ -89,7 +97,7 @@ type Screen =
   | "lab";
 /** Quem pode aparecer nesta saída, com as formas que a equipe alcança: carregados antes de a cena abrir. */
 const castOf = (r: Run) => {
-  const line = (id: number): number[] => (evolution[id] ? [id, ...line(evolution[id])] : [id]);
+  const line = (id: number): number[] => [id, ...formsOf(id).flatMap(line)];
   const stages = ventureOf(r)?.stages || [];
   return [...new Set([...r.actors.flatMap((a) => (a.team === "party" ? line(a.species) : [a.species])), ...(r.cast || []), ...stages.flatMap((s) => [...(s.packs || []).map((p) => p.species), ...(s.boss ? [s.boss.species] : []), ...(s.kind === "sequence" ? [607] : [])])])];
 };
@@ -170,7 +178,9 @@ function App() {
       undefined,
     ),
     [eventId, setEventId] = useState<string | undefined>(undefined),
+    [assist, setAssist] = useState(false),
     [labCount, setLabCount] = useState(0);
+  const evolvePick = useRef<{ actor: number; to: number } | null>(null);
   const navigate = (s: Screen) => {
     const restoreTrack = screenRef.current === "lab" && track;
     if (restoreTrack) setTrack(false);
@@ -210,30 +220,36 @@ function App() {
     if (r?.choices && r.offers?.[i]) step(r, { move: { x: 0, z: 0 }, aim: aim.current, upgrade: i });
     setFrame((f) => f + 1);
   };
-  const start = async () => {
+  const start = async (target?: number) => {
     // Dois cliques não podem gastar a mochila duas vezes.
     if (starting.current) return;
     starting.current = true;
     unlockAudio();
     audioTick.current = -1;
     remote.current = false;
-    const w = worlds[region];
+    // Zarpar do cais é uma saída livre: sem missão nem evento escolhidos na preparação.
+    const sailing = target !== undefined,
+      place = target ?? region,
+      w = worlds[place],
+      event = sailing ? undefined : eventId;
     setReady(false);
     try {
       const p = profileRef.current;
-      const { progress, supplies } = depart(p, mode, eventId);
+      const { progress, supplies } = depart(p, sailing ? "expedition" : mode, event);
       const next = createExpedition(w, {
         team: p.team.map((id) => startForm(p, id)),
-        mode,
-        contract,
-        missionId: selectedMissionId,
+        mode: sailing ? "expedition" : mode,
+        contract: sailing ? "research" : contract,
+        missionId: sailing ? undefined : selectedMissionId,
+        gear: p.team.map((id) => p.gear[id]),
+        assist,
         flags: p.campaignFlags,
         moves: p.team.map((id) => equippedMove(p, id)),
         supplies: [supplies],
-        eventId,
+        eventId: event,
         salt: crypto.getRandomValues(new Uint32Array(1))[0],
       });
-      await renderer.current!.load(files[region], w, castOf(next));
+      await renderer.current!.load(files[place], w, castOf(next));
       run.current = next;
       setEventId(undefined);
       // Só depois de a expedição existir: falha de carregamento não custa suprimento.
@@ -248,6 +264,22 @@ function App() {
       starting.current = false;
       setReady(true);
     }
+  };
+  /** O cais encerra a visita à base e parte direto para outra região. */
+  const sail = (to: number) => {
+    const r = run.current;
+    if (!r) return;
+    const before = profileRef.current;
+    finish(r, r.progress >= 1 ? "success" : "abandon");
+    updateProfile(consolidate(before, r.result!, takeHome(r)));
+    // A visita acabou aqui: sem ela em cena, o carregamento não mostra o relatório no meio da travessia.
+    run.current = null;
+    navigate("hub");
+    setRegion(to);
+    setMode("expedition");
+    setContract("research");
+    setSelectedMissionId(undefined);
+    void start(to);
   };
   /** Fecha a expedição local. O treino não altera o perfil. */
   const conclude = (r: Run) => {
@@ -482,7 +514,9 @@ function App() {
       if (stopped) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const r = run.current;
+      const r = run.current,
+        pad = readPad(profileRef.current.settings.bindings);
+      ambience(screenRef.current === "game" && r ? r.world.biome : undefined, profileRef.current.settings.ambience);
       if (screenRef.current === "game" && r) {
         if (!profileRef.current.tutorial && !remote.current && !r.mode) {
           const p = r.actors.filter((a) => a.team === "party")[r.active];
@@ -498,20 +532,31 @@ function App() {
           if (known !== profileRef.current) updateProfile(known);
         }
         const one = once.current;
-        const k = keys.current;
         const bind = profileRef.current.settings.bindings;
+        const busy = pausedRef.current || mapRef.current || !!serviceRef.current || (r.choices && !remote.current);
+        if (pad?.pause && !serviceRef.current && !r.choices) pause(!pausedRef.current);
+        // O controle vira as mesmas teclas: núcleo e rede não sabem de onde veio o comando.
+        const k = pad && !busy ? new Set([...keys.current, ...pad.held]) : keys.current;
+        if (pad && !busy) for (const code of pad.pressed) one.add(code);
+        const me = r.actors.filter((a) => a.team === "party")[r.active];
+        if (pad?.aim && me) aim.current = { x: me.x + pad.aim.x * 6, z: me.z + pad.aim.z * 6 };
+        const strike = mouseDown.current || (!!pad?.attack && !busy);
+        const settings = profileRef.current.settings;
+        if (one.has(bind.evolve) && !evolvePick.current) {
+          const a = (remote.current ? [me] : r.actors.filter((x) => x.team === "party")).find((x) => x && growthOf(x).length);
+          if (a) evolvePick.current = { actor: a.id, to: growthOf(a)[0] };
+        }
         if (remote.current) {
           if (now - lastSent.current > 33) {
-            const k = keys.current,
-              one = once.current;
-            const bind = profileRef.current.settings.bindings;
             online.send({
               move: {
                 x: Number(k.has(bind.right)) - Number(k.has(bind.left)),
                 z: Number(k.has(bind.down)) - Number(k.has(bind.up)),
               },
               aim: aim.current,
-              attack: !pausedRef.current && (mouseDown.current || one.has("attack")),
+              attack: !pausedRef.current && (strike || one.has("attack")),
+              holdEvolve: !settings.autoEvolve,
+              ...(evolvePick.current ? { evolve: evolvePick.current } : {}),
               autoAttack: !pausedRef.current && profileRef.current.settings.autoAttack,
               skill: !pausedRef.current && (k.has(bind.skill) || one.has(bind.skill)),
               dodge: one.has(bind.dodge),
@@ -521,6 +566,7 @@ function App() {
               ...offerPick.current,
             });
             offerPick.current = null;
+            evolvePick.current = null;
             one.clear();
             lastSent.current = now;
           }
@@ -532,7 +578,9 @@ function App() {
                 z: Number(k.has(bind.down)) - Number(k.has(bind.up)),
               },
               aim: aim.current,
-              attack: mouseDown.current || one.has("attack"),
+              attack: strike || one.has("attack"),
+              holdEvolve: !settings.autoEvolve,
+              ...(evolvePick.current ? { evolve: evolvePick.current } : {}),
               autoAttack: profileRef.current.settings.autoAttack,
               skill: k.has(bind.skill) || one.has(bind.skill),
               dodge: one.has(bind.dodge),
@@ -546,6 +594,7 @@ function App() {
                   : undefined,
             };
             step(r, c);
+            evolvePick.current = null;
             one.clear();
             const visit = r.events.find((e) => e.kind === "service" && e.tick === r.tick);
             if (visit) setService(visit.type || "");
@@ -695,7 +744,8 @@ function App() {
       <canvas
         ref={canvas}
         className="world"
-        aria-label="Cenário tridimensional da floresta"
+        role="img"
+        aria-label={screen === "game" && r ? `Cenário: ${placeOf(r.world).name}. O estado da equipe e os avisos estão em texto na tela.` : "Cenário tridimensional ao fundo"}
       />
       <div className={"shade " + screen} />
       <div ref={overlay} className="hitLayer" aria-hidden="true" />
@@ -752,7 +802,9 @@ function App() {
           inspected={inspected}
           setInspected={setInspected}
           toggleMember={toggleMember}
-          onStart={start}
+          onStart={() => void start()}
+          assist={assist}
+          setAssist={setAssist}
           onNavigate={navigate}
           eventId={eventId}
           setEventId={setEventId}
@@ -790,12 +842,15 @@ function App() {
               else if (action === "swap") once.current.add(bind.next);
               else once.current.add(bind[action]);
             }}
+            onEvolve={(actor, to) => {
+              evolvePick.current = { actor, to };
+            }}
             onChooseOffer={(offer, upgrade) => {
               offerPick.current = { offer, upgrade };
             }}
           />
           {mapOpen && !r.choices && <MapDialog run={r} onClose={() => setMapOpen(false)} />}
-          {service && <ServiceDialog kind={service} profile={profile} updateProfile={updateProfile} onClose={() => setService("")} />}
+          {service && <ServiceDialog kind={service} profile={profile} updateProfile={updateProfile} onClose={() => setService("")} onSail={sail} ready={r.progress >= 1} />}
           {r.phase === "extracting" && (
             <div className="extract" role="status">
               <strong>Extraindo</strong>
@@ -806,6 +861,7 @@ function App() {
           {r.choices && !remote.current && (
             <UpgradeDialog
               run={r}
+              asks={!profile.settings.autoEvolve}
               onChoose={chooseUpgrade}
               onReroll={() => {
                 reroll(r);

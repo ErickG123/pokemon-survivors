@@ -8,7 +8,7 @@ export function SettingsPanel({ profile, updateProfile, setError, onExport, onIm
   const s = profile.settings;
   const set = (v: Partial<Settings>) => updateProfile({ ...profile, settings: { ...s, ...v } });
   const unproven = auditCampaign(profile);
-  const toggle = (key: "autoAttack" | "reducedMotion" | "highContrast", label: string, hint: string) => (
+  const toggle = (key: "autoAttack" | "autoEvolve" | "reducedMotion" | "highContrast", label: string, hint: string) => (
     <label className="switchRow">
       <input type="checkbox" aria-label={label} checked={s[key]} onChange={(e) => set({ [key]: e.target.checked })} />
       <span><b>{label}</b><small>{hint}</small></span>
@@ -21,6 +21,7 @@ export function SettingsPanel({ profile, updateProfile, setError, onExport, onIm
         <div>
           <h3>Jogo</h3>
           {toggle("autoAttack", "Ataque automático", "O líder golpeia sozinho o alvo mais próximo")}
+          {toggle("autoEvolve", "Evoluir sozinho em campo", "Desligado, você decide a hora. Com mais de um caminho, a escolha é sempre sua")}
           <h3>Imagem</h3>
           <div className="pillRow" role="group" aria-label="Qualidade gráfica">
             {([["low", "Leve"], ["medium", "Média"], ["high", "Alta"]] as const).map(([q, label]) => (
@@ -34,9 +35,13 @@ export function SettingsPanel({ profile, updateProfile, setError, onExport, onIm
             <input type="range" min=".8" max="1.3" step=".1" value={s.uiScale} onChange={(e) => set({ uiScale: Number(e.target.value) })} />
           </label>
           <h3>Som</h3>
-          <label className="rangeRow">Volume <span className="readout">{Math.round(s.volume * 100)}%</span>
+          <label className="rangeRow">Volume dos efeitos <span className="readout">{Math.round(s.volume * 100)}%</span>
             <input type="range" min="0" max="1" step=".1" value={s.volume} onChange={(e) => set({ volume: Number(e.target.value) })} />
           </label>
+          <label className="rangeRow">Volume da ambientação <span className="readout">{Math.round(s.ambience * 100)}%</span>
+            <input type="range" min="0" max="1" step=".1" value={s.ambience} onChange={(e) => set({ ambience: Number(e.target.value) })} />
+          </label>
+          <p className="fine">Controle no padrão do navegador: direcional anda, A esquiva, B interage, X ataca, Y usa a técnica, LT captura, LB e RB trocam, Select evolui, Start pausa.</p>
         </div>
         <div>
           <h3>Teclas</h3>

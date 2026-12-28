@@ -92,9 +92,11 @@ test("P137 — andar até a clínica da base abre o serviço e o jogo continua d
   const errors = attachErrorCollector(page);
   await lightQuality(page);
   await startExpedition(page, { region: "Base Âmbar" });
-  const r = (await getDebugState(page))!,
-    clinic = r.world.pois!.find((p) => p.kind === "clinic")!;
+  const r = (await getDebugState(page))!;
   const held = new Set<string>();
+  // Primeiro a porta na praça; lá dentro, o balcão.
+  for (const [id, prompt] of [["clinic-in", "Atravessar a porta"], ["clinic", "Falar com o Enfermeiro Caio"]]) {
+  const clinic = r.world.pois!.find((p) => p.id === id)!;
   for (let i = 0; i < 400; i++) {
     const me = (await getDebugState(page))!.actors[0];
     if (Math.hypot(me.x - clinic.x, me.z - clinic.z) < 1.8) break;
@@ -111,8 +113,10 @@ test("P137 — andar até a clínica da base abre o serviço e o jogo continua d
     await page.waitForTimeout(60);
   }
   for (const k of held) await page.keyboard.up(k);
-  await expect(page.getByText("Entrar na clínica")).toBeVisible();
+  held.clear();
+  await expect(page.getByText(prompt)).toBeVisible();
   await page.keyboard.press("KeyF");
+  }
   await expect(page.getByRole("dialog", { name: "Clínica de Campo" })).toBeVisible();
   const tick = (await getDebugState(page))!.tick;
   await expect(page.getByRole("button", { name: /Fazer preparo/ })).toBeDisabled();

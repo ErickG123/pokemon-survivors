@@ -17,18 +17,20 @@ export type LootTable = {
 const e = (item: string, weight: number, max = 1, biomes?: string[]): Entry => ({ item, weight, ...(max > 1 ? { max } : {}), ...(biomes ? { biomes } : {}) });
 const general = [
   e("oran_berry", 5, 2), e("pecha_berry", 2), e("rawst_berry", 2), e("field_quartz", 3, 2),
-  e("capture_orb_plus", 5), e("field_kit", 3), e("swift_tonic", 2), e("moss_infusion", 2), e("shell_tonic", 2), e("sitrus_berry", 2), e("pearl_shell", 3, 1, ["coast"]),
+  e("capture_orb_plus", 5), e("field_kit", 3), e("swift_tonic", 2), e("moss_infusion", 2), e("shell_tonic", 2), e("sitrus_berry", 2), e("pearl_shell", 3, 1, ["coast", "tide"]),
   e("research_tonic", 2), e("focus_tonic", 2), e("lum_berry", 2), e("raw_amber", 2), e("veil_essence", 4, 1, ["memorial", "veil"]),
   e("star_shard", 3), e("lineage_crystal", 1), e("old_seal", 1),
 ];
+/** Equipamentos só saem de baús e guardiões. */
+const geared = [...general, e("trail_band", 1), e("stone_charm", 1), e("moss_knot", 1), e("sight_lens", 1), e("veil_thread", 1, 1, ["memorial", "veil", "horizon"]), e("basalt_hide", 1, 1, ["caldera", "ember"]), e("tide_bell", 1, 1, ["coast", "tide"]), e("horizon_sigil", 1, 1, ["observatory", "horizon"])];
 export const lootTables: Record<LootSource, LootTable> = {
-  cache: { revision: 1, label: "Baú de campo", rolls: 2, drop: 10000, tiers: { common: 4500, uncommon: 4200, rare: 1100, epic: 180, legendary: 20 }, entries: general },
-  vault: { revision: 1, label: "Baú de incursão", rolls: 3, drop: 10000, tiers: { common: 2000, uncommon: 4200, rare: 3000, epic: 730, legendary: 70 }, entries: general },
+  cache: { revision: 2, label: "Baú de campo", rolls: 2, drop: 10000, tiers: { common: 4500, uncommon: 4200, rare: 1100, epic: 180, legendary: 20 }, entries: geared },
+  vault: { revision: 2, label: "Baú de incursão", rolls: 3, drop: 10000, tiers: { common: 2000, uncommon: 4200, rare: 3000, epic: 730, legendary: 70 }, entries: geared },
   mob: { revision: 1, label: "Selvagem", rolls: 1, drop: 2600, tiers: { common: 7600, uncommon: 2100, rare: 280, epic: 20 }, entries: general.filter((x) => items[x.item].tier !== "legendary") },
-  elite: { revision: 1, label: "Guardião", rolls: 2, drop: 10000, tiers: { common: 2000, uncommon: 4400, rare: 3000, epic: 560, legendary: 40 }, entries: general },
+  elite: { revision: 2, label: "Guardião", rolls: 2, drop: 10000, tiers: { common: 2000, uncommon: 4400, rare: 3000, epic: 560, legendary: 40 }, entries: geared },
   berry: { revision: 1, label: "Fruteira", rolls: 1, drop: 10000, tiers: { common: 8200, uncommon: 1600, rare: 200 }, entries: [e("oran_berry", 5, 3), e("pecha_berry", 3, 2), e("rawst_berry", 3, 2), e("sitrus_berry", 1), e("lum_berry", 1)] },
   herb: { revision: 1, label: "Ervas", rolls: 1, drop: 10000, tiers: { common: 5000, uncommon: 4500, rare: 500 }, entries: [e("pecha_berry", 1), e("rawst_berry", 1), e("moss_infusion", 3), e("swift_tonic", 2), e("shell_tonic", 1), e("focus_tonic", 1)] },
-  ore: { revision: 1, label: "Veio mineral", rolls: 1, drop: 10000, tiers: { common: 6800, uncommon: 0, rare: 2700, epic: 480, legendary: 20 }, entries: [e("field_quartz", 1, 3), e("raw_amber", 1), e("veil_essence", 1, 1, ["memorial", "veil", "echo"]), e("star_shard", 1), e("old_seal", 1)] },
+  ore: { revision: 1, label: "Veio mineral", rolls: 1, drop: 10000, tiers: { common: 6800, uncommon: 0, rare: 2700, epic: 480, legendary: 20 }, entries: [e("field_quartz", 1, 3), e("raw_amber", 1), e("veil_essence", 1, 1, ["memorial", "veil", "echo", "horizon"]), e("star_shard", 1), e("old_seal", 1)] },
   fishing: { revision: 1, label: "Pesca", rolls: 1, drop: 10000, tiers: { common: 5200, uncommon: 4000, rare: 740, epic: 60 }, entries: [e("field_quartz", 2, 2), e("oran_berry", 1), e("pearl_shell", 3), e("capture_orb_plus", 1), e("raw_amber", 1), e("star_shard", 1)] },
 };
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import type { Mode } from "../../../../packages/game-core/src/index";
-import { evolution, names, moves } from "../../../../packages/game-content/src/index";
+import { formsOf, type Mode } from "../../../../packages/game-core/src/index";
+import { names, moves } from "../../../../packages/game-content/src/index";
 import { normalEncounters } from "../../../../packages/game-content/src/encounters";
 import { missionProblem, modeProblem, playableWorlds, worldOfRegion } from "../../../../packages/game-content/src/worlds";
 import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
@@ -35,7 +35,7 @@ const tabs = [
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
 export function ExpeditionPreparation({
-  profile, updateProfile, region, setRegion, mode, setMode, contract, setContract, selectedMissionId, setSelectedMissionId, inspected, setInspected, toggleMember, onStart, onNavigate, eventId, setEventId,
+  profile, updateProfile, region, setRegion, mode, setMode, contract, setContract, selectedMissionId, setSelectedMissionId, inspected, setInspected, toggleMember, onStart, onNavigate, eventId, setEventId, assist, setAssist,
 }: {
   profile: Profile;
   updateProfile: (p: Profile) => void;
@@ -52,6 +52,8 @@ export function ExpeditionPreparation({
   toggleMember: (id: number) => void;
   onStart: () => void;
   eventId: string | undefined;
+  assist: boolean;
+  setAssist: (v: boolean) => void;
   setEventId: (id: string | undefined) => void;
   onNavigate: (s: "title" | "dex" | "collection" | "settings" | "lab" | "online" | "help") => void;
 }) {
@@ -68,11 +70,12 @@ export function ExpeditionPreparation({
     try {
       updateProfile(applyAction(profile, a));
       const n = "quantity" in a && a.quantity && a.quantity > 1 ? ` ×${a.quantity}` : "",
-        named = "item" in a ? item(a.item)?.name : "";
+        named = "item" in a ? item(a.item || "")?.name : "";
       setServiceMsg(
         a.type === "buy" ? (a.item === "clinic_prep" ? "Preparo clínico pronto para a próxima saída" : `Adquirido: ${named}${n}`)
         : a.type === "sell" ? `Vendido: ${named}${n}`
         : a.type === "deliver" ? `Entregue ao laboratório: ${named}${n}`
+        : a.type === "gear" ? "Equipamento atualizado"
         : a.type === "claim" ? "Recompensa resgatada" : "",
       );
     } catch (e) {
@@ -239,6 +242,11 @@ export function ExpeditionPreparation({
                   </button>
                 ))}
               </div>
+              {place.diff >= 3 && mode !== "training" && profile.team.length < 3 && <p className="serviceNotice warn" role="status">Risco {place.diff}: leve três criaturas. Sozinho, um erro termina a saída.</p>}
+              <div className="paceRow">
+                <label className="switchRow"><input type="checkbox" aria-label="Ritmo tranquilo" checked={assist} onChange={(e) => setAssist(e.target.checked)} /><span><b>Ritmo tranquilo</b><small>Metade do dano e avisos mais longos; 30% menos créditos e pesquisa.</small></span></label>
+                <label className="switchRow"><input type="checkbox" aria-label="Decidir cada evolução" checked={!profile.settings.autoEvolve} onChange={(e) => updateProfile({ ...profile, settings: { ...profile.settings, autoEvolve: !e.target.checked } })} /><span><b>Decidir cada evolução</b><small>Você escolhe a hora em campo.</small></span></label>
+              </div>
               <SupplyPicker p={profile} act={act} training={mode === "training"} />
               <div className="inspectCard">
                 <Portrait id={inspected} animated size={64} />
@@ -248,7 +256,8 @@ export function ExpeditionPreparation({
                   <span>{archetypes[getAttackProfile(inspected).archetype]} · {tech.name}, poder {tech.power}</span>
                   <small><b>{passive.title}:</b> {passiveText(passive)}</small>
                   {startForm(profile, inspected) !== inspected && <small>Sai como {names[startForm(profile, inspected)]}</small>}
-                  {evolution[startForm(profile, inspected)] && <small>Evolui para {names[evolution[startForm(profile, inspected)]]} no nível 3 da saída</small>}
+                  {formsOf(startForm(profile, inspected)).length > 0 && <small>Evolui para {formsOf(startForm(profile, inspected)).map((n) => names[n]).join(" ou ")} no nível 3 da saída</small>}
+                  {profile.gear[inspected] && <small><b>{item(profile.gear[inspected])?.name}</b> equipado</small>}
                 </div>
               </div>
             </div>
@@ -324,7 +333,7 @@ export function ExpeditionPreparation({
                   {v.cost && <ItemIcon id={v.cost.item} size={46} />}
                   <div>
                     <strong>{missing ? "Pista sem explicação" : v.title}{profile.clears[v.id] ? ` · resolvido ${profile.clears[v.id]}×` : ""}</strong>
-                    <div className="rowText">{missing ? v.clue : v.summary}{!missing && v.cost ? ` Tem ${have} de ${v.cost.quantity} ${item(v.cost.item)?.name}.` : ""} Encontro individual.</div>
+                    <div className="rowText">{missing ? v.clue : v.summary}{!missing && v.cost ? ` Tem ${have} de ${v.cost.quantity} ${item(v.cost.item)?.name}.` : ""} Também em cooperação: quem chama paga o material e só leva a criatura quem a contiver.</div>
                   </div>
                   <button type="button" disabled={!!missing || !!short} onClick={() => { choose({ mode: "expedition", contract: "research", region: places.findIndex((p) => p.file === v.world) }); setEventId(v.id); setHubTab("expedition"); }}>
                     {missing ? requirementText(missing) : short ? "Faltam materiais" : "Preparar"}

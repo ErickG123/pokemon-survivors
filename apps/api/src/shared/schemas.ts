@@ -27,6 +27,7 @@ export const setupSchema = jsonObject(
     mode: { type: "string", enum: ["expedition", "survivors", "bossrush"] },
     contract: { type: "string", enum: ["research", "defense"] },
     missionId: { type: "string", maxLength: 40 },
+    eventId: { type: "string", maxLength: 40 },
   },
   ["world", "mode", "contract"],
 );

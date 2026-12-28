@@ -15,7 +15,7 @@ test("Menu e navegação — título, configurações, remapeamento, manual e cr
   await reduced.check();
   await expect(page.locator("main")).toHaveAttribute("data-reduced", "true");
   await page.getByLabel("Ataque automático").check();
-  await page.getByLabel("Volume").fill("0.8");
+  await page.getByLabel("Volume dos efeitos").fill("0.8");
 
   // Remap dodge to KeyB and test duplicate key rejection
   const dodgeBtn = page.locator("button", { hasText: /^Espaço$/ });

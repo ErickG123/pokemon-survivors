@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { beltOf, captureChance, captureCheck, poiNear, sealed, stageOf, techniqueOf, upgradeLabels, useProblem, ventureOf, type Actor, type Event, type Run } from "../../../../packages/game-core/src/index";
+import { beltOf, captureChance, captureCheck, growthOf, growthProblem, gusting, poiNear, roomAt, sealed, stageOf, techniqueOf, upgradeLabels, useProblem, ventureOf, type Actor, type Event, type Run } from "../../../../packages/game-core/src/index";
 import { effects, type EffectId } from "../../../../packages/game-content/src/effects";
 import { item } from "../../../../packages/game-content/src/items";
-import { symbolOf } from "../../../../packages/game-content/src/ventures";
+import { bearings, symbolOf } from "../../../../packages/game-content/src/ventures";
 import { elements, names } from "../../../../packages/game-content/src/index";
 import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
 import { getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
@@ -14,7 +14,7 @@ import { Icon, typeIcon, type IconName } from "./Icon";
 import { ItemIcon } from "./ItemIcon";
 import { Portrait } from "./Portrait";
 
-export type HudAction = "attack" | "skill" | "dodge" | "interact" | "capture" | "swap" | "item1" | "item2" | "item3" | "item4";
+export type HudAction = "attack" | "skill" | "dodge" | "interact" | "capture" | "swap" | "item1" | "item2" | "item3" | "item4" | "evolve";
 const rejections: Record<string, string> = {
   sem_esferas: "Sem esferas de captura",
   sem_alvo: "Nenhum selvagem ao alcance",
@@ -25,8 +25,8 @@ const rejections: Record<string, string> = {
   chefe_forte: "Ainda forte demais: um quarto da vida ou menos",
 };
 const poiPrompts: Record<string, string> = {
-  sample: "Coletar amostra", cache: "Abrir baú de campo", lab: "Entrar no laboratório", clinic: "Entrar na clínica", supply: "Falar com o posto de suprimentos", training: "Usar o pátio de treino",
-  berry: "Colher frutas", herb: "Colher ervas", ore: "Extrair minério", fishing: "Lançar a linha", sign: "Ler a inscrição", lantern: "Acender a lanterna", crystal: "Fazer o cristal ressoar",
+  sample: "Coletar amostra", cache: "Abrir baú de campo", lab: "Falar com a Dra. Helena", clinic: "Falar com o Enfermeiro Caio", supply: "Falar com Marta", training: "Usar o pátio de treino",
+  berry: "Colher frutas", herb: "Colher ervas", ore: "Extrair minério", fishing: "Lançar a linha", sign: "Ler a inscrição", lantern: "Acender a lanterna", crystal: "Fazer o cristal ressoar", lever: "Virar a maré", dial: "Girar o disco", valve: "Fechar a válvula", door: "Atravessar a porta", dock: "Usar o cais",
 };
 const useReasons: Record<string, string> = { vida_cheia: "A vida já está cheia", sem_efeito: "Nada para curar agora", recarga: "Item em recarga", sem_item: "Item indisponível" };
 
@@ -52,6 +52,9 @@ function notice(r: Run, me?: number): { text: string; tone: string; key: string 
     if (e.kind === "lit") return ["Luz acesa", "good"];
     if (e.kind === "mislit") return ["Ordem errada: as luzes se apagaram", "bad"];
     if (e.kind === "dormant") return ["Nada responde ainda", "bad"];
+    if (e.kind === "tide") return ["A maré virou: outras passagens secaram", "good"];
+    if (e.kind === "turn") return [`Disco para ${bearings[e.amount || 0]}`, "calm"];
+    if (e.kind === "ferry_wait") return ["A barca espera: cumpra o contrato antes de embarcar", "bad"];
     if (e.kind === "hushed") return ["O eco morreu. Tente de novo", "bad"];
     if (e.kind === "gate") return ["Um portão se abriu", "good"];
     if (e.kind === "boss") return [`${stageOf(r)?.boss?.title || "O guardião"} despertou`, "bad"];
@@ -115,13 +118,15 @@ function Effects({ a, tick }: { a: Actor; tick: number }) {
 }
 
 export function HudRoot({
-  run: r, party, active, profile, paused, blocked, remote, tutorialStep, mapOpen, setMapOpen, onPause, onDismissTutorial, onToggleAutoAttack, onTriggerAction, onChooseOffer,
+  run: r, party, active, profile, paused, blocked, remote, tutorialStep, mapOpen, setMapOpen, onPause, onDismissTutorial, onToggleAutoAttack, onTriggerAction, onChooseOffer, onEvolve,
 }: {
   run: Run; party: Actor[]; active?: Actor; profile: Profile; paused: boolean; blocked: boolean; remote: boolean; tutorialStep: number; mapOpen: boolean;
   setMapOpen: (v: boolean) => void; onPause: (v: boolean) => void; onDismissTutorial: () => void; onToggleAutoAttack: () => void;
   onTriggerAction: (action: HudAction) => void;
   onChooseOffer: (offer: number, index: number) => void;
+  onEvolve: (actor: number, to: number) => void;
 }) {
+  const [later, setLater] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const bind = profile.settings.bindings,
     place = placeOf(r.world);
@@ -153,6 +158,11 @@ export function HudRoot({
   const hpTone = (v: number) => (v <= 0.3 ? "low" : v <= 0.6 ? "mid" : "");
   const lesson = onboarding[tutorialStep],
     hint = lesson?.text(bind);
+  // Quem pode evoluir agora: no coop, só a própria criatura.
+  const growing = party.filter((a) => growthOf(a).length && (!remote || a === active)),
+    growTicket = growing.reduce((n, a) => n + a.id * 100 + a.owed! + a.species * 7, 0),
+    room = active && roomAt(r.world, active),
+    gust = active && r.world.winds?.find((w) => Math.abs(active.x - w.x) <= w.w / 2 && Math.abs(active.z - w.z) <= w.d / 2);
   const others = party.filter((a) => a !== active);
 
   return (
@@ -226,7 +236,12 @@ export function HudRoot({
           {stage ? (
             <div className="stageCard">
               <p><b>{stage.title}</b></p>
-              {stage.targets && <p>{r.venture!.lit.length} de {stage.targets.length}{r.venture!.deadline ? ` · ${Math.max(0, Math.ceil((r.venture!.deadline - r.tick) / 60))} s` : ""}</p>}
+              {stage.targets && stage.kind !== "align" && <p>{r.venture!.lit.length} de {stage.targets.length}{r.venture!.deadline ? ` · ${Math.max(0, Math.ceil((r.venture!.deadline - r.tick) / 60))} s` : ""}</p>}
+              {stage.kind === "align" && r.venture!.turn && (
+                <ul className="dials">{stage.targets!.map((d, i) => <li key={d} className={r.venture!.read.includes(`sign-${i + 1}`) && r.venture!.turn![d] === r.venture!.want![d] ? "good" : ""}>Disco {i + 1}: {bearings[r.venture!.turn![d]]} → {r.venture!.read.includes(`sign-${i + 1}`) ? bearings[r.venture!.want![d]] : "?"}</li>)}</ul>
+              )}
+              {r.venture!.tide !== undefined && <p>Maré {r.venture!.tide ? "alta" : "baixa"}</p>}
+              {gust && <p className="order">{gusting(r, gust) ? "Rajada: esquive para atravessar" : "O vento parou por um instante"}</p>}
               {lanterns.length > 0 && stage.kind !== "boss" && <p className="order">Ordem: {lanterns.map((l, i) => (r.venture!.read.includes(`sign-${i + 1}`) ? symbolOf(l) : "?")).join(" → ")}</p>}
               <p className="fine">{stage.hint}</p>
             </div>
@@ -248,6 +263,28 @@ export function HudRoot({
         </div>
       </aside>
 
+      {room && <div className="hud roomTag" role="status">{({ lab: "Laboratório", supply: "Posto de Suprimentos", clinic: "Clínica" } as Record<string, string>)[room.id]}</div>}
+      {growing.length > 0 && (later === growTicket ? (
+        <button type="button" className="hud growChip" onClick={(e) => { e.currentTarget.blur(); setLater(0); }}>Evolução guardada <kbd>{keyLabel(bind.evolve)}</kbd></button>
+      ) : (
+        <div className="hud growCard" role="group" aria-label="Evolução disponível">
+          <strong>Evolução disponível</strong>
+          {growing.map((a) => {
+            const forms = growthOf(a);
+            return (
+              <div key={a.id} className="growRow">
+                <span><Portrait id={a.species} size={30} /> {names[a.species]}</span>
+                {forms.map((to) => (
+                  <button key={to} type="button" disabled={growthProblem(a, to) === "caido"} onClick={(e) => { e.currentTarget.blur(); onEvolve(a.id, to); }}><Portrait id={to} size={30} /> {names[to]}</button>
+                ))}
+              </div>
+            );
+          })}
+          <button type="button" className="quiet" onClick={(e) => { e.currentTarget.blur(); setLater(growTicket); }}>Adiar</button>
+          <small>{keyLabel(bind.evolve)} evolui a primeira da lista. A luta continua; o direito vale até o fim da saída.</small>
+        </div>
+      ))}
+
       {offer && (
         <div className="hud offerCard" role="group" aria-label="Escolha uma melhoria">
           <strong>Nível {r.level} · escolha uma melhoria <small>{Math.max(0, Math.ceil((offer.until - r.tick) / 60))} s</small></strong>
@@ -261,7 +298,7 @@ export function HudRoot({
       )}
 
       {(poi || atRelic || atExit) && (
-        <div className="prompt"><kbd>{keyLabel(bind.interact)}</kbd>{poi ? (line ? (r.tick >= line.bite ? "Puxar agora!" : "Espere a boia afundar") : poi.kind === "lantern" ? `Acender a lanterna · ${symbolOf(poi.id)}` : poiPrompts[poi.kind]) : atRelic ? "Investigar relíquia" : "Iniciar extração"}</div>
+        <div className="prompt"><kbd>{keyLabel(bind.interact)}</kbd>{poi ? (line ? (r.tick >= line.bite ? "Puxar agora!" : "Espere a boia afundar") : poi.kind === "lantern" ? `Acender a lanterna · ${symbolOf(poi.id)}` : poi.kind === "dial" && r.venture?.turn ? `Girar o disco ${poi.id.slice(-1)} · ${bearings[r.venture.turn[poi.id]]}` : poi.kind === "dock" ? (r.world.biome === "base" ? "Falar com o barqueiro" : ready ? "Embarcar e extrair" : "Barca para a base") : poiPrompts[poi.kind]) : atRelic ? "Investigar relíquia" : "Iniciar extração"}</div>
       )}
       {target && r.mode !== "training" && (!target.boss || target.conquest) && (target.hp < target.maxHp || capturable) && (
         <div className={"hud captureCard " + (capturable ? "ready" : "")} aria-label="Captura">

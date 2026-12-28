@@ -1,9 +1,13 @@
-# Continuidade — Field Atlas / Expeditions (V8 · P145–P158 e AUX)
+# Continuidade — Field Atlas / Expeditions (V8.1 · C01–C13)
 
-- **Rodada atual:** V8. Comece pelo [relatório](../qa/v8/report.md) e pelas [regras](../specifications/v8/README.md).
+- **Rodada atual:** V8.1. Comece pelo [relatório](../qa/v8.1/report.md) e pelas [regras](../specifications/v8.1/README.md).
 - **Classificação:** `PLAYABLE_WITH_LIMITATIONS`.
-- **Ao atualizar:** `pnpm install`. Não há migração nova; quem vem de antes da V6.2 roda `pnpm db:migrate`. Reinicie a API junto com o cliente: o `worldVersion` mudou para 6.
+- **Ao atualizar:** `pnpm install`. Não há migração nova; quem vem de antes da V6.2 roda `pnpm db:migrate`. Reinicie a API junto com o cliente: o `worldVersion` mudou para 7.
 - **Próximos passos:** GPU física, playtest humano e as pendências do relatório.
+
+## V8 (P145–P158 e AUX)
+
+- Elenco, incursões, eventos e economia: [relatório](../qa/v8/report.md).
 
 ## V7 (P128–P144)
 

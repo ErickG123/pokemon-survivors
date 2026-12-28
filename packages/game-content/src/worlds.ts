@@ -3,7 +3,7 @@ import { campaignMissions, endgameChallenges } from "./campaign";
 import { placeVenture, requirementText, venture } from "./ventures";
 import type { EncounterMode, Habitat } from "./encounters";
 
-export type WorldBiome = Habitat | "base" | "veil" | "echo";
+export type WorldBiome = Habitat | "base" | "veil" | "echo" | "ember" | "wind" | "tide" | "horizon";
 export type PlayableWorld = { file: string; layout: string; risk: 1 | 2 | 3 | 4 | 5; seed: number; biome: WorldBiome; flags: string[] };
 const world = (file: string, layout: string, risk: PlayableWorld["risk"], seed: number, biome: WorldBiome): PlayableWorld => {
   // A condição de acesso mora no grafo de regiões; a Trilha Sul não está nele e é livre.
@@ -22,6 +22,10 @@ export const playableWorlds: PlayableWorld[] = [
   world("memorial", "memorial", 2, 20001, "memorial"),
   world("veil", "veil", 3, 30001, "veil"),
   world("echo", "echo", 4, 40001, "echo"),
+  world("tide", "tide", 4, 50001, "tide"),
+  world("ember", "ember", 4, 60001, "ember"),
+  world("wind", "wind", 4, 70001, "wind"),
+  world("horizon", "horizon", 5, 80001, "horizon"),
 ];
 export const worldByLayout = (layout?: string) => playableWorlds.find((w) => w.layout === layout);
 /** Primeira condição que falta para entrar; vazio quando a região está aberta. */
@@ -58,13 +62,13 @@ export const challengeOf = (run: RunFacts, flags: string[]) =>
 
 /** A Base Âmbar é segura: sem fauna nem guardiões, modos de combate ali não teriam inimigo e dariam vitória de graça. */
 export function modeProblem(biome: string | undefined, mode = "expedition", contract = "research"): string | undefined {
-  if (["memorial", "veil", "echo"].includes(biome || "") && (mode !== "expedition" || contract !== "research")) return "Incursões aceitam só Expedição com Pesquisa";
+  if (["memorial", "veil", "echo", "tide", "ember", "wind", "horizon"].includes(biome || "") && (mode !== "expedition" || contract !== "research")) return "Incursões aceitam só Expedição com Pesquisa";
   if (biome === "base" && mode !== "training" && (mode !== "expedition" || contract !== "research")) return "A Base Âmbar não tem combate: escolha Pesquisa ou Treino";
 }
 
 /** Modos com fim e recompensa definidos para grupo. Treino e Sem fim continuam só no jogo local. */
 export const coopModes: EncounterMode[] = ["expedition", "survivors", "bossrush"];
-export type SessionSetup = { world: string; mode: EncounterMode; contract: "research" | "defense"; missionId?: string };
+export type SessionSetup = { world: string; mode: EncounterMode; contract: "research" | "defense"; missionId?: string; /** Evento chamado pelo anfitrião. */ eventId?: string };
 export const defaultSetup: SessionSetup = { world: "forest", mode: "expedition", contract: "research" };
 export function setupProblem(s: SessionSetup, flags: string[]): string | undefined {
   const w = playableWorlds.find((x) => x.file === s.world),
@@ -74,6 +78,7 @@ export function setupProblem(s: SessionSetup, flags: string[]): string | undefin
   if (!["research", "defense"].includes(s.contract)) return "Contrato desconhecido";
   const quiet = modeProblem(w.biome, s.mode, s.contract);
   if (quiet) return quiet;
+  if (s.eventId) return s.missionId ? "Evento e missão não se misturam" : ventureProblem(s.eventId, s.world, flags, true);
   if (s.missionId) return missionProblem(s.missionId, { seed: w.seed, contract: s.contract, mode: s.mode }, flags);
 }
 

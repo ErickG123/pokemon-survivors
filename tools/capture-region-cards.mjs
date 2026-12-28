@@ -13,10 +13,14 @@ const shots = [
   ["memorial", /Memorial das Lanternas/, -3, -20.5, 0.6],
   ["veil", /Torre do Véu/, -3, -21, 0.66],
   ["echo", /Gruta dos Ecos/, -3, 1, 0.56],
-];
+  ["tide", /Cripta das Marés/, -3, -24, 0.62],
+  ["ember", /Caverna da Brasa/, -3, 7, 0.6],
+  ["wind", /Santuário dos Ventos/, -3, 1, 0.56],
+  ["horizon", /Câmara do Horizonte/, -3, -23, 0.62],
+].filter(([file]) => !process.argv[2] || process.argv[2].split(",").includes(file));
 const save = {
   version: 1, credits: 0, research: 0, collection: [906], team: [906], history: [], trained: [], tutorial: true,
-  campaignFlags: ["ch1_cleared", "ch2_cleared", "ch3_cleared", "ch4_cleared", "ch5_cleared", "memorial_cleared", "veil_cleared"], completedMissions: [], discoveries: [], lessonsCompleted: [],
+  campaignFlags: ["ch1_cleared", "ch2_cleared", "ch3_cleared", "ch4_cleared", "ch5_cleared", "memorial_cleared", "veil_cleared", "echo_cleared", "ember_cleared", "wind_cleared", "tide_cleared"], completedMissions: [], discoveries: [], lessonsCompleted: [],
   inventory: {}, achievements: [], rosterMeta: {}, settings: { volume: 0 },
 };
 await mkdir("apps/web/public/regions", { recursive: true });

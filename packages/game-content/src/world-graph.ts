@@ -19,7 +19,7 @@ export type RegionPoi = {
 export type RegionDefinition = {
   id: string;
   name: string;
-  biome: "forest" | "coast" | "caldera" | "observatory" | "memorial" | "veil" | "echo";
+  biome: "forest" | "coast" | "caldera" | "observatory" | "memorial" | "veil" | "echo" | "tide" | "ember" | "wind" | "horizon";
   kind: RegionKind;
   chapter: number;
   seed: number;
@@ -107,6 +107,7 @@ export const regions: RegionDefinition[] = [
       { id: "to-forest-from-coast", targetRegionId: "forest-01", label: "Voltar ao Bosque", at: { x: -3, z: 30 } },
       { id: "to-caldera", targetRegionId: "caldera-01", label: "Trilha da Caldeira", at: { x: -3, z: -30 }, requiresFlag: "ch3_cleared" },
       { id: "to-echo", targetRegionId: "echo-01", label: "Boca da Gruta", at: { x: -25, z: 1 }, requiresFlag: "ch3_cleared" },
+      { id: "to-tide", targetRegionId: "tide-01", label: "Escada da Cripta", at: { x: 18, z: 14 }, requiresFlag: "ch3_cleared" },
     ],
     pois: [
       { id: "tide-shrine", name: "Marco da Enseada", kind: "research", at: { x: 2, z: -15 } },
@@ -126,6 +127,8 @@ export const regions: RegionDefinition[] = [
     portals: [
       { id: "to-coast-from-caldera", targetRegionId: "coast-01", label: "Descer ao Porto", at: { x: -3, z: 30 } },
       { id: "to-observatory", targetRegionId: "observatory-01", label: "Subida do Observatório", at: { x: -3, z: -30 }, requiresFlag: "ch4_cleared" },
+      { id: "to-ember", targetRegionId: "ember-01", label: "Boca da Brasa", at: { x: -25, z: 0 }, requiresFlag: "ch4_cleared" },
+      { id: "to-wind", targetRegionId: "wind-01", label: "Escadaria dos Ventos", at: { x: 18, z: 0 }, requiresFlag: "ch4_cleared" },
     ],
     pois: [
       { id: "caldera-vent", name: "Fenda Térmica", kind: "boss", at: { x: 2, z: -15 } },
@@ -144,6 +147,7 @@ export const regions: RegionDefinition[] = [
     unlockFlag: "ch4_cleared",
     portals: [
       { id: "to-caldera-from-obs", targetRegionId: "caldera-01", label: "Retornar à Caldeira", at: { x: -3, z: 30 } },
+      { id: "to-horizon", targetRegionId: "horizon-01", label: "Alçapão do Horizonte", at: { x: 2, z: -20 }, requiresFlag: "ch5_cleared" },
     ],
     pois: [
       { id: "observatory-altar", name: "Altar do Observatório", kind: "boss", at: { x: 2, z: -15 } },
@@ -169,6 +173,30 @@ export const regions: RegionDefinition[] = [
     description: "Túneis em anel, cristais que cantam e teto instável.", unlockFlag: "ch3_cleared",
     portals: [{ id: "to-coast-from-echo", targetRegionId: "coast-01", label: "Voltar ao Porto", at: { x: -3, z: 30 } }],
     pois: [{ id: "echo-heart", name: "Coração da Gruta", kind: "boss", at: { x: -3, z: -24 } }],
+  },
+  {
+    id: "tide-01", name: "Cripta das Marés", biome: "tide", kind: "interior", chapter: 4, seed: 50001, worldFile: "tide", difficulty: 4,
+    description: "Câmaras que a maré abre e fecha.", unlockFlag: "ch3_cleared",
+    portals: [{ id: "to-coast-from-tide", targetRegionId: "coast-01", label: "Voltar ao Porto", at: { x: -3, z: 30 } }],
+    pois: [{ id: "tide-altar", name: "Altar da Maré Alta", kind: "boss", at: { x: -3, z: -24 } }],
+  },
+  {
+    id: "ember-01", name: "Caverna da Brasa", biome: "ember", kind: "interior", chapter: 5, seed: 60001, worldFile: "ember", difficulty: 4,
+    description: "Fissuras que respiram e uma fornalha no fundo.", unlockFlag: "ch4_cleared",
+    portals: [{ id: "to-caldera-from-ember", targetRegionId: "caldera-01", label: "Sair para a Caldeira", at: { x: -3, z: 30 } }],
+    pois: [{ id: "ember-heart", name: "Fornalha", kind: "boss", at: { x: -3, z: -24 } }],
+  },
+  {
+    id: "wind-01", name: "Santuário dos Ventos", biome: "wind", kind: "special", chapter: 5, seed: 70001, worldFile: "wind", difficulty: 4,
+    description: "Pátios suspensos entre rajadas.", unlockFlag: "ch4_cleared", alsoRequires: ["memorial_cleared"],
+    portals: [{ id: "to-caldera-from-wind", targetRegionId: "caldera-01", label: "Descer a encosta", at: { x: -3, z: 30 } }],
+    pois: [{ id: "wind-court", name: "Pátio da Sentinela", kind: "boss", at: { x: -3, z: -24 } }],
+  },
+  {
+    id: "horizon-01", name: "Câmara do Horizonte", biome: "horizon", kind: "interior", chapter: 5, seed: 80001, worldFile: "horizon", difficulty: 5,
+    description: "O salão que mede um céu extinto.", unlockFlag: "ch5_cleared", alsoRequires: ["wind_cleared"],
+    portals: [{ id: "to-observatory-from-horizon", targetRegionId: "observatory-01", label: "Subir ao Observatório", at: { x: -3, z: 30 } }],
+    pois: [{ id: "horizon-throne", name: "Sala do Juiz", kind: "boss", at: { x: -3, z: -28 } }],
   },
 ];
 

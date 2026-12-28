@@ -1,0 +1,10 @@
+{
+  "id": "ember-01",
+  "biome": "ember",
+  "seed": 60001,
+  "dimensions": {
+    "width": 80,
+    "depth": 80
+  },
+  "heightProfile": "venture"
+}

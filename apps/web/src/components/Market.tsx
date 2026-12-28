@@ -3,13 +3,15 @@ import { effects } from "../../../../packages/game-content/src/effects";
 import { itemCategories, itemList, tierOrder, type ItemCategory, type ItemDefinition } from "../../../../packages/game-content/src/items";
 import { requirementText } from "../../../../packages/game-content/src/ventures";
 import type { Progress } from "../../../../packages/contracts/src/index";
+import { gearText } from "../ui-text";
 import { ItemIcon, TierTag } from "./ItemIcon";
 import { ActionButton, type Act } from "./Preparation";
 
 const facts = (i: ItemDefinition, p: Progress) =>
   [
     i.use?.effect && effects[i.use.effect].text,
-    i.carryMax ? `Até ${i.carryMax} por saída` : "Fica na base",
+    i.gear && gearText(i.gear),
+    i.gear ? "Uma peça por criatura" : i.carryMax ? `Até ${i.carryMax} por saída` : "Fica na base",
     `${p.inventory[i.id] || 0} de ${i.stockMax} no estoque`,
   ].filter(Boolean).join(" · ");
 
@@ -114,6 +116,7 @@ export function Bag({ p, act }: { p: Progress; act: Act }) {
       </div>
       {i && (
         <Detail i={i} p={p}>
+          {i.gear && <p className="fine">Equipe na Coleção, na ficha da criatura. Peça em uso não aparece aqui nem pode ser vendida.</p>}
           {i.category === "evolution" && <p className="fine">Use na Coleção, em uma linha treinada com técnica nível 5.</p>}
           {(i.sell !== undefined || i.study !== undefined) && <div className="buyRow"><Stepper label={i.name} value={qty} max={have} onChange={setN} /></div>}
           {i.study !== undefined && <ActionButton className="primary" p={p} act={act} a={{ type: "deliver", item: i.id, quantity: qty }}>Entregar ao laboratório · +{i.study * qty} pesquisa</ActionButton>}

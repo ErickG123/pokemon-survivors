@@ -1,4 +1,5 @@
 import { contained } from "./combat";
+import { restricted } from "../../game-content/src/index";
 import { sees } from "./movement";
 import { distance, emit, nextId, random, tally, type Actor, type Point, type Run } from "./types";
 
@@ -70,6 +71,7 @@ export function advanceCaptures(r: Run) {
     const event = { from: t.by, to: a.id, toAt: t.from, at: { x: a.x, z: a.z }, cast: t.id };
     if (random(r) < captureChance(a)) {
       r.pending.push(a.species);
+      ((r.caughtBy ??= {})[t.by] ??= []).push(a.species);
       tally(r, { id: t.by }, "caught");
       a.hp = 0;
       a.state = "down";
@@ -84,3 +86,6 @@ export function advanceCaptures(r: Run) {
     return false;
   });
 }
+
+/** O que um participante leva para casa: capturas comuns são do grupo; a de um encontro restrito é só de quem conteve. */
+export const capturedBy = (r: Run, id: number) => r.pending.filter((s) => !restricted(s) || !!r.caughtBy?.[id]?.includes(s));

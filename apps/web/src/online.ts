@@ -4,7 +4,7 @@ import type {
   Command,
   RunResult,
 } from "../../../packages/game-core/src/index";
-import { mergeEvents, openGates } from "../../../packages/game-core/src/index";
+import { mergeEvents, syncGates } from "../../../packages/game-core/src/index";
 import { newProgress, type Action, type Gains, type Progress } from "../../../packages/contracts/src/index";
 import type { SessionSetup } from "../../../packages/game-content/src/worlds";
 export type Room = {
@@ -20,6 +20,8 @@ export type Room = {
     ready: boolean;
     connected: boolean;
     eligible: boolean;
+    /** O que falta para entrar no evento da sala. */
+    blocked?: string;
   }[];
 };
 type Account = { id: string; name: string; progress: Progress };
@@ -110,7 +112,7 @@ export function useOnline(
             if (m.type === "snapshot") m.run.events = mergeEvents(seenEvents.current, m.run);
             seenEvents.current = m.run.events;
             // Portões abertos no servidor também deixam de barrar a leitura de alcance desta tela.
-            openGates(m.run);
+            syncGates(m.run);
             lastWorld.current = m.run.world;
             m.run.active = actor.current - 1;
             runCallback.current(m.run);

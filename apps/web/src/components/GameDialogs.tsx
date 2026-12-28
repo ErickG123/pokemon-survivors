@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { FIELD_EVOLUTION, takeHome, upgradeLabels, type Run, type Upgrade } from "../../../../packages/game-core/src/index";
-import { evolution, moves, names } from "../../../../packages/game-content/src/index";
+import { FIELD_EVOLUTION, formsOf, takeHome, upgradeLabels, type Run, type Upgrade } from "../../../../packages/game-core/src/index";
+import { moves, names } from "../../../../packages/game-content/src/index";
 import { achievement } from "../../../../packages/game-content/src/achievements";
 import { campaignMissions, endgameChallenges } from "../../../../packages/game-content/src/campaign";
 import { item } from "../../../../packages/game-content/src/items";
@@ -10,7 +10,7 @@ import { ItemIcon } from "./ItemIcon";
 import { Shop } from "./Market";
 import { ClinicDesk, MovePicker, refusal, ResearchDesk } from "./Preparation";
 import { FieldMap } from "../FieldMap";
-import { clockText, placeOf, places, rewardText } from "../ui-text";
+import { clockText, lockOf, placeOf, places, rewardText } from "../ui-text";
 import { Icon, type IconName } from "./Icon";
 import { Portrait } from "./Portrait";
 
@@ -46,8 +46,8 @@ const upgradeInfo: Record<Upgrade, { icon: IconName; title: string; text: string
   speed: { icon: "speed", title: "Passo leve", text: "Toda a equipe se move melhor" },
 };
 
-export function UpgradeDialog({ run: r, onChoose, onReroll }: { run: Run; onChoose: (i: number) => void; onReroll: () => void }) {
-  const evolves = FIELD_EVOLUTION.includes(r.level + 1) ? r.actors.filter((a) => a.team === "party" && a.hp > 0 && evolution[a.species]) : [];
+export function UpgradeDialog({ run: r, asks, onChoose, onReroll }: { run: Run; /** O jogador decide a hora de evoluir. */ asks: boolean; onChoose: (i: number) => void; onReroll: () => void }) {
+  const evolves = FIELD_EVOLUTION.includes(r.level + 1) ? r.actors.filter((a) => a.team === "party" && formsOf(a.species).length > 0) : [];
   return (
     <Dialog label="Escolha uma melhoria" wide>
       <div className="eyebrow">Nível {r.level + 1} desta saída</div>
@@ -65,11 +65,11 @@ export function UpgradeDialog({ run: r, onChoose, onReroll }: { run: Run; onChoo
       </div>
       {evolves.length > 0 && (
         <div className="evolveNote">
-          <strong>Neste nível a equipe evolui durante a expedição</strong>
+          <strong>{asks || evolves.some((a) => formsOf(a.species).length > 1) ? "Neste nível a equipe pode evoluir: escolha na tela da luta" : "Neste nível a equipe evolui durante a expedição"}</strong>
           <div>
             {evolves.map((a) => (
               <span key={a.id}>
-                <Portrait id={a.species} size={30} /> <b>→</b> <Portrait id={evolution[a.species]} size={34} /> {names[evolution[a.species]]} <small>vida {a.maxHp} → {a.maxHp + 12}</small>
+                <Portrait id={a.species} size={30} /> <b>→</b> {formsOf(a.species).map((to) => <React.Fragment key={to}><Portrait id={to} size={34} /> {names[to]} </React.Fragment>)}<small>vida {a.maxHp} → {a.maxHp + 12}</small>
               </span>
             ))}
           </div>
@@ -122,10 +122,11 @@ const servicesOf: Record<string, [string, string]> = {
   lab: ["Laboratório de campo", "Dra. Helena recebe amostras e devolve relatórios."],
   clinic: ["Clínica de Campo", "Enfermeiro Caio prepara a equipe para o pior momento."],
   supply: ["Posto de Suprimentos", "Marta troca créditos por equipamento."],
+  dock: ["Cais da Base", "A barca leva a qualquer região que você já abriu."],
   training: ["Pátio de treino", "Escolha a técnica que cada linha leva a campo."],
 };
 /** Entrar no prédio abre o mesmo serviço da tela de preparação, com as mesmas regras. */
-export function ServiceDialog({ kind, profile, updateProfile, onClose }: { kind: string; profile: Profile; updateProfile: (p: Profile) => void; onClose: () => void }) {
+export function ServiceDialog({ kind, profile, updateProfile, onClose, onSail, ready }: { kind: string; profile: Profile; updateProfile: (p: Profile) => void; onClose: () => void; onSail: (region: number) => void; /** O contrato desta visita já pode ser entregue. */ ready: boolean }) {
   const [title, text] = servicesOf[kind] || servicesOf.lab;
   const act = (a: Action) => {
     if (!refusal(profile, a)) updateProfile(applyAction(profile, a));
@@ -135,20 +136,45 @@ export function ServiceDialog({ kind, profile, updateProfile, onClose }: { kind:
     <Dialog label={title} wide>
       <div className="eyebrow">Base Âmbar</div>
       <h2>{title}</h2>
-      <p>{text} O que mudar aqui vale a partir da próxima saída.</p>
+      <p>{text} {kind === "dock" ? (ready ? "Zarpar encerra esta visita como extração." : "Zarpar encerra esta visita sem entregar o contrato, e o que você colheu na praça fica para trás.") : "O que mudar aqui vale a partir da próxima saída."}</p>
       <div className="stack serviceBody">
         {kind === "lab" && <ResearchDesk p={profile} act={act} species={roster} />}
         {(kind === "clinic" || kind === "supply") && <><p>Créditos disponíveis: <strong>{profile.credits}</strong></p>{kind === "clinic" ? <ClinicDesk p={profile} act={act} /> : <Shop p={profile} act={act} />}</>}
+        {kind === "dock" && <div className="sailGrid">{places.map((p, i) => {
+          const locked = lockOf(p, profile.campaignFlags);
+          return p.file === "base-ambar" ? null : <button key={p.file} type="button" disabled={!!locked} title={locked} onClick={() => onSail(i)}><img src={`/regions/${p.file}.jpg`} alt="" loading="lazy" /><strong>{p.name}</strong><small>{locked || `Risco ${p.diff} de 5`}</small></button>;
+        })}</div>}
         {kind === "training" && roster.map((id) => <div key={id}><h3>{names[id]}</h3><MovePicker p={profile} act={act} id={id} /></div>)}
       </div>
-      <button className="primary" onClick={onClose}>Voltar à praça</button>
+      <button className="primary" onClick={onClose}>{kind === "dock" || kind === "training" ? "Voltar à praça" : "Fechar"}</button>
     </Dialog>
+  );
+}
+
+/** O que mais feriu a equipe e o que fazer a respeito. Tudo sai das contagens do núcleo. */
+function DefeatNotes({ run: r }: { run: Run }) {
+  const all = Object.entries(r.hurtBy || {}).sort((a, b) => b[1] - a[1]),
+    sum = all.reduce((n, [, v]) => n + v, 0);
+  if (!sum) return null;
+  const label = (k: string) => (k[0] === "s" ? names[Number(k.slice(1))] || "Selvagem" : ({ trock: "Teto da gruta", tfire: "Fissuras e fogo", tburn: "Queimadura", tpoison: "Veneno" } as Record<string, string>)[k] || "Área marcada");
+  const evades = Object.values(r.facts || {}).reduce((n, f) => n + (f.evades || 0), 0),
+    left = Object.values(r.belts || {}).reduce((n, b) => n + Object.values(b).reduce((x, y) => x + y, 0), 0);
+  const tip = left > 0 ? `Sobraram ${left} itens na barra: use as frutas antes de cair.` : evades < 3 ? "Quase nenhum golpe foi esquivado: saia da marca vermelha ou esquive no fim dela." : r.actors.filter((a) => a.team === "party").length < 3 && !r.coop ? "Leve três criaturas: quem cai pode ser trocado." : "Experimente um equipamento de defesa ou o ritmo tranquilo na preparação.";
+  return (
+    <div className="defeatNotes">
+      <p><b>O que derrubou a equipe:</b> {all.slice(0, 3).map(([k, v]) => `${label(k)} ${Math.round((v / sum) * 100)}%`).join(" · ")}</p>
+      <p>{tip}</p>
+    </div>
   );
 }
 
 export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known: number[]; gains?: Gains; onBack: () => void }) {
   const res = r.result!,
     won = res.outcome === "success";
+  // O foco vai para o título: quem ainda aperta a esquiva quando a luta acaba não pula o relatório sem querer.
+  const title = useRef<HTMLHeadingElement>(null),
+    shown = useRef(performance.now());
+  useEffect(() => title.current?.focus(), []);
   const credits = gains?.credits ?? res.credits,
     research = gains?.research ?? res.research,
     mission = campaignMissions.find((m) => m.id === gains?.mission),
@@ -162,14 +188,16 @@ export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known
     debut = gains?.debut ? done : undefined,
     fresh = gains?.registered.filter((id) => !res.captured.includes(id)) || [];
   return (
-    <section className="panel paper resultPanel">
+    <section className="panel paper resultPanel" onKeyDown={(e) => { if (e.key === "Enter" && e.target === title.current && performance.now() - shown.current > 800) onBack(); }}>
       <div className="eyebrow">Relatório de campo · {placeOf(r.world).name}</div>
-      <h2>{won ? "Extração concluída" : res.outcome === "defeat" ? "Equipe derrotada" : "Expedição encerrada"}</h2>
+      <h2 ref={title} tabIndex={-1}>{won ? "Extração concluída" : res.outcome === "defeat" ? "Equipe derrotada" : "Expedição encerrada"}</h2>
       <div className="statRow">
         <div><Icon name="clock" /><b>{clockText(res.ticks)}</b><span>Tempo</span></div>
         <div><Icon name="attack" /><b>{res.defeated}</b><span>Derrotados</span></div>
         <div><Icon name="power" /><b>{res.damage}</b><span>Dano</span></div>
       </div>
+      {!won && res.outcome === "defeat" && <DefeatNotes run={r} />}
+      {res.assist && <p className="fine">Ritmo tranquilo: metade do dano recebido, avisos mais longos, 30% menos créditos e pesquisa.</p>}
       <div className="gains">
         <span className={credits ? "" : "none"}><Icon name="coin" /> +{credits} créditos</span>
         <span className={research ? "" : "none"}><Icon name="book" /> +{research} pesquisa</span>
@@ -194,7 +222,7 @@ export function ResultScreen({ run: r, known, gains, onBack }: { run: Run; known
       {!!gains?.sighted.length && <p>Avistadas pela primeira vez: {gains.sighted.map((id) => names[id]).join(", ")}</p>}
       {loot.length > 0 && <><h3>Para a bolsa</h3><div className="lootRow">{loot.map(([id, n]) => <span key={id}><ItemIcon id={id} size={34} />{item(id)?.name || id} ×{n}</span>)}</div></>}
       {lost && <p className="fine">Capturas e itens só são confirmados quando a equipe extrai pelo círculo.</p>}
-      <button className="primary" onClick={onBack} autoFocus>Voltar à base →</button>
+      <button className="primary" onClick={onBack}>Voltar à base →</button>
     </section>
   );
 }

@@ -1,11 +1,12 @@
 import { bossImmune, effects, type EffectId } from "../../game-content/src/effects";
+import { gearOf } from "../../game-content/src/items";
 import { emit, type Actor, type Run } from "./types";
 
 const active = (a: Actor, id: EffectId) => a.effects?.find((e) => e.id === id);
 export const hasEffect = (a: Actor, id: EffectId) => !!active(a, id);
-/** Produto dos multiplicadores ativos. Nada é somado ao ator: sem efeito, volta sozinho a 1. */
+/** Produto dos multiplicadores ativos: equipamento e efeitos. Nada é somado ao ator: sem eles, volta sozinho a 1. */
 export function modOf(a: Actor, key: "speed" | "taken" | "dealt" | "recharge") {
-  let m = 1;
+  let m = gearOf(a.gear)?.[key] ?? 1;
   for (const e of a.effects || []) {
     const v = effects[e.id][key];
     if (v !== undefined) m *= v ** e.stacks;
@@ -24,7 +25,7 @@ export function applyEffect(r: Run, a: Actor, id: EffectId, source?: number, sec
     emit(r, { kind: "immune", to: a.id, type: id, at });
     return false;
   }
-  const until = r.tick + Math.round(seconds * 60),
+  const until = r.tick + Math.round(seconds * 60 * (d.good ? 1 : (gearOf(a.gear)?.ailment ?? 1))),
     had = active(a, id);
   if (had) {
     had.until = Math.max(had.until, until);
@@ -40,6 +41,12 @@ export function clearEffects(r: Run, a: Actor, ids: EffectId[]) {
   a.effects = a.effects!.filter((e) => !ids.includes(e.id));
   for (const e of gone) emit(r, { kind: "cleanse", to: a.id, type: e.id, at: { x: a.x, z: a.z } });
   return gone.length;
+}
+/** Equipamento que cura devagar quem está abaixo da metade da vida. */
+export function advanceGear(r: Run, a: Actor) {
+  const every = gearOf(a.gear)?.mendEvery;
+  if (!every || a.hp <= 0 || a.hp >= a.maxHp / 2 || r.tick % (every * 60)) return;
+  a.hp++;
 }
 /** Uma vez por tick: pulsos no segundo cheio e fim exato na duração. */
 export function advanceEffects(r: Run, a: Actor, wound: (a: Actor, amount: number, effect: EffectId, source?: number) => void) {

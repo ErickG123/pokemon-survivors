@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { venture } from "../../packages/game-content/src/ventures";
+import { nextMark } from "./plan";
+import type { Run } from "../../packages/game-core/src/index";
 
 /** Multiplicador de prazos para máquinas sem GPU: QA_SLOW=4 pnpm test:e2e. Não altera nenhuma asserção. */
 export const slow = Math.max(1, Number(process.env.QA_SLOW || 1));
@@ -12,6 +14,7 @@ export type DebugState = {
   active: number;
   swapCd: number;
   mode?: string;
+  coop?: boolean;
   missionId?: string;
   balls: number;
   events: { tick: number; kind: string; from?: number; type?: string; move?: string }[];
@@ -20,7 +23,7 @@ export type DebugState = {
   opened?: string[];
   cast?: number[];
   belts?: Record<number, Record<string, number>>;
-  venture?: { id: string; stage: number; lit: string[]; order: string[]; read: string[] };
+  venture?: { id: string; stage: number; lit: string[]; order: string[]; read: string[]; tide?: 0 | 1; turn?: Record<string, number>; want?: Record<string, number> };
   blasts?: { x: number; z: number; r: number }[];
   attempts?: { target: number }[];
   pending: number[];
@@ -40,6 +43,8 @@ export type DebugState = {
     id: number;
     team: "party" | "wild";
     species: number;
+    owed?: number;
+    gear?: string;
     x: number;
     z: number;
     hp: number;
@@ -127,7 +132,7 @@ export async function startExpedition(
   if (options?.addMember) {
     await page.getByRole("button", { name: options.addMember }).click();
   }
-  await page.getByRole("button", { name: /Partir para|Ir à praça|Entrar no|Subir a|Descer à/ }).click();
+  await page.getByRole("button", { name: /Partir para|Ir à praça|Entrar n|Subir a|Descer à/ }).click();
   await expect(page.getByLabel("Barra de ações")).toBeVisible();
 }
 
@@ -195,7 +200,7 @@ export async function play(page: Page, plan: Plan = {}): Promise<DebugState | nu
   };
   const deadline = Date.now() + (plan.limitMs ?? 90000 * slow);
   while (Date.now() < deadline) {
-    if (await page.getByRole("heading", { name: /Extração concluída|Equipe derrotada/ }).isVisible()) break;
+    if (await page.getByRole("heading", { name: /Extração concluída|Equipe derrotada|Expedição encerrada/ }).isVisible()) break;
     if (await page.getByRole("heading", { name: "Escolha uma melhoria" }).isVisible()) {
       await move(new Set());
       await page.evaluate(() => (document.querySelector(".dialog button") as HTMLButtonElement | null)?.click());
@@ -217,8 +222,7 @@ export async function play(page: Page, plan: Plan = {}): Promise<DebugState | nu
     const prey = plan.capture && !r.attempts?.length && !r.pending.length ? foes.find((a) => !a.boss && a.capturable !== false && a.hp <= a.maxHp * 0.7) : undefined;
     // Incursão: a etapa em curso decide o próximo passo. O roteiro vem do conteúdo, como o texto do HUD.
     const stage = venture(r.venture?.id)?.stages[r.venture!.stage],
-      wanted = stage?.kind === "sequence" ? r.venture!.order[r.venture!.lit.length] : stage?.targets?.find((t) => !r.venture!.lit.includes(t)),
-      mark = r.world.pois?.find((p) => p.id === wanted),
+      mark = nextMark(r as unknown as Run, me),
       lair = stage?.boss && (stage.boss.at === "objective" ? r.world.objective : r.world.anchors![stage.boss.at]),
       special = plan.capture ? foes.find((a) => a.conquest && a.hp <= a.maxHp * a.conquest.maxHp) : undefined;
     const goal = stop || special || mark || (stage && boss) || lair || prey || (done ? r.world.exit : r.contract === "defense" ? foe || r.world.objective : r.guarded && boss ? boss : r.world.objective);
@@ -233,8 +237,9 @@ export async function play(page: Page, plan: Plan = {}): Promise<DebugState | nu
     }
     await move(next);
     // Com poucos quadros por segundo, o passo curto evita passar do ponto.
-    if (next.size && gap(me, to) < 2) {
-      await page.waitForTimeout(Math.max(50, (gap(me, to) / 5) * 700));
+    // Em grupo cada leitura demora mais: todo passo tem duração medida e a tecla nunca fica esquecida.
+    if (next.size && (r.coop || gap(me, to) < 2)) {
+      await page.waitForTimeout(r.coop ? Math.min(1100, Math.max(160, (gap(me, to) / 5) * 850)) : Math.max(50, (gap(me, to) / 5) * 700));
       await move(new Set());
     }
     if ((prey && gap(me, prey) < 5) || (special && !r.attempts?.length && gap(me, special) < 5)) await page.keyboard.press("KeyR");
@@ -244,8 +249,8 @@ export async function play(page: Page, plan: Plan = {}): Promise<DebugState | nu
       if (at.x > 0 && at.x < size.width && at.y > 0 && at.y < size.height) await page.mouse.move(at.x, at.y);
       if (me.skillCd === 0 && !(plan.capture && !r.pending.length && foe.hp < foe.maxHp)) await page.keyboard.press("Digit1");
       if (foes.some((a) => a.windup > 0 && gap(a, me) < 5) || r.shots?.some((s) => s.team === "wild" && gap(s, me) < 4) || r.blasts?.some((b) => gap(b, me) < b.r + 0.4)) await page.keyboard.press("Space");
-      const berry = Object.keys(r.belts?.[1] || {}).indexOf("oran_berry");
-      if (berry >= 0 && me.hp < me.maxHp * 0.5) await page.keyboard.press(["KeyZ", "KeyX", "KeyC", "KeyV"][berry]);
+      const berry = Object.keys(r.belts?.[r.coop ? me.id : 1] || {}).indexOf("oran_berry");
+      if (berry >= 0 && me.hp < me.maxHp * 0.6) await page.keyboard.press(["KeyZ", "KeyX", "KeyC", "KeyV"][berry]);
       if (me.hp < me.maxHp * 0.35 && r.swapCd === 0) await page.keyboard.press("KeyE");
     }
     if (gap(me, goal) < 2.6 && goal !== foe && goal !== prey && r.phase !== "extracting" && Date.now() - lastInteract > 500) {

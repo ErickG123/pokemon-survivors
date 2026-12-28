@@ -8,6 +8,7 @@ import {
   type Progress,
   type Supplies,
 } from "../../../../../../packages/contracts/src/index";
+import { venture } from "../../../../../../packages/game-content/src/ventures";
 import { pool } from "../../../infrastructure/database/pool";
 
 type Row = { credits: number; research: number; campaign_flags: string[]; completed_missions: string[]; progress: Partial<Progress> };
@@ -80,13 +81,16 @@ export class ProgressRepository {
   }
 
   /** Partida do grupo: todos têm a mochila debitada na mesma transação, ou ninguém tem. */
-  async departAll(runId: string, users: string[], mode: string): Promise<Record<string, { supplies: Supplies; progress: Progress }>> {
+  async departAll(runId: string, users: string[], mode: string, call?: { eventId: string; host: string }): Promise<Record<string, { supplies: Supplies; progress: Progress }>> {
     return transaction(async (client) => {
       const out: Record<string, { supplies: Supplies; progress: Progress }> = {};
       // Ordem fixa evita bloqueio cruzado entre salas.
       for (const user of [...users].sort()) {
-        const { progress, supplies } = depart(await lockProgress(client, user), mode);
-        if (await claim(client, user, "depart:" + runId, "depart", supplies)) await saveProgress(client, user, progress);
+        const { progress, supplies } = depart(await lockProgress(client, user), mode, call?.eventId, call?.host === user);
+        // O registro guarda também o material do evento: se a sessão não acontecer, volta tudo.
+        const cost = call?.host === user ? venture(call.eventId)?.cost : undefined,
+          taken = cost ? { ...supplies, [cost.item]: (supplies[cost.item] || 0) + cost.quantity } : supplies;
+        if (await claim(client, user, "depart:" + runId, "depart", taken)) await saveProgress(client, user, progress);
         out[user] = { supplies, progress };
       }
       return out;

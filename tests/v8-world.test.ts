@@ -22,10 +22,15 @@ import caldera from "../apps/web/src/caldera.json";
 import observatory from "../apps/web/src/observatory.json";
 import memorial from "../apps/web/src/memorial.json";
 import veil from "../apps/web/src/veil.json";
+import tide from "../apps/web/src/tide.json";
+import ember from "../apps/web/src/ember.json";
+import wind from "../apps/web/src/wind.json";
+import horizon from "../apps/web/src/horizon.json";
+import { nextMark } from "./drivers/plan";
 import echo from "../apps/web/src/echo.json";
 
-const w = { forest, south, north, coast, caldera, observatory, memorial, veil, echo } as unknown as Record<string, World>;
-const all = ["ch1_cleared", "ch2_cleared", "ch3_cleared", "ch4_cleared", "ch5_cleared", "memorial_cleared", "veil_cleared", "echo_cleared"];
+const w = { forest, south, north, coast, caldera, observatory, memorial, veil, echo, tide, ember, wind, horizon } as unknown as Record<string, World>;
+const all = ["ch1_cleared", "ch2_cleared", "ch3_cleared", "ch4_cleared", "ch5_cleared", "memorial_cleared", "veil_cleared", "echo_cleared", "ember_cleared", "wind_cleared", "tide_cleared"];
 const idle: Command = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 } };
 const open = (): World => ({ ...w.forest, terrain: undefined, decks: undefined, pois: [], grass: [], colliders: [] });
 const run = (r: Run, n: number, c: Command = idle) => { for (let i = 0; i < n; i++) step(r, c); };
@@ -353,10 +358,8 @@ function delve(world: World, o: Partial<Parameters<typeof createExpedition>[1]>,
     if (r.choices) { step(r, { ...idle, upgrade: 0 }); continue; }
     stages.add(r.venture!.stage);
     const me = r.actors.filter((a) => a.team === "party")[r.active],
-      stage = stageOf(r),
-      pois = r.world.pois!;
-    const wanted = !stage ? undefined : stage.kind === "sequence" ? r.venture!.order[r.venture!.lit.length] : stage.targets?.find((x) => !r.venture!.lit.includes(x));
-    const spot = pois.find((p) => p.id === wanted),
+      stage = stageOf(r);
+    const spot = nextMark(r, me),
       anchor = stage?.boss && (stage.boss.at === "objective" ? r.world.objective : r.world.anchors![stage.boss.at]),
       goal = spot || anchor || (r.progress ? r.world.exit : r.world.objective);
     const foe = r.actors.filter((a) => a.team === "wild" && a.hp > 0 && distance(a, me) < 7).sort((a, b) => distance(a, me) - distance(b, me))[0],
@@ -368,7 +371,7 @@ function delve(world: World, o: Partial<Parameters<typeof createExpedition>[1]>,
         hold = near || (foe && !stage?.seconds && distance(foe, me) < 4);
       move = hold ? { x: 0, z: 0 } : { x: axis(to.x - me.x), z: axis(to.z - me.z) };
     }
-    step(r, { move: danger && !move.x && !move.z ? { x: 1, z: 0 } : move, aim: foe || goal, autoAttack: true, skill: !!foe, dodge: !!danger, interact: near && t % 6 === 0 });
+    step(r, { move: danger && !move.x && !move.z ? { x: 1, z: 0 } : move, aim: foe || goal, autoAttack: true, skill: !!foe, dodge: !!danger, interact: near && t % (spot?.kind === "lever" ? 40 : 6) === 0 });
     expect(walkable(r.world, me)).toBe(true);
   }
   return { r, stages };
@@ -387,7 +390,7 @@ describe("P151–P154 — incursões e eventos", () => {
       }
     }
   });
-  it.each([["memorial", "memorial", undefined], ["veil-tower", "veil", undefined], ["echo-cave", "echo", undefined], ["shadow-vigil", "memorial", "shadow-vigil"], ["high-wind", "observatory", "high-wind"]] as const)("%s: do portão fechado à extração, só com comandos de jogador", (id, file, eventId) => {
+  it.each([["memorial", "memorial", undefined], ["veil-tower", "veil", undefined], ["echo-cave", "echo", undefined], ["tide-crypt", "tide", undefined], ["ember-cave", "ember", undefined], ["wind-shrine", "wind", undefined], ["horizon-chamber", "horizon", undefined], ["shadow-vigil", "memorial", "shadow-vigil"], ["high-wind", "observatory", "high-wind"]] as const)("%s: do portão fechado à extração, só com comandos de jogador", (id, file, eventId) => {
     const { r, stages } = delve(w[file], { eventId, salt: 3 }, 900);
     expect(r.result, JSON.stringify(r.venture)).toMatchObject({ outcome: "success", venture: id });
     expect(stages.size).toBe(venture(id)!.stages.length + 1);

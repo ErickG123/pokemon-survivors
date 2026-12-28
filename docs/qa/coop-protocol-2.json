@@ -1,81 +1,104 @@
 {
-  "date": "2026-12-28T03:26:24.026Z",
+  "date": "2026-12-28T18:51:13.085Z",
   "clients": 2,
-  "maxSnapshotBytes": 10416,
+  "maxSnapshotBytes": 10849,
   "first": {
     "seed": 12345,
     "seconds": 21,
-    "ticks": 1308,
+    "ticks": 1278,
     "balls": 5,
     "reconnected": true,
     "concurrentCapture": {
-      "target": 5,
+      "target": 6,
       "attempts": 2,
       "captures": 1,
-      "throws": 1,
-      "balls": 1,
-      "pending": 1
+      "throws": 2,
+      "balls": 2,
+      "pending": 2
     },
     "picks": [
       [
-        "power",
-        "speed"
-      ],
-      [
         "range",
-        "range"
-      ]
-    ],
-    "upgrades": [
-      {
-        "power": 1,
-        "speed": 1
-      },
-      {
-        "range": 2
-      }
-    ]
-  },
-  "second": {
-    "seed": 12346,
-    "seconds": 28,
-    "ticks": 1728,
-    "balls": 7,
-    "picks": [
-      [
-        "range",
+        "heal",
         "power"
       ],
       [
-        "heal",
+        "speed",
+        "speed",
         "speed"
       ]
     ],
     "upgrades": [
       {
         "range": 1,
+        "heal": 1,
         "power": 1
       },
       {
-        "heal": 1,
+        "speed": 3
+      }
+    ]
+  },
+  "second": {
+    "seed": 12346,
+    "seconds": 30,
+    "ticks": 1836,
+    "balls": 7,
+    "picks": [
+      [
+        "range",
+        "speed"
+      ],
+      [
+        "power",
+        "heal"
+      ]
+    ],
+    "upgrades": [
+      {
+        "range": 1,
         "speed": 1
+      },
+      {
+        "power": 1,
+        "heal": 1
       }
     ]
   },
   "venture": {
-    "seconds": 37,
+    "seconds": 36,
     "order": [
-      "lantern-3",
       "lantern-1",
-      "lantern-2"
+      "lantern-2",
+      "lantern-3"
     ],
     "opened": [
       "gate-1"
     ],
     "seen": [
-      17,
+      15,
       9
     ]
+  },
+  "dungeon": {
+    "world": "tide",
+    "seconds": 49,
+    "stages": 2,
+    "heldEvolutionTicks": 186,
+    "evolved": [
+      907,
+      910
+    ]
+  },
+  "event": {
+    "seconds": [
+      40,
+      45
+    ],
+    "captured": true,
+    "captors": 1,
+    "bossMaxHp": 360,
+    "gearRace": 3
   },
   "concurrentClaims": 5,
   "refusedInvalidRequests": 4,

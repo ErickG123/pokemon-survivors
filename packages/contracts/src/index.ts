@@ -16,6 +16,7 @@ export const defaultBindings = {
   item2: "KeyX",
   item3: "KeyC",
   item4: "KeyV",
+  evolve: "KeyG",
 };
 export type Settings = {
   bindings: typeof defaultBindings;
@@ -25,6 +26,10 @@ export type Settings = {
   uiScale: number;
   quality: "low" | "medium" | "high";
   highContrast: boolean;
+  /** Evoluir sozinho quando há um só caminho. */
+  autoEvolve: boolean;
+  /** Volume da ambientação, separado dos efeitos. */
+  ambience: number;
 };
 export type Profile = Progress & {
   version: 1;
@@ -42,6 +47,8 @@ export const defaults: Settings = {
   uiScale: 1,
   quality: "high",
   highContrast: false,
+  autoEvolve: true,
+  ambience: 0.3,
 };
 export function newProfile(): Profile {
   return {
@@ -137,6 +144,10 @@ export function validateProfile(value: unknown): Profile {
     typeof settings.autoAttack !== "boolean" ||
     typeof settings.reducedMotion !== "boolean" ||
     typeof settings.highContrast !== "boolean" ||
+    typeof settings.autoEvolve !== "boolean" ||
+    !Number.isFinite(settings.ambience) ||
+    settings.ambience < 0 ||
+    settings.ambience > 1 ||
     !["low", "medium", "high"].includes(settings.quality)
   )
     throw new Error("Configurações inválidas");

@@ -32,12 +32,13 @@ export function playersRoutes(
             op: { type: "string", pattern: "^[A-Za-z0-9-]{8,64}$" },
             action: jsonObject(
               {
-                type: { type: "string", enum: ["buy", "sell", "carry", "train", "equip", "study", "report", "deliver", "claim", "annotate", "master"] },
+                type: { type: "string", enum: ["buy", "sell", "carry", "train", "equip", "study", "report", "deliver", "claim", "annotate", "master", "gear", "path"] },
                 item: { type: "string", maxLength: 40 },
                 quantity: { type: "integer", minimum: 0, maximum: 99 },
                 species: { type: "integer" },
                 move: { type: "string", maxLength: 40 },
                 biome: { type: "string", maxLength: 40 },
+                to: { type: "integer" },
                 achievement: { type: "string", maxLength: 40 },
               },
               ["type"],

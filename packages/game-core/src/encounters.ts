@@ -18,10 +18,16 @@ import {
   type Actor,
   type Point,
   type Run,
+  type World,
 } from "./types";
+
+/** Sala em que o ponto está, quando o mundo tem interiores. */
+export const roomAt = (w: World, p: Point) => w.rooms?.find((q) => Math.abs(p.x - q.x) <= q.w / 2 + 0.5 && Math.abs(p.z - q.z) <= q.d / 2 + 0.5);
 
 export function environment(r: Run) {
   if (r.world.indoor) return { night: 0.62, rain: false };
+  const lead = r.world.rooms && r.actors.filter((a) => a.team === "party")[r.active];
+  if (lead && roomAt(r.world, lead)) return { night: 0, rain: false };
   const phase = (r.tick % 21600) / 21600;
   return {
     night: Math.max(0, Math.sin((phase - 0.25) * Math.PI * 2)),

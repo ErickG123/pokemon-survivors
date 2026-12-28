@@ -1,4 +1,4 @@
-import { evolution, species as speciesOf } from "../../game-content/src/index";
+import { species as speciesOf } from "../../game-content/src/index";
 import { dodgeProfile, getAttackProfile } from "../../game-content/src/progression-v6";
 import { canLearn } from "../../game-content/src/moves";
 import { campaignMissions } from "../../game-content/src/campaign";
@@ -8,9 +8,12 @@ import { item } from "../../game-content/src/items";
 import { missionProblem, modeProblem, regionProblem, ventureFor, ventureProblem, worldByLayout } from "../../game-content/src/worlds";
 import type { Supplies } from "../../contracts/src/progress";
 import { factsOf, lootRoll, stash, useItem } from "./bag";
-import { advanceEffects, stunned } from "./effects";
+import { gearOf } from "../../game-content/src/items";
+import { advanceEffects, advanceGear, stunned } from "./effects";
+import { advanceGrowth, FIELD_EVOLUTION, owe } from "./growth";
+import { advanceVents, advanceWinds, rockfall } from "./terrain-hazards";
 import { advanceVenture, beginVenture, rally, rewardVenture, ventureDone } from "./ventures";
-import { advanceActions, advanceBlasts, advanceShots, cancelAction, contained, offer, rangeBonusOf, speedOf, strike, wound } from "./combat";
+import { ASSIST, advanceActions, advanceBlasts, advanceShots, cancelAction, contained, offer, rangeBonusOf, speedOf, strike, wound } from "./combat";
 import { advanceCaptures, requestCapture } from "./capture";
 import { foeStep } from "./foes";
 import { advanceGrass, advanceLines, poiNear, usePoi } from "./pois";
@@ -21,10 +24,8 @@ import {
   distance,
   emit,
   makeActor,
-  nextId,
   ownerOf,
   random,
-  tally,
   unit,
   type Actor,
   type Command,
@@ -55,8 +56,8 @@ export {
   type World,
 } from "./types";
 export { moveActor, nextWaypoint, openSpot, route, sees, walkable } from "./movement";
-export { environment, spawnNormal } from "./encounters";
-export { CAPTURE_RANGE, CAPTURE_TICKS, captureBlocker, captureChance, captureCheck, captureTarget } from "./capture";
+export { environment, roomAt, spawnNormal } from "./encounters";
+export { CAPTURE_RANGE, CAPTURE_TICKS, captureBlocker, captureChance, captureCheck, capturedBy, captureTarget } from "./capture";
 export { poiNear, SAMPLE_XP } from "./pois";
 export {
   contained,
@@ -66,13 +67,14 @@ export {
 export { groundAt } from "./grounding";
 export { BELT_SLOTS, beltOf, factsOf, lootFor, lootRoll, takeHome, useProblem } from "./bag";
 export { applyEffect, clearEffects, hasEffect, modOf } from "./effects";
-export { openGates, stageOf, ventureDone, ventureOf } from "./ventures";
+export { gateShut, syncGates } from "./gates";
+export { stageOf, ventureDone, ventureOf } from "./ventures";
+export { FIELD_EVOLUTION, formsOf, growthOf, growthProblem } from "./growth";
+export { gusting } from "./terrain-hazards";
 export { FAN } from "./foes";
 
 /** Pode ir a campo quem tem dados e sprite no elenco. */
 const fielded = (id: number) => !!speciesOf(id);
-/** Níveis da saída em que a equipe evolui, uma forma por vez. */
-export const FIELD_EVOLUTION = [3, 6];
 
 export function createRun(
   world: World,
@@ -156,14 +158,15 @@ export function finish(r: Run, outcome: RunResult["outcome"]) {
   r.shots = [];
   r.blasts = [];
   if (outcome === "success") rewardVenture(r, r.actors.filter((a) => a.team === "party"));
+  const share = r.assist ? ASSIST.reward : 1;
   r.result = {
     id: r.id,
     outcome,
     ticks: r.tick,
     captured: outcome === "success" ? [...r.pending] : [],
     credits:
-      outcome === "success" && r.mode !== "training" ? 20 + r.defeated * 2 : 0,
-    research: Math.floor(r.xp * (outcome === "success" ? 1 : 0.25)),
+      outcome === "success" && r.mode !== "training" ? Math.floor((20 + r.defeated * 2) * share) : 0,
+    research: Math.floor(r.xp * (outcome === "success" ? 1 : 0.25) * share),
     damage: r.damage,
     defeated: r.defeated,
     seed: r.world.seed,
@@ -171,6 +174,7 @@ export function finish(r: Run, outcome: RunResult["outcome"]) {
     ...(r.mode ? { mode: r.mode } : {}),
     ...(r.missionId ? { missionId: r.missionId } : {}),
     ...(r.venture && outcome === "success" ? { venture: r.venture.id } : {}),
+    ...(r.assist ? { assist: true } : {}),
     ...(r.coop ? { coop: true } : { facts: factsOf(r) }),
     team: r.crew || r.actors.filter((a) => a.team === "party").map((a) => a.species),
     ...(!r.coop && r.supplies?.[0]?.research_tonic ? { tonic: true } : {}),
@@ -187,26 +191,10 @@ function boost(r: Run, to: Run | Actor, choice: Upgrade, healed: Actor[]) {
   if (choice === "heal") for (const a of healed) a.hp = Math.min(a.maxHp, a.hp + 25);
 }
 
-/** Sobe o nível da saída; em `FIELD_EVOLUTION` a equipe evolui. O evento pertence ao próximo tick para não ser engolido pela apresentação. */
+/** Sobe o nível da saída; em `FIELD_EVOLUTION` cada criatura ganha o direito de evoluir. */
 function levelUp(r: Run) {
   r.level++;
-  if (!FIELD_EVOLUTION.includes(r.level)) return;
-  for (const a of r.actors) {
-    if (a.team !== "party" || a.hp <= 0 || !evolution[a.species]) continue;
-    a.species = evolution[a.species];
-    const ratio = a.hp / a.maxHp;
-    a.maxHp += 12;
-    a.hp = Math.round(a.maxHp * ratio);
-    if (!(r.evolved ??= []).includes(a.species)) r.evolved.push(a.species);
-    tally(r, a, "evolutions");
-    r.events.push({
-      tick: r.tick + 1,
-      kind: "evolve",
-      from: a.id,
-      amount: a.species,
-      at: { x: a.x, z: a.z },
-    });
-  }
+  if (FIELD_EVOLUTION.includes(r.level)) owe(r);
 }
 
 /** Prazo para escolher a melhoria em cooperação; depois vale a primeira opção. */
@@ -253,6 +241,7 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
       a[k] = Math.max(0, a[k] - dt);
     if (a.useCd) a.useCd = Math.max(0, a.useCd - dt);
     if (a.hp > 0) a.state = "idle";
+    advanceGear(r, a);
     advanceEffects(r, a, (b, amount, effect, from) => wound(r, b, amount, { from, type: effect === "burn" ? "fire" : effect }));
   }
   const party = r.actors.filter((a) => a.team === "party");
@@ -267,6 +256,7 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
       emit(r, { kind: "swap", to: player.id });
     }
   }
+  advanceGrowth(r, party, (a) => (remote ? remote[a.id] : c));
   const controls = remote
     ? party
         .filter((a) => remote[a.id])
@@ -383,17 +373,20 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
           emit(r, { kind: "objective" });
         }
       }
+      // O cais do porto é uma segunda saída: vale a mesma regra do círculo.
+      const pier = poi?.kind === "dock" && r.world.biome !== "base" ? poi : undefined;
       const ready =
         r.contract === "research" ? r.progress >= 1 : r.defeated >= 5;
       // Só a expedição extrai: Defesa e Guardiões terminam pelas próprias regras.
       if (
         c.interact &&
-        !poi &&
+        (pier || (!poi && distance(player, r.world.exit) < 3)) &&
         expedition &&
         ready &&
-        distance(player, r.world.exit) < 3 &&
         r.phase === "active"
       ) {
+        if (pier) r.leaving = { x: pier.x, z: pier.z };
+        else delete r.leaving;
         r.phase = "extracting";
         r.extract = 5;
         emit(r, { kind: "extract" });
@@ -403,7 +396,7 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
   if (r.phase === "extracting") {
     if (
       controls.some(
-        (v) => v.player.hp > 0 && distance(v.player, r.world.exit) > 3,
+        (v) => v.player.hp > 0 && distance(v.player, r.leaving || r.world.exit) > 3,
       )
     ) {
       r.phase = "active";
@@ -437,6 +430,8 @@ export function step(r: Run, c: Command, remote?: Record<number, Command>) {
   advanceLines(r);
   advanceGrass(r, controls.map((v) => v.player));
   rockfall(r, party);
+  advanceVents(r, party);
+  advanceWinds(r, party, dt);
   for (const a of r.actors) if (a.team === "wild" && a.hp > 0) foeStep(r, a, party, dt);
   advanceCaptures(r);
   advanceVenture(r, party);
@@ -537,19 +532,6 @@ function notice(r: Run, party: Actor[]) {
     }
   }
 }
-/** Teto instável: de tempos em tempos um bloco cai perto de quem está sob ele, sempre com aviso. */
-function rockfall(r: Run, party: Actor[]) {
-  if (!r.world.hazards?.length || r.tick < (r.hazardAt ??= 300)) return;
-  r.hazardAt = r.tick + 130 + Math.floor(random(r) * 90);
-  for (const a of party) {
-    if (a.hp <= 0 || !r.world.hazards.some((h) => distance(a, h) < h.r)) continue;
-    const t = random(r) * Math.PI * 2,
-      far = random(r) * 1.6;
-    (r.blasts ??= []).push({ id: nextId(r), x: a.x + Math.cos(t) * far, z: a.z + Math.sin(t) * far, r: 1.35, start: r.tick, at: r.tick + 72, power: 12, type: "rock" });
-    if (!r.coop) return;
-  }
-}
-
 /** Slot em V atrás do líder; em corredores a formação estreita e, sem linha direta, segue o rastro. */
 function followLeader(r: Run, a: Actor, player: Actor, side: number) {
   const trail = r.trail || [];
@@ -681,6 +663,10 @@ export type Setup = {
   coop?: boolean;
   /** Evento escolhido. A incursão de um lugar é deduzida do mundo. */
   eventId?: string;
+  /** Equipamento de cada membro. */
+  gear?: (string | undefined)[];
+  /** Ritmo tranquilo. Recusado em cooperação. */
+  assist?: boolean;
   /** Variação da saída: fauna e recompensas mudam, o mapa não. */
   salt?: number;
 };
@@ -707,7 +693,7 @@ export function createExpedition(world: World, s: Setup): Run {
     mode === "expedition"
       ? createRun(world, s.team, contract, undefined, s.coop, s.salt, !!venture)
       : createMode(world, s.team, mode, s.coop, s.salt);
-  const r: Run = { ...base, ...(s.missionId ? { missionId: s.missionId } : {}), ...(campaignMissions.find((m) => m.id === s.missionId)?.guarded ? { guarded: true } : {}), crew: [...s.team], supplies: s.supplies || [] };
+  const r: Run = { ...base, ...(s.missionId ? { missionId: s.missionId } : {}), ...(s.assist && !s.coop ? { assist: true } : {}), ...(campaignMissions.find((m) => m.id === s.missionId)?.guarded ? { guarded: true } : {}), crew: [...s.team], supplies: s.supplies || [] };
   const party = r.actors.filter((a) => a.team === "party");
   party.forEach((a, i) => {
     const move = s.moves?.[i];
@@ -724,6 +710,13 @@ export function createExpedition(world: World, s: Setup): Run {
     const belt = Object.fromEntries(Object.entries(bag).filter(([id, n]) => item(id)?.use && n)) as Record<string, number>;
     if (Object.keys(belt).length) (r.belts ??= {})[i + 1] = belt;
     if (bag.clinic_prep) (s.coop ? party[i] : r).breath = 1;
+  });
+  party.forEach((a, i) => {
+    const gear = gearOf(s.gear?.[i]);
+    if (!gear) return;
+    a.gear = s.gear![i];
+    a.maxHp += gear.hp || 0;
+    a.hp = a.maxHp;
   });
   if (venture) beginVenture(r, venture.id);
   return r;

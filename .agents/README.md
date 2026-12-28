@@ -9,6 +9,7 @@ Os prompts principais, auxiliares e contratos estão no [índice de prompts](../
 - [Mundo e colisões](rules/world-assets-and-collisions.md)
 - [Combate, captura e selvagens](rules/combat-capture-and-foes.md)
 - [Elenco, recompensas e incursões](rules/roster-loot-and-ventures.md)
+- [Escolhas, mecanismos e equipamentos](rules/choices-hazards-and-gear.md)
 - [Progresso, missões e economia](rules/progress-missions-and-economy.md)
 - [Efeitos, captura e evolução](rules/vfx-capture-and-evolution.md)
 - [Interface](rules/game-ui-ux-and-visual-identity.md)

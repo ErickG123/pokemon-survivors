@@ -42,6 +42,10 @@ Os diretórios numerados dentro dos pacotes separam referências, fases e modelo
 
 - [Prompt da V7](v7/PROMPT-V7-WORLD-GAMEPLAY-OVERHAUL.md)
 
+## V8.1 · C01–C13
+
+- [Prompt da V8.1](v8.1/PROMPT-V8.1-CONTENT-COMPLETION.md)
+
 ## V8 · P145–P158 e AUX01–AUX10
 
 - [Prompt da V8](v8/PROMPT-V8-WORLD-DISCOVERY.md)

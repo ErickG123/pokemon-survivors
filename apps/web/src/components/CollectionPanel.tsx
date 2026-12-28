@@ -2,10 +2,10 @@ import React, { useState } from "react";
 import { elements, evolution, names, species } from "../../../../packages/game-content/src/index";
 import { getAttackProfile } from "../../../../packages/game-content/src/progression-v6";
 import { passiveOf, passiveText } from "../../../../packages/game-content/src/passives";
-import { applyAction, MASTER_LEVEL, memberMeta, researchBalance, startForm, trainCost, type Profile } from "../../../../packages/contracts/src/index";
+import { applyAction, MASTER_LEVEL, memberMeta, nextForms, researchBalance, startForm, trainCost, type Profile } from "../../../../packages/contracts/src/index";
 import { archetypes, clockText, decimal, typeNames } from "../ui-text";
 import { Portrait } from "./Portrait";
-import { ActionButton, MovePicker, refusal, type Act } from "./Preparation";
+import { ActionButton, GearPicker, MovePicker, refusal, type Act } from "./Preparation";
 import { TypeTags } from "./TypeTags";
 
 const outcomes: Record<string, string> = { success: "Extração", defeat: "Derrota", abandon: "Abandono" };
@@ -17,8 +17,9 @@ export function CollectionPanel({ profile, updateProfile }: { profile: Profile; 
     [type, setType] = useState("");
   const list = profile.collection.filter((n) => species(n) && (!type || species(n)!.types.includes(type)) && names[n].toLowerCase().includes(query.trim().toLowerCase())),
     id = list.includes(picked) || !list.length ? picked : list[0];
-  const next = evolution[id],
-    last = next ? evolution[next] : undefined,
+  const next = profile.paths[id] || evolution[id],
+    last = next ? profile.paths[next] || evolution[next] : undefined,
+    split = [id, next].filter((n): n is number => !!n && nextForms(n).length > 1),
     trained = profile.trained.includes(id),
     mastered = profile.mastered.includes(id);
   const a = species(id)?.stats as Record<string, number> | undefined,
@@ -57,6 +58,7 @@ export function CollectionPanel({ profile, updateProfile }: { profile: Profile; 
           </header>
           <p><b>{passive.title}:</b> {passiveText(passive)}<br />Golpe básico · poder {getAttackProfile(id).basicPower} · alcance {decimal(getAttackProfile(id).basicRange)} m</p>
           <MovePicker p={profile} act={act} id={id} />
+          <GearPicker p={profile} act={act} id={id} />
           {a && (
             <table className="compare">
               <thead><tr><th>Atributo</th><th>{names[id]}</th>{b && <th>{names[next]}</th>}</tr></thead>
@@ -75,6 +77,14 @@ export function CollectionPanel({ profile, updateProfile }: { profile: Profile; 
             <section className="lineCard">
               <h4>Evolução</h4>
               <div className="lineage">{[id, next, last].filter((n): n is number => !!n).map((n, i) => <React.Fragment key={n}>{i > 0 && <b aria-hidden="true">→</b>}<span className={n === startForm(profile, id) ? "here" : ""}><Portrait id={n} size={36} />{names[n]}</span></React.Fragment>)}</div>
+              {split.map((from) => (
+                <div key={from} className="pathRow" role="group" aria-label={`Caminho de ${names[from]}`}>
+                  <span><b>{names[from]} tem {nextForms(from).length} caminhos.</b><small>O escolhido vale para treino e domínio. Em campo, a escolha é feita na hora.</small></span>
+                  {nextForms(from).map((to) => (
+                    <button key={to} type="button" aria-pressed={(profile.paths[from] || evolution[from]) === to} className={(profile.paths[from] || evolution[from]) === to ? "selected" : ""} onClick={() => act({ type: "path", species: from, to })}><Portrait id={to} size={30} /> {names[to]}</button>
+                  ))}
+                </div>
+              ))}
               <p>Hoje sai como <b>{names[startForm(profile, id)]}</b>. Em campo, evolui nos níveis 3 e 6 <b>da saída</b>, que é outro contador: o nível de técnica acima só libera golpes.</p>
               <div className="trainRow">
                 <span><b>Treinar</b><small>Sai sempre já como {names[next]}.</small></span>

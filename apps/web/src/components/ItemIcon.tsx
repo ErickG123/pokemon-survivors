@@ -37,6 +37,14 @@ const art: Record<string, React.ReactNode> = {
   star_shard: <><path d="M17 3l3 9 8 2-7 5 1 9-8-5-8 3 4-8-5-7 8 0Z" fill="#7fc7f0" {...line} /><path d="M17 8l-2 7 4 5" fill="none" stroke="#fff" strokeWidth="1.800" strokeLinejoin="round" /></>,
   old_seal: <><circle cx="16" cy="16" r="12" fill="#d9a441" {...line} /><circle cx="16" cy="16" r="8" fill="none" stroke="#7d5512" strokeWidth="1.500" /><path d="M16 10v12M11 14l10 4M21 14l-10 4" stroke="#7d5512" strokeWidth="1.700" strokeLinecap="round" /></>,
   lineage_crystal: <><path d="M16 3l8 9-8 17-8-17Z" fill="#b57be8" {...line} /><path d="M8 12h16M16 3l-3 9 3 17 3-17Z" fill="#dcb8ff" {...line} /></>,
+  trail_band: <><ellipse cx="16" cy="17" rx="11" ry="8" fill="#6f9d58" {...line} /><ellipse cx="16" cy="15.500" rx="7" ry="4.500" fill="#fff6e0" {...line} /><path d="M7 20l4 2M14 24h4M25 20l-4 2" stroke="#f3e2ad" strokeWidth="2" strokeLinecap="round" /></>,
+  stone_charm: <><path d="M11 5c3-3 7-3 10 0" fill="none" {...line} /><path d="M9 11l7-4 7 4 1 9-8 8-8-8Z" fill="#9aa09a" {...line} /><path d="M13 14h6v5l-3 4-3-4Z" fill="#d7dcd2" {...line} /></>,
+  moss_knot: <><path d="M8 12c6-8 10 8 16 0M8 20c6 8 10-8 16 0" fill="none" stroke="#5a8a3e" strokeWidth="5" strokeLinecap="round" /><circle cx="16" cy="16" r="4.500" fill="#a7cf6c" {...line} /></>,
+  sight_lens: <><circle cx="14" cy="14" r="9" fill="#cfeaf2" {...line} strokeWidth="2.600" /><path d="M21 21l6 6" {...line} strokeWidth="4" /><path d="M14 8v12M8 14h12" stroke="#c9704d" strokeWidth="1.600" /></>,
+  veil_thread: <><path d="M9 6h14v4H9ZM9 23h14v4H9Z" fill="#a9825a" {...line} /><path d="M11 10h10v13H11Z" fill="#a99bf0" {...line} /><path d="M11 13l10 2M11 16l10 2M11 19l10 2" stroke="#efeaff" strokeWidth="1.500" /><path d="M21 21c5 0 5 5 8 4" fill="none" stroke="#a99bf0" strokeWidth="1.800" /></>,
+  basalt_hide: <><path d="M7 7l9-3 9 3 1 11-10 11L6 18Z" fill="#5b4a4e" {...line} /><path d="M11 10l5 4 5-4M10 17l6 5 6-5" fill="none" stroke="#f0813a" strokeWidth="2" strokeLinejoin="round" /></>,
+  tide_bell: <><path d="M8 21c0-10 2-15 8-15s8 5 8 15Z" fill="#4fa7b5" {...line} /><path d="M6 21h20v3H6Z" fill="#d9b45a" {...line} /><circle cx="16" cy="27" r="2.500" fill="#d9b45a" {...line} /><path d="M11 15c2-2 3 2 5 0s3 2 5 0" fill="none" stroke="#e6fbff" strokeWidth="1.600" /></>,
+  horizon_sigil: <><circle cx="16" cy="16" r="12" fill="#2f3c6e" {...line} /><path d="M6 19h20" stroke="#f0cd6a" strokeWidth="2" /><path d="M10 19a6 6 0 0 1 12 0Z" fill="#f0cd6a" {...line} /><path d="M16 7v3M9 10l2 2M23 10l-2 2" stroke="#f0cd6a" strokeWidth="1.800" strokeLinecap="round" /></>,
 };
 
 /** Ícone original do item, com a borda da raridade. */

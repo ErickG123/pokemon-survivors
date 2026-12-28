@@ -1,6 +1,7 @@
 import { venture, type Stage, type Venture } from "../../game-content/src/ventures";
 import { lootFor, stash } from "./bag";
 import { spawnBoss, spawnPack } from "./encounters";
+import { syncGates } from "./gates";
 import { openSpot } from "./movement";
 import { distance, emit, random, type Actor, type Point, type Poi, type Run } from "./types";
 
@@ -9,18 +10,15 @@ export const stageOf = (r: Run): Stage | undefined => ventureOf(r)?.stages[r.ven
 export const ventureDone = (r: Run) => !r.venture || r.venture.stage >= (ventureOf(r)?.stages.length || 0);
 const anchor = (r: Run, id: string): Point => (id === "objective" ? r.world.objective : r.world.anchors?.[id]) || r.world.objective;
 
-/** Fecha os portões do mundo desta saída. O mundo original não é alterado. */
-export function closeGates(r: Run) {
-  const solid = (r.world.gates || []).flatMap((g) => {
-    const step = 0.8,
-      n = Math.max(2, Math.ceil(g.w / step));
-    return Array.from({ length: n + 1 }, (_, i) => ({ x: g.x - g.w / 2 + (g.w * i) / n, z: g.z, r: Math.max(0.55, g.d / 2), kind: "gate", gate: g.id }));
-  });
-  if (solid.length) r.world = { ...r.world, colliders: [...r.world.colliders, ...solid] };
-}
-/** Abre no estado e na colisão. Também é chamado pelo cliente online, a partir dos portões já abertos no servidor. */
-export function openGates(r: Run, ids: string[] = r.opened || []) {
-  if (r.world.colliders.some((c) => c.gate && ids.includes(c.gate))) r.world = { ...r.world, colliders: r.world.colliders.filter((c) => !c.gate || !ids.includes(c.gate)) };
+/** Vira a maré: umas passagens secam, outras enchem. Ninguém fica preso dentro da água que sobe. */
+function turnTide(r: Run, a: Actor, at: Point) {
+  const v = r.venture!;
+  v.tide = v.tide ? 0 : 1;
+  syncGates(r);
+  for (const g of r.world.gates || [])
+    if (g.tide === v.tide)
+      for (const b of r.actors) if (b.hp > 0 && Math.abs(b.x - g.x) < (g.axis ? g.d : g.w) / 2 + 0.8 && Math.abs(b.z - g.z) < (g.axis ? g.w : g.d) / 2 + 0.8) Object.assign(b, openSpot(r.world, { x: b.x, z: b.z }));
+  emit(r, { kind: "tide", from: a.id, amount: v.tide, at });
 }
 
 export function beginVenture(r: Run, id: string) {
@@ -32,7 +30,14 @@ export function beginVenture(r: Run, id: string) {
     [order[i], order[j]] = [order[j], order[i]];
   }
   r.venture = { id, stage: 0, lit: [], order, read: [], rally: 1 };
-  closeGates(r);
+  if (r.world.gates?.some((g) => g.tide !== undefined)) r.venture.tide = 0;
+  const dials = v.stages.find((s) => s.kind === "align")?.targets;
+  if (dials) {
+    r.venture.want = Object.fromEntries(dials.map((d) => [d, Math.floor(random(r) * 4)]));
+    // Nenhum disco começa na posição certa.
+    r.venture.turn = Object.fromEntries(dials.map((d) => [d, (r.venture!.want![d] + 1 + Math.floor(random(r) * 3)) % 4]));
+  }
+  syncGates(r);
   enter(r);
 }
 function enter(r: Run) {
@@ -43,7 +48,7 @@ function complete(r: Run) {
     stage = stageOf(r)!;
   if (stage.opens) {
     (r.opened ??= []).push(stage.opens);
-    openGates(r);
+    syncGates(r);
     const g = r.world.gates?.find((x) => x.id === stage.opens);
     if (g) {
       v.checkpoint = openSpot(r.world, { x: g.x, z: g.z + 2.5 });
@@ -57,11 +62,18 @@ function complete(r: Run) {
   enter(r);
 }
 
+const REST_TICKS = 18;
 export function touchVenture(r: Run, a: Actor, p: Poi) {
   const v = r.venture!,
     stage = stageOf(r),
     at = { x: p.x, z: p.z };
   if (p.kind === "sign" && !v.read.includes(p.id)) v.read.push(p.id);
+  // Um toque por vez: em grupo, quatro mãos no mesmo disco dariam uma volta inteira sem sair do lugar.
+  if (p.kind === "lever" || p.kind === "dial") {
+    if (r.tick < (v.rest?.[p.id] || 0)) return;
+    (v.rest ??= {})[p.id] = r.tick + REST_TICKS;
+  }
+  if (p.kind === "lever") return turnTide(r, a, at);
   if (!stage?.targets?.includes(p.id)) return emit(r, { kind: p.kind === "sign" ? "sign" : "dormant", from: a.id, type: p.id, at });
   if (stage.kind === "sequence" && v.order[v.lit.length] !== p.id) {
     v.lit = [];
@@ -70,6 +82,13 @@ export function touchVenture(r: Run, a: Actor, p: Poi) {
     if (r.actors.filter((x) => x.team === "wild" && x.hp > 0).length < 2) spawnPack(r, 607, at, 1);
     return;
   }
+  if (stage.kind === "align") {
+    v.turn![p.id] = (v.turn![p.id] + 1) % 4;
+    emit(r, { kind: "turn", from: a.id, type: p.id, amount: v.turn![p.id], at });
+    if (stage.targets.every((t) => v.turn![t] === v.want![t])) complete(r);
+    return;
+  }
+  if (p.kind === "valve") (r.opened ??= []).push(p.id);
   v.lit.push(p.id);
   emit(r, { kind: p.kind === "sign" || p.kind === "sample" ? "sign" : "lit", from: a.id, type: p.id, at });
   if (stage.kind === "resonance") v.deadline ??= r.tick + stage.seconds! * 60;

@@ -7,7 +7,13 @@ export type { RunResult };
 
 export type Point = { x: number; z: number };
 export type Collider = Point & { r: number; kind: string; /** Portão a que este sólido pertence. */ gate?: string };
-export type Gate = Point & { id: string; w: number; d: number };
+export type Gate = Point & { id: string; w: number; d: number; /** Passagem de maré: fica alagada quando a maré está neste nível. */ tide?: 0 | 1; /** Barra ao longo de z em vez de x. */ axis?: "z" };
+/** Sala interna alcançada por porta: tem luz própria e não chove dentro. */
+export type Room = Point & { id: string; w: number; d: number };
+/** Fissura que sopra em ritmo fixo. */
+export type Vent = Point & { r: number; period: number; phase: number; /** Válvula que a cala. */ valve?: string };
+/** Corrente de vento: retângulo que empurra a equipe enquanto a rajada dura. */
+export type Wind = Point & { w: number; d: number; dx: number; dz: number; period: number; phase: number };
 export type GrassZone = Point & { id: string; r: number };
 export type World = {
   seed: number;
@@ -36,6 +42,11 @@ export type World = {
   anchors?: Record<string, Point>;
   /** Teto instável: áreas em que blocos caem perto da equipe. */
   hazards?: (Point & { r: number })[];
+  vents?: Vent[];
+  winds?: Wind[];
+  rooms?: Room[];
+  /** Limites do minimapa, quando diferem dos do mundo. */
+  chart?: number[];
   /** Interior: sem chuva e com luz própria. */
   indoor?: boolean;
 };
@@ -73,12 +84,19 @@ export type VentureState = {
   boss?: number;
   /** Último portão aberto: é dali que a equipe recomeça. */
   checkpoint?: Point;
+  /** Nível atual da maré, em incursões com comportas. */
+  tide?: 0 | 1;
+  /** Posição atual e posição certa de cada disco, em quartos de volta. */
+  turn?: Record<string, number>;
+  want?: Record<string, number>;
+  /** Tick a partir do qual cada disco ou alavanca aceita outro toque. */
+  rest?: Record<string, number>;
   /** Vezes que a equipe ainda pode recomeçar. */
   rally: number;
 };
 export type Attempt = { id: number; by: number; target: number; at: number; resolve: number; from: Point };
 export type Mind = { mode: "idle" | "alert" | "hunt" | "return"; home: Point; until: number; way?: Point; wayUntil?: number };
-export type Poi = Point & { id: string; kind: "sample" | "cache" | "lab" | "clinic" | "supply" | "training" | "berry" | "herb" | "ore" | "fishing" | "sign" | "lantern" | "crystal"; /** Onde a boia flutua. */ at?: Point };
+export type Poi = Point & { id: string; kind: "sample" | "cache" | "lab" | "clinic" | "supply" | "training" | "berry" | "herb" | "ore" | "fishing" | "sign" | "lantern" | "crystal" | "lever" | "dial" | "valve" | "door" | "dock"; /** Destino de uma porta. */ to?: Point; /** Onde a boia flutua. */ at?: Point };
 export type Command = {
   move: Point;
   aim: Point;
@@ -92,6 +110,10 @@ export type Command = {
   upgrade?: number;
   /** Item a usar agora. */
   use?: string;
+  /** Evoluir uma criatura da equipe para uma das formas possíveis. */
+  evolve?: { actor: number; to: number };
+  /** O jogador quer decidir cada evolução, mesmo com um só caminho. */
+  holdEvolve?: boolean;
   /** Oferta a que `upgrade` responde, em sessão cooperativa. */
   offer?: number;
 };
@@ -137,6 +159,10 @@ export type Actor = Point & {
   /** Golpe telegrafado do selvagem enquanto `windup` corre. */
   attack?: { kind: "slam" | "shot" | "charge" | "fan"; dir: Point; reach: number; full: number };
   charge?: { dir: Point; left: number; hit: number[] };
+  /** Evoluções a que tem direito e ainda não usou. */
+  owed?: number;
+  /** Equipamento, definido na partida. */
+  gear?: string;
   /** Técnica equipada, definida na partida. */
   move?: string;
   /** Melhorias individuais, usadas em sessão cooperativa. */
@@ -188,6 +214,16 @@ export type Run = {
   /** A relíquia está selada enquanto o guardião estiver de pé. */
   readonly guarded?: boolean;
   coop?: boolean;
+  /** Ritmo tranquilo: menos dano recebido e recompensa menor. Só no jogo local. */
+  readonly assist?: boolean;
+  /** Embarque em andamento por um cais em vez do círculo. */
+  leaving?: Point;
+  /** Tick a partir do qual outro selvagem comum pode avisar um golpe. */
+  strikeAt?: number;
+  /** Dano sofrido pela equipe, por origem: espécie (`s609`) ou elemento do cenário (`tfire`). */
+  hurtBy?: Record<string, number>;
+  /** Quem conteve cada criatura, em sessão cooperativa. */
+  caughtBy?: Record<number, number[]>;
   /** Espécies que partiram, antes de evoluir em campo. */
   crew?: number[];
   /** O que saiu na mochila. Em sessão cooperativa, um por participante. */

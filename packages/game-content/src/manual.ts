@@ -1,6 +1,6 @@
 import { names, speciesIds, starters } from "./index";
 import { effects } from "./effects";
-import { itemList, tiers } from "./items";
+import { gearList, itemList, tiers } from "./items";
 import { learnsetOf, moves } from "./moves";
 import { passiveOf, passiveText } from "./passives";
 import { regions } from "./world-graph";
@@ -108,7 +108,7 @@ export function buildManualPages(): ManualPage[] {
         },
         {
           heading: "Três contadores, três usos",
-          body: "O nível da saída (Nv, no canto da tela) zera a cada expedição: nos níveis 3 e 6 a equipe evolui até o fim daquela saída. O nível de técnica é permanente e libera golpes. Treinar uma linha na Coleção faz ela sair já na segunda forma; com um Cristal de Linhagem e técnica nível 5, na última.",
+          body: "O nível da saída (Nv, no canto da tela) zera a cada expedição: nos níveis 3 e 6 cada criatura ganha uma evolução, que vale até o fim daquela saída. Com um só caminho ela acontece sozinha; em Configurações ou na preparação você pode pedir para decidir a hora. Com mais de um caminho, a escolha é sempre sua. O nível de técnica é permanente e libera golpes. Treinar uma linha na Coleção faz ela sair já na segunda forma; com um Cristal de Linhagem e técnica nível 5, na última.",
         },
       ],
     },
@@ -174,8 +174,32 @@ export function buildManualPages(): ManualPage[] {
         },
         {
           heading: "Suprimentos e clínica",
-          body: `${itemLines} Frutas e tônicos são usados em campo pelas teclas da barra de itens; os que sobrarem voltam com a equipe na extração. O resto é gasto na partida. Treino livre não gasta nada.`,
+          body: `${itemLines} Laboratório, posto e clínica têm interior na praça da base, e o cais leva a qualquer região aberta. Frutas e tônicos são usados em campo pelas teclas da barra de itens; os que sobrarem voltam com a equipe na extração. O resto é gasto na partida. Treino livre não gasta nada.`,
         },
+      ],
+    },
+    {
+      id: "equipamentos",
+      category: "servicos",
+      title: "Equipamentos",
+      summary: "Uma peça por criatura, trocada na Coleção.",
+      keywords: ["equipamento", "talisma", "bracelete", "peca", "amuleto"],
+      sections: [
+        { heading: "Como usar", body: "Abra a Coleção, escolha a criatura e toque em Equipar. A peça sai do estoque enquanto está em uso e volta quando você a retira. Trocar não acumula efeito." },
+        { heading: "Peças", body: gearList.map((g) => `${g.name}: ${g.description}`).join(" ") },
+        { heading: "Onde achar", body: "O posto vende as básicas. As demais vêm de baús, guardiões e da primeira conclusão das incursões." },
+      ],
+    },
+    {
+      id: "incursoes-eventos",
+      category: "mundo",
+      title: "Incursões e Eventos",
+      summary: "Lugares com etapas, portões e chefe próprio.",
+      keywords: ["incursao", "evento", "cripta", "brasa", "vento", "horizonte", "mare", "disco"],
+      sections: [
+        { heading: "Etapas", body: "O cartão da direita mostra o que falta. Inscrições revelam a ordem das lanternas e a direção dos discos. Caindo depois de abrir um portão, a equipe recomeça dele uma vez." },
+        { heading: "Mecanismos", body: "Alavancas viram a maré: uma passagem seca, outra alaga. Válvulas calam as fissuras da galeria. Rajadas empurram, e a esquiva atravessa. Cada toque em um disco vira um quarto de volta." },
+        { heading: "Em grupo", body: "Todos precisam ter aberto o encontro especial. Quem chama paga o material, e só leva a criatura quem a contiver." },
       ],
     },
     {
@@ -201,7 +225,7 @@ export function buildManualPages(): ManualPage[] {
       sections: [
         {
           heading: "Atalhos Padrão",
-          body: "WASD move, Clique ataca, 1 usa Técnica, Espaço esquiva, F interage/extrai, R captura, Q/E troca de membro, Z, X, C e V usam os itens da barra, Tab abre o mapa, Esc pausa.",
+          body: "WASD move, Clique ataca, 1 usa Técnica, Espaço esquiva, F interage/extrai, R captura, Q/E troca de membro, Z, X, C e V usam os itens da barra, G evolui, Tab abre o mapa, Esc pausa. No controle: direcional anda, A esquiva, B interage, X ataca, Y usa a técnica, LT captura, LB e RB trocam, Select evolui e Start pausa.",
         },
       ],
     },

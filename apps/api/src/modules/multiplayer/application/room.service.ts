@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 import {
+  capturedBy,
   createExpedition,
   factsOf,
   takeHome,
@@ -11,8 +12,8 @@ import {
   type World,
 } from "../../../../../../packages/game-core/src/index";
 import { species as speciesOf } from "../../../../../../packages/game-content/src/index";
-import { defaultSetup, missionProblem, setupProblem, type SessionSetup } from "../../../../../../packages/game-content/src/worlds";
-import { equippedMove, newProgress, startForm, type Progress, type RunResult } from "../../../../../../packages/contracts/src/index";
+import { defaultSetup, missionProblem, setupProblem, ventureProblem, type SessionSetup } from "../../../../../../packages/game-content/src/worlds";
+import { equippedMove, newProgress, Rejected, startForm, type Progress, type RunResult } from "../../../../../../packages/contracts/src/index";
 import forest from "../../../../../../apps/web/src/world.json";
 import forestNorth from "../../../../../../apps/web/src/forest-12346.json";
 import forestSouth from "../../../../../../apps/web/src/forest-12347.json";
@@ -23,6 +24,10 @@ import observatory from "../../../../../../apps/web/src/observatory.json";
 import memorial from "../../../../../../apps/web/src/memorial.json";
 import veil from "../../../../../../apps/web/src/veil.json";
 import echo from "../../../../../../apps/web/src/echo.json";
+import tide from "../../../../../../apps/web/src/tide.json";
+import ember from "../../../../../../apps/web/src/ember.json";
+import wind from "../../../../../../apps/web/src/wind.json";
+import horizon from "../../../../../../apps/web/src/horizon.json";
 import { BadRequestError } from "../../../shared/errors";
 import { ProgressRepository } from "../../players/infrastructure/progress.repository";
 import { ExpeditionsRepository } from "../../expeditions/infrastructure/expeditions.repository";
@@ -44,6 +49,10 @@ const worlds = {
   memorial,
   veil,
   echo,
+  tide,
+  ember,
+  wind,
+  horizon,
 } as unknown as Record<string, World>;
 /** Sem conexão por este tempo, a criatura passa a seguir o grupo em vez de travar a extração. */
 const ABSENT_MS = 3000;
@@ -52,6 +61,9 @@ const MIN_PRESENCE = 0.5;
 
 const missionIssue = (s: SessionSetup, flags: string[]) =>
   missionProblem(s.missionId || "", { seed: worlds[s.world].seed, contract: s.contract, mode: s.mode }, flags);
+
+/** O que falta a este participante para entrar no evento da sala. Convite não libera encontro restrito. */
+const eventIssue = (s: SessionSetup, flags: string[]) => (s.eventId ? ventureProblem(s.eventId, s.world, flags, true) : undefined);
 
 function toInfo(r: Room): RoomInfo {
   return {
@@ -67,6 +79,7 @@ function toInfo(r: Room): RoomInfo {
       ready: m.ready,
       connected: !!m.socket,
       eligible: !!r.setup.missionId && !missionIssue(r.setup, m.flags),
+      blocked: eventIssue(r.setup, m.flags),
     })),
   };
 }
@@ -231,11 +244,13 @@ export class RoomService {
     ) {
       throw new BadRequestError("Sala não está pronta");
     }
+    const barred = r.members.find((m) => eventIssue(r.setup, m.flags));
+    if (barred) throw new BadRequestError(`Um participante ainda não pode entrar. ${eventIssue(r.setup, barred.flags)}`);
     r.starting = true;
     const id = randomUUID();
     try {
       // Progresso relido do banco: nada do que o cliente informou no lobby define técnica, mochila ou capítulo.
-      const crew = await this.progressRepo.departAll(id, r.members.map((m) => m.user), r.setup.mode);
+      const crew = await this.progressRepo.departAll(id, r.members.map((m) => m.user), r.setup.mode, r.setup.eventId ? { eventId: r.setup.eventId, host: r.host } : undefined);
       try {
         for (const m of r.members) {
           m.flags = crew[m.user].progress.campaignFlags;
@@ -253,6 +268,8 @@ export class RoomService {
           mode: r.setup.mode,
           contract: r.setup.contract,
           missionId: r.setup.missionId,
+          eventId: r.setup.eventId,
+          gear: r.members.map((m) => crew[m.user].progress.gear[m.species]),
           // No desafio diário todos recebem a mesma fauna; fora dele, cada sessão varia.
           salt: r.daily ? 0 : randomInt(2 ** 32),
           flags: r.members.find((m) => m.user === user)!.flags,
@@ -264,6 +281,9 @@ export class RoomService {
         await this.progressRepo.refundRun(id);
         throw err;
       }
+    } catch (err) {
+      if (err instanceof Rejected) throw new BadRequestError(err.message);
+      throw err;
     } finally {
       r.starting = false;
     }
@@ -291,6 +311,7 @@ export class RoomService {
         interact: false,
         capture: false,
         use: undefined,
+        evolve: undefined,
       };
     });
     // Quem lidera a formação e atrai os encontros precisa estar presente.
@@ -326,6 +347,7 @@ export class RoomService {
           const own: RunResult = {
             ...result,
             team: [m.species],
+            captured: result.outcome === "success" ? capturedBy(run, i + 1) : [],
             facts: factsOf(run, i + 1),
             ...(m.supplies?.research_tonic ? { tonic: true } : {}),
             ...(took ? {} : { outcome: "abandon", captured: [], credits: 0, research: 0, facts: undefined, venture: undefined }),
@@ -385,6 +407,8 @@ export class RoomService {
           interact?: unknown;
           capture?: unknown;
           use?: unknown;
+          evolve?: { to?: unknown };
+          holdEvolve?: unknown;
           offer?: unknown;
           upgrade?: unknown;
         };
@@ -424,6 +448,9 @@ export class RoomService {
           capture: v.capture === true || m.command.capture,
           // Só o nome do item: existência, posse e efeito são conferidos pelo núcleo.
           use: typeof v.use === "string" && v.use.length <= 40 ? v.use : m.command.use,
+          // Cada um só decide pela própria criatura; se a forma vale, quem confere é o núcleo.
+          evolve: Number.isSafeInteger(v.evolve?.to) ? { actor: r.members.indexOf(m) + 1, to: v.evolve!.to as number } : m.command.evolve,
+          holdEvolve: v.holdEvolve === true,
         };
         if (Number.isSafeInteger(v.offer) && [0, 1, 2].includes(v.upgrade as number))
           m.choice = { offer: v.offer as number, index: v.upgrade as number };

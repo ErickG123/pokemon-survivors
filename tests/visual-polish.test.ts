@@ -198,8 +198,9 @@ describe("equipe e progressão", () => {
     Object.assign(r, { level: 2, choices: true, offers: ["speed"] });
     const at = { x: player.x, z: player.z };
     step(r, { ...idle, upgrade: 0 });
+    step(r, idle);
     const e = r.events.find((v) => v.kind === "evolve")!;
-    expect(e).toMatchObject({ tick: r.tick + 1, from: player.id, amount: 907 });
+    expect(e).toMatchObject({ tick: r.tick, from: player.id, amount: 907 });
     expect([player.species, player.maxHp, player.hp]).toEqual([907, 112, 56]);
     expect(player).toMatchObject(at);
   });

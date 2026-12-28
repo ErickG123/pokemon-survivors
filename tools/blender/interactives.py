@@ -144,9 +144,50 @@ def gate(k):
     k.blob(0, 1.3, .1, .26, .26, .1, gold, 1, 0)
 
 
+def lever(k, used):
+    k.box(0, -.08, 0, 1.0, .42, .8, (.44, .54, .56), bevel=.1)
+    k.column(0, .3, 0, .26, .26, .2, (.80, .66, .36), 10)
+    d = -.55 if used else .55
+    k.tube([(0, .42, 0), (d, 1.25, 0)], [.07, .06], (.30, .34, .38), 6)
+    k.blob(d, 1.3, 0, .16, .16, .16, (.42, .86, .92), 1, .0, light=.4)
+
+
+def dial(k, used):
+    """Disco de direção: a seta aponta para o norte na posição zero; o renderer gira a malha."""
+    k.column(0, -.05, 0, 1.0, .92, .3, (.58, .58, .62), 14)
+    k.column(0, .24, 0, .78, .78, .1, (.80, .76, .66), 14)
+    k.box(0, .32, .06, .16, .08, .9, (.88, .52, .28), bevel=.02)
+    k.tube([(-.3, .37, -.3), (0, .37, -.66), (.3, .37, -.3)], [.07, .08, .07], (.95, .62, .30), 5)
+    for i in range(4):
+        a = i * math.tau / 4
+        k.blob(math.sin(a) * .6, .36, -math.cos(a) * .6, .06, .05, .06, (.98, .92, .70), 0, 0, light=.3)
+
+
+def valve(k, shut):
+    k.box(0, -.08, 0, .9, .5, .7, (.34, .28, .30), bevel=.08)
+    k.tube([(0, .3, 0), (0, .95, 0)], [.12, .1], IRON, 8)
+    rim = (.44, .52, .56) if shut else (.92, .38, .20)
+    n = 12
+    k.tube([(math.cos(i * math.tau / n) * .46, .98 + math.sin(i * math.tau / n) * .40, .16) for i in range(n + 1)], [.07] * (n + 1), rim, 6, cap=False)
+    for i in range(3):
+        a = i * math.pi / 3 + (.5 if shut else 0)
+        k.tube([(math.cos(a) * .44, .98 + math.sin(a) * .38, .16), (-math.cos(a) * .44, .98 - math.sin(a) * .38, .16)], [.04, .04], rim, 5)
+    k.blob(0, .98, .2, .1, .1, .08, GOLD, 0, 0)
+
+
+def flood(k):
+    """Passagem alagada: lâmina de água entre dois marcos."""
+    for x in (-1.75, 1.75):
+        k.column(x, -.1, 0, .22, .16, 1.1, (.50, .60, .60), 8)
+    for i in range(9):
+        x = -1.55 + i * .39
+        k.blob(x, .12, .1 * (i % 2), .34, .34 + .08 * (i % 3), .55, [(.22, .62, .74), (.34, .74, .82)][i % 2], 1, .1, light=.25)
+        k.blob(x + .1, .42, .22, .13, .08, .13, (.90, .98, 1), 0, .1, light=.4)
+
+
 mat = material("Props")
-singles = [("Buoy_Ready", buoy), ("Gate_Closed", gate)]
-pairs = [("Berry", berry), ("Herb", herb), ("Ore", ore), ("Sign", sign), ("Lantern", lantern), ("Crystal", crystal)]
+singles = [("Buoy_Ready", buoy), ("Gate_Closed", gate), ("Flood_Closed", flood)]
+pairs = [("Berry", berry), ("Herb", herb), ("Ore", ore), ("Sign", sign), ("Lantern", lantern), ("Crystal", crystal), ("Lever", lever), ("Dial", dial), ("Valve", valve)]
 for name, build in singles + [(f"{n}_{s}", lambda k, f=f, s=s: f(k, s == "Used")) for n, f in pairs for s in ("Ready", "Used")] + [("Cache_Closed", lambda k: cache(k, False)), ("Cache_Open", lambda k: cache(k, True))] + [
         (f"Sample_{b}_{s}", lambda k, b=b, s=s: sample(k, b, s == "Picked")) for b in ("forest", "coast", "caldera", "observatory") for s in ("Ready", "Picked")]:
     k = Kit(7, lambda x, z: 0)
